@@ -22,12 +22,13 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterator
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from ._version import (
     DEFAULT_ENGINE_VERSION,
     SUPPORTED_ENGINE_MIN_CHROMIUM,
     SUPPORTED_ENGINE_RANGE,
+    __version__,
 )
 from .config import (
     BINARY_SIGNING_PUBKEYS,
@@ -39,6 +40,7 @@ from .config import (
     get_binary_path_override,
     get_cache_dir,
     get_download_base_url,
+    get_github_token,
     get_managed_engines_dir,
     get_platform_info,
     get_release_channel,
@@ -61,7 +63,8 @@ _VERSION_PARTS_RE = re.compile(
     r"^(?P<chromium>\d+\.\d+\.\d+\.\d+)(?:-(?P<release>[1-9]\d*|0\+dev\.[0-9a-fA-F]+))?$"
 )
 _SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
-_UPDATE_CHECK_INTERVAL_S = 3600.0
+_UPDATE_CHECK_INTERVAL_MS = 3_600_000.0
+_MAX_REDIRECTS = 5
 _DOWNLOAD_RETRIES = 2  # Contract §11: download may retry twice with backoff
 _GITHUB_DOWNLOAD_URL = "https://github.com/ombralabs/ombra/releases/download"
 
@@ -73,6 +76,7 @@ class _ReleaseEntry:
     sha256: str
     size: int | None
     github_evidence: str | None = None
+    channel_envelope: str | None = None
 
 
 @dataclass(frozen=True)
@@ -503,8 +507,12 @@ def _serial_marker_path(channel: str) -> Path:
     return get_managed_engines_dir() / f".serial_{channel}"
 
 
-def _last_update_check_path(channel: str, plat: PlatformInfo) -> Path:
-    return get_managed_engines_dir() / f".last_check_{channel}_{plat.cdn_name}"
+def _last_update_check_path(
+    channel: str, plat: PlatformInfo, *, github: bool | None = None
+) -> Path:
+    is_github = (get_download_base_url() == DEFAULT_DOWNLOAD_URL) if github is None else github
+    prefix = "github_" if is_github else ""
+    return get_managed_engines_dir() / f".last_check_{prefix}{channel}_{plat.cdn_name}"
 
 
 def _read_latest_marker(channel: str, plat: PlatformInfo) -> str | None:
@@ -528,10 +536,10 @@ def _read_latest_marker(channel: str, plat: PlatformInfo) -> str | None:
         if base_url == DEFAULT_DOWNLOAD_URL:
             return None
     try:
-        ver = _latest_marker_path(channel, plat).read_text(encoding="utf-8").strip()
-        if ver and _VERSION_PARTS_RE.fullmatch(ver):
-            return ver
-    except (OSError, UnicodeError):
+        raw = _latest_marker_path(channel, plat).read_bytes()
+        version, _, _, _, _ = _parse_channel_envelope(raw, channel=channel, plat=plat)
+        return version
+    except (OSError, ValueError, TypeError, OmbraError):
         pass
     return None
 
@@ -684,49 +692,105 @@ def _validate_download_url(url: str) -> None:
     )
 
 
+def _is_github_api_url(url: str) -> bool:
+    parsed = urlsplit(url)
+    return (
+        parsed.scheme == "https"
+        and (parsed.hostname or "").lower() == "api.github.com"
+        and parsed.port is None
+    )
+
+
+def _request_headers(url: str) -> dict[str, str]:
+    headers = {"User-Agent": f"ombra-python-sdk/{__version__}"}
+    if _is_github_api_url(url):
+        headers["Accept"] = "application/vnd.github+json"
+        token = get_github_token()
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
 def _http_get_bytes(url: str, *, timeout: float = 15.0) -> bytes:
-    _validate_download_url(url)
+    current_url = url
     try:
         import httpx
 
-        resp = httpx.get(url, follow_redirects=True, timeout=timeout)
-        resp.raise_for_status()
-        return bytes(resp.content)
+        for _ in range(_MAX_REDIRECTS + 1):
+            _validate_download_url(current_url)
+            resp = httpx.get(
+                current_url,
+                follow_redirects=False,
+                timeout=timeout,
+                headers=_request_headers(current_url),
+            )
+            if resp.status_code in (301, 302, 303, 307, 308):
+                location = resp.headers.get("location")
+                if not location:
+                    raise DownloadFailedError("Download redirect has no Location header.")
+                current_url = urljoin(current_url, location)
+                continue
+            resp.raise_for_status()
+            return bytes(resp.content)
+        raise DownloadFailedError("Too many download redirects.")
+    except OmbraError:
+        raise
     except Exception as exc:
         raise DownloadFailedError(
-            f"Failed to download {url}: {exc}",
-            details={"url": url, "status": getattr(getattr(exc, "response", None), "status_code", None)},
+            f"Failed to download {current_url}: {exc}",
+            details={
+                "url": current_url,
+                "status": getattr(getattr(exc, "response", None), "status_code", None),
+            },
         ) from exc
 
 
 def _http_download_file(url: str, dest: Path, *, expected_size: int | None = None) -> None:
     _validate_download_url(url)
     logger.info("Downloading Ombra engine from %s", redact_secrets(url))
+    current_url = url
     try:
         import httpx
 
         timeout = httpx.Timeout(connect=10.0, read=60.0, write=10.0, pool=10.0)
-        with httpx.stream("GET", url, follow_redirects=True, timeout=timeout) as resp:
-            resp.raise_for_status()
-            written = 0
-            with open(dest, "wb") as fh:
-                for chunk in resp.iter_bytes(chunk_size=65_536):
-                    written += len(chunk)
-                    if expected_size is not None and written > expected_size:
-                        raise ChecksumMismatchError(
-                            f"Download exceeded declared size ({expected_size} bytes).",
-                            details={"url": url},
-                        )
-                    fh.write(chunk)
+        for _ in range(_MAX_REDIRECTS + 1):
+            _validate_download_url(current_url)
+            with httpx.stream(
+                "GET",
+                current_url,
+                follow_redirects=False,
+                timeout=timeout,
+                headers=_request_headers(current_url),
+            ) as resp:
+                if resp.status_code in (301, 302, 303, 307, 308):
+                    location = resp.headers.get("location")
+                    if not location:
+                        raise DownloadFailedError("Download redirect has no Location header.")
+                    current_url = urljoin(current_url, location)
+                    continue
+                resp.raise_for_status()
+                written = 0
+                with open(dest, "wb") as fh:
+                    for chunk in resp.iter_bytes(chunk_size=65_536):
+                        written += len(chunk)
+                        if expected_size is not None and written > expected_size:
+                            raise ChecksumMismatchError(
+                                f"Download exceeded declared size ({expected_size} bytes).",
+                                details={"url": current_url},
+                            )
+                        fh.write(chunk)
+                break
+        else:
+            raise DownloadFailedError("Too many download redirects.")
     except OmbraError:
         raise
     except Exception as exc:
-        raise DownloadFailedError(f"Failed downloading {url}: {exc}") from exc
+        raise DownloadFailedError(f"Failed downloading {current_url}: {exc}") from exc
 
     if expected_size is not None and dest.stat().st_size != expected_size:
         raise ChecksumMismatchError(
             f"Downloaded size mismatch: expected {expected_size}, got {dest.stat().st_size}.",
-            details={"url": url},
+            details={"url": current_url},
         )
 
 
@@ -881,6 +945,45 @@ def _resolve_github_release_entry(
     return _ReleaseEntry(entry.version, entry.url, entry.sha256, entry.size, evidence)
 
 
+def _parse_channel_envelope(
+    raw: bytes, *, channel: str, plat: PlatformInfo
+) -> tuple[str, str, str, int | None, int]:
+    chan_doc = _verify_ed25519_envelope(raw)
+    if chan_doc.get("channel") != channel:
+        raise ChecksumMismatchError(
+            f"Signed channel mismatch: requested {channel!r}, got {chan_doc.get('channel')!r}."
+        )
+    serial = chan_doc.get("serial")
+    if not isinstance(serial, int) or isinstance(serial, bool) or serial <= 0:
+        raise ChecksumMismatchError("Signed channel manifest has invalid serial.")
+
+    platforms = chan_doc.get("platforms") or {}
+    entry = platforms.get(plat.cdn_name)
+    if not isinstance(entry, dict):
+        raise UnsupportedPlatformError(
+            f"No engine build on {channel!r} channel for {plat.sdk_name}."
+        )
+    version = entry.get("version")
+    rel_path = entry.get("path")
+    sha256 = str(entry.get("sha256", "")).lower()
+    size = entry.get("size")
+    if (
+        not isinstance(version, str)
+        or not isinstance(rel_path, str)
+        or not _SHA256_RE.fullmatch(sha256)
+    ):
+        raise ChecksumMismatchError("Channel platform entry is malformed.")
+    check_engine_compatibility(version)
+    expected_path = (
+        f"/engine/releases/{version}/ombra-engine-{version}-{plat.cdn_name}{plat.archive_ext}"
+    )
+    if rel_path != expected_path:
+        raise ChecksumMismatchError(
+            f"Channel path {rel_path!r} does not match expected canonical path {expected_path!r}."
+        )
+    return version, rel_path, sha256, int(size) if isinstance(size, int) else None, serial
+
+
 def _resolve_release_entry(
     base_url: str,
     plat: PlatformInfo,
@@ -935,14 +1038,9 @@ def _resolve_release_entry(
 
     channel_url = f"{base_url}/engine/channels/{channel}.json"
     raw = _http_get_bytes(channel_url)
-    chan_doc = _verify_ed25519_envelope(raw)
-    if chan_doc.get("channel") != channel:
-        raise ChecksumMismatchError(
-            f"Signed channel mismatch: requested {channel!r}, got {chan_doc.get('channel')!r}."
-        )
-    serial = chan_doc.get("serial")
-    if not isinstance(serial, int) or serial <= 0:
-        raise ChecksumMismatchError("Signed channel manifest has invalid serial.")
+    version, rel_path, sha256, size, serial = _parse_channel_envelope(
+        raw, channel=channel, plat=plat
+    )
 
     serial_path = _serial_marker_path(channel)
     try:
@@ -954,37 +1052,13 @@ def _resolve_release_entry(
             f"Signed channel serial rollback detected ({serial} < {prev_serial})."
         )
 
-    platforms = chan_doc.get("platforms") or {}
-    entry = platforms.get(plat.cdn_name)
-    if not isinstance(entry, dict):
-        raise UnsupportedPlatformError(
-            f"No engine build on {channel!r} channel for {plat.sdk_name}."
-        )
-    version = entry.get("version")
-    rel_path = entry.get("path")
-    sha256 = str(entry.get("sha256", "")).lower()
-    size = entry.get("size")
-    if (
-        not isinstance(version, str)
-        or not isinstance(rel_path, str)
-        or not _SHA256_RE.fullmatch(sha256)
-    ):
-        raise ChecksumMismatchError("Channel platform entry is malformed.")
-    check_engine_compatibility(version)
-    expected_path = (
-        f"/engine/releases/{version}/ombra-engine-{version}-{plat.cdn_name}{plat.archive_ext}"
-    )
-    if rel_path != expected_path:
-        raise ChecksumMismatchError(
-            f"Channel path {rel_path!r} does not match expected canonical path {expected_path!r}."
-        )
-
     _write_text_atomic(serial_path, str(serial))
     return _ReleaseEntry(
         version,
         f"{base_url}{rel_path}",
         sha256,
-        int(size) if isinstance(size, int) else None,
+        size,
+        channel_envelope=raw.decode("utf-8"),
     )
 
 
@@ -1057,8 +1131,8 @@ def _flatten_single_subdir(staging_dir: Path) -> None:
 def _engine_cache_lock() -> Iterator[None]:
     from .profile import _acquire_os_flock, _release_os_flock
 
-    # Keep the lock outside engines so clear_cache cannot unlink its inode.
-    lock_path = get_cache_dir() / ".engine-install.lock"
+    # Shared across Python/Node/.NET SDKs and kept outside engines/ so clear_cache preserves its inode.
+    lock_path = get_cache_dir() / ".install.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with open(lock_path, "a+b") as fh:
         deadline = time.monotonic() + 300
@@ -1070,6 +1144,76 @@ def _engine_cache_lock() -> Iterator[None]:
             yield
         finally:
             _release_os_flock(fh)
+
+
+def _referenced_latest_versions(engines_dir: Path, *, github: bool) -> set[str]:
+    keep: set[str] = set()
+    try:
+        entries = list(engines_dir.iterdir())
+    except OSError:
+        return keep
+    for marker in entries:
+        if not marker.is_file() or not marker.name.startswith(".latest_"):
+            continue
+        is_github_marker = marker.name.startswith(".latest_github_")
+        if is_github_marker != github:
+            continue
+        try:
+            raw = marker.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeError):
+            continue
+        if is_github_marker:
+            try:
+                saved = json.loads(raw)
+                ver = _github_release_version(saved.get("release")) if isinstance(saved, dict) else None
+                if ver:
+                    keep.add(ver)
+            except (ValueError, TypeError):
+                continue
+        else:
+            try:
+                outer = json.loads(raw)
+                inner = json.loads(outer["signed"]) if isinstance(outer, dict) and isinstance(outer.get("signed"), str) else None
+                platforms = inner.get("platforms") if isinstance(inner, dict) else None
+                if isinstance(platforms, dict):
+                    for plat_entry in platforms.values():
+                        ver = plat_entry.get("version") if isinstance(plat_entry, dict) else None
+                        if isinstance(ver, str) and _VERSION_PARTS_RE.fullmatch(ver):
+                            keep.add(ver)
+            except (ValueError, TypeError):
+                pass
+    return keep
+
+
+def _prune_old_managed_engines(keep_version: str, *, github: bool) -> None:
+    engines_dir = get_managed_engines_dir()
+    if not engines_dir.is_dir():
+        return
+    keep = {keep_version} | _referenced_latest_versions(engines_dir, github=github)
+    for entry in list(engines_dir.iterdir()):
+        if not entry.is_dir() or entry.name.startswith(".") or ".partial-" in entry.name:
+            continue
+        if ".stale-" in entry.name:
+            shutil.rmtree(entry, ignore_errors=True)
+            continue
+        if _VERSION_PARTS_RE.fullmatch(entry.name) and entry.name not in keep:
+            stale = entry.with_name(f"{entry.name}.stale-{uuid.uuid4().hex}")
+            # Rename first so locked Windows binaries fail atomically instead of half-deleting.
+            with contextlib.suppress(OSError):
+                os.replace(entry, stale)
+                shutil.rmtree(stale, ignore_errors=True)
+
+
+def _adopt_channel(entry: _ReleaseEntry, channel: str, plat: PlatformInfo) -> None:
+    now_ms = f"{int(time.time() * 1000)}\n"
+    if entry.github_evidence is not None:
+        _write_text_atomic(_github_latest_marker_path(channel, plat), entry.github_evidence)
+        _write_text_atomic(_last_update_check_path(channel, plat, github=True), now_ms)
+        _prune_old_managed_engines(entry.version, github=True)
+    elif entry.channel_envelope is not None:
+        _write_text_atomic(_latest_marker_path(channel, plat), entry.channel_envelope)
+        _write_text_atomic(_last_update_check_path(channel, plat, github=False), now_ms)
+        _prune_old_managed_engines(entry.version, github=False)
 
 
 def _verified_cached_release(version: str, plat: PlatformInfo) -> ResolvedBinary | None:
@@ -1087,7 +1231,6 @@ def _verified_cached_release(version: str, plat: PlatformInfo) -> ResolvedBinary
     return ResolvedBinary(ver, plat.sdk_name, path, True, "cache", sha)
 
 
-@_engine_cache_lock()
 def _install_archive(
     archive_path: Path,
     version: str,
@@ -1215,11 +1358,7 @@ def _download_with_retries(
                 )
 
             if requested_version is None:
-                if entry.github_evidence is not None:
-                    _write_text_atomic(_github_latest_marker_path(channel, plat), entry.github_evidence)
-                else:
-                    _write_text_atomic(_latest_marker_path(channel, plat), version)
-                _write_text_atomic(_last_update_check_path(channel, plat), str(time.time()))
+                _adopt_channel(entry, channel, plat)
             return resolved
         except (ChecksumMismatchError, UnsupportedPlatformError, UnsupportedEngineError):
             raise
@@ -1239,13 +1378,15 @@ def _download_with_retries(
     raise DownloadFailedError(f"Failed to download Ombra engine: {last_err}")
 
 
-def _should_check_auto_update(channel: str, plat: PlatformInfo) -> bool:
+def _should_check_auto_update(channel: str, plat: PlatformInfo, *, github: bool) -> bool:
     if not get_auto_update():
         return False
-    marker = _last_update_check_path(channel, plat)
+    marker = _last_update_check_path(channel, plat, github=github)
     try:
-        elapsed = time.time() - float(marker.read_text(encoding="utf-8").strip())
-        return elapsed >= _UPDATE_CHECK_INTERVAL_S
+        ts = float(marker.read_text(encoding="utf-8").strip())
+        if ts < 1e11:
+            ts *= 1000.0  # Migrate legacy Unix-seconds timestamps written by <=0.2.1.
+        return (time.time() * 1000.0) - ts >= _UPDATE_CHECK_INTERVAL_MS
     except (OSError, ValueError):
         return True
 
@@ -1275,57 +1416,73 @@ def resolve_binary(
 
     base_url = get_download_base_url()
 
-    # If a cached build exists and unpinned auto-update is due, check for newer release.
-    if (
-        local.installed
-        and local.source == "cache"
-        and download
-        and base_url is not None
-        and requested_version is None
-        and (force_update_check or _should_check_auto_update(channel, plat))
-    ):
-        try:
-            latest = _resolve_release_entry(
-                base_url, plat, requested_version=None, channel=channel
-            )
-            _write_text_atomic(_last_update_check_path(channel, plat), str(time.time()))
-            if version_newer(latest.version, local.version):
-                updated = _download_with_retries(
-                    base_url=base_url,
-                    plat=plat,
-                    requested_version=None,
-                    channel=channel,
-                    release=latest,
+    def _resolve_managed() -> ResolvedBinary:
+        current = _resolve_local_binary(
+            binary_path=binary_path,
+            requested_version=requested_version,
+            channel=channel,
+            plat=plat,
+        )
+        is_github = base_url == DEFAULT_DOWNLOAD_URL
+        if (
+            current.installed
+            and current.source == "cache"
+            and download
+            and base_url is not None
+            and requested_version is None
+            and (force_update_check or _should_check_auto_update(channel, plat, github=is_github))
+        ):
+            try:
+                latest = _resolve_release_entry(
+                    base_url, plat, requested_version=None, channel=channel
                 )
-                return updated
-        except (ChecksumMismatchError, UnsupportedEngineError):
-            raise
-        except Exception as exc:
-            logger.warning("Engine auto-update check failed; using cached %s: %s", local.version, exc)
+                _write_text_atomic(
+                    _last_update_check_path(channel, plat, github=is_github),
+                    f"{int(time.time() * 1000)}\n",
+                )
+                if version_newer(latest.version, current.version):
+                    return _download_with_retries(
+                        base_url=base_url,
+                        plat=plat,
+                        requested_version=None,
+                        channel=channel,
+                        release=latest,
+                    )
+                if latest.version == current.version:
+                    _adopt_channel(latest, channel, plat)
+            except (ChecksumMismatchError, UnsupportedEngineError):
+                raise
+            except Exception as exc:
+                logger.warning("Engine auto-update check failed; using cached %s: %s", current.version, exc)
 
-    if local.installed:
-        return local
+        if current.installed:
+            return current
 
-    if not download:
-        raise BinaryNotFoundError(
-            "Ombra engine binary not found and automatic download is disabled. "
-            "Run ensure_binary() or set OMBRA_BINARY_PATH / binary_path.",
-            details={"platform": plat.sdk_name, "version": requested_version or DEFAULT_ENGINE_VERSION},
+        if not download:
+            raise BinaryNotFoundError(
+                "Ombra engine binary not found and automatic download is disabled. "
+                "Run ensure_binary() or set OMBRA_BINARY_PATH / binary_path.",
+                details={"platform": plat.sdk_name, "version": requested_version or DEFAULT_ENGINE_VERSION},
+            )
+
+        if base_url is None:
+            raise BinaryNotFoundError(
+                "Ombra engine binary not found and OMBRA_DOWNLOAD_URL is disabled. "
+                "Run ensure_binary() with a download URL or set OMBRA_BINARY_PATH.",
+                details={"platform": plat.sdk_name},
+            )
+
+        return _download_with_retries(
+            base_url=base_url,
+            plat=plat,
+            requested_version=requested_version,
+            channel=channel,
         )
 
-    if base_url is None:
-        raise BinaryNotFoundError(
-            "Ombra engine binary not found and OMBRA_DOWNLOAD_URL is disabled. "
-            "Run ensure_binary() with a download URL or set OMBRA_BINARY_PATH.",
-            details={"platform": plat.sdk_name},
-        )
-
-    return _download_with_retries(
-        base_url=base_url,
-        plat=plat,
-        requested_version=requested_version,
-        channel=channel,
-    )
+    if download and base_url is not None:
+        with _engine_cache_lock():
+            return _resolve_managed()
+    return _resolve_managed()
 
 
 def ensure_binary(
@@ -1333,6 +1490,7 @@ def ensure_binary(
     binary_path: str | os.PathLike[str] | None = None,
     version: str | None = None,
     release_channel: str | None = None,
+    force_update_check: bool = False,
 ) -> str:
     """Ensure the Ombra engine binary is available and verified, returning its path."""
     resolved = resolve_binary(
@@ -1340,6 +1498,7 @@ def ensure_binary(
         version=version,
         download=True,
         release_channel=release_channel,
+        force_update_check=force_update_check,
     )
     if not resolved.installed or resolved.path is None:
         raise BinaryNotFoundError("Could not resolve or download Ombra engine binary.")
@@ -1378,14 +1537,15 @@ def binary_info(
 
 def clear_cache() -> None:
     """Remove SDK-managed engine binaries while preserving named profiles and keys."""
-    engines_dir = get_managed_engines_dir()
-    if engines_dir.exists():
-        shutil.rmtree(engines_dir)
-        logger.info("Cleared SDK engine cache at %s", engines_dir)
+    with _engine_cache_lock():
+        engines_dir = get_managed_engines_dir()
+        if engines_dir.exists():
+            shutil.rmtree(engines_dir)
+            logger.info("Cleared SDK engine cache at %s", engines_dir)
 
-    # Remove any leftover staging/partial siblings if present.
-    cache_dir = get_cache_dir()
-    if cache_dir.is_dir():
-        for entry in cache_dir.iterdir():
-            if entry.name.startswith("engines.partial-") or entry.name.startswith("engines.stale-"):
-                shutil.rmtree(entry, ignore_errors=True)
+        # Remove any leftover staging/partial siblings if present.
+        cache_dir = get_cache_dir()
+        if cache_dir.is_dir():
+            for entry in cache_dir.iterdir():
+                if entry.name.startswith("engines.partial-") or entry.name.startswith("engines.stale-"):
+                    shutil.rmtree(entry, ignore_errors=True)

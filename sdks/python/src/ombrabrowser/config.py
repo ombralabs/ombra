@@ -152,6 +152,15 @@ def get_auto_update() -> bool:
     return raw not in {"0", "false", "no", "off"}
 
 
+def get_github_token() -> str | None:
+    """Return optional GitHub API token (OMBRA_GITHUB_TOKEN > GITHUB_TOKEN)."""
+    for env_name in ("OMBRA_GITHUB_TOKEN", "GITHUB_TOKEN"):
+        raw = os.environ.get(env_name, "").strip()
+        if raw and not any(ch.isspace() or ord(ch) < 32 for ch in raw):
+            return raw
+    return None
+
+
 def skip_checksum_enabled() -> bool:
     """Return True if OMBRA_SKIP_CHECKSUM enables development checksum bypass."""
     raw = os.environ.get("OMBRA_SKIP_CHECKSUM", "false").strip().lower()
@@ -179,7 +188,7 @@ def normalize_requested_version(version: str | None = None) -> str | None:
     if not isinstance(raw, str):
         raise InvalidOptionError("version must be an engine version string.")
     cleaned = raw.strip()
-    if not cleaned:
+    if not cleaned or cleaned.lower() == "latest":
         return None
     if not _VERSION_PIN_RE.fullmatch(cleaned):
         raise InvalidOptionError(

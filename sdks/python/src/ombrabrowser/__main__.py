@@ -187,7 +187,18 @@ def _cmd_update(args: argparse.Namespace) -> None:
         release_channel=args.channel,
         force_update_check=True,
     )
-    print(f"Engine ready: {resolved.version} ({resolved.path})")
+    if resolved.source == "app":
+        print(
+            f"Engine ready: {resolved.version} ({resolved.path}, "
+            "source=app; managed by Ombra desktop app, SDK update skipped)"
+        )
+    elif resolved.source in {"env", "argument"}:
+        print(
+            f"Engine ready: {resolved.version} ({resolved.path}, "
+            f"source={resolved.source}; external binary override, SDK update skipped)"
+        )
+    else:
+        print(f"Engine ready: {resolved.version} ({resolved.path})")
 
 
 def _cmd_clear_cache(_args: argparse.Namespace) -> None:

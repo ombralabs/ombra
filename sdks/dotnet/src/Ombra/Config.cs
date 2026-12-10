@@ -280,6 +280,20 @@ internal static partial class OmbraConfig
 
     public static bool GetAutoUpdate() => EnvTruthy("OMBRA_AUTO_UPDATE", true);
 
+    public static string? GetGitHubToken()
+    {
+        foreach (var name in new[] { "OMBRA_GITHUB_TOKEN", "GITHUB_TOKEN" })
+        {
+            var raw = Environment.GetEnvironmentVariable(name)?.Trim();
+            if (!string.IsNullOrEmpty(raw) && !raw.Any(ch => char.IsWhiteSpace(ch) || ch < 32 || ch == 127))
+            {
+                return raw;
+            }
+        }
+
+        return null;
+    }
+
     public static bool SkipChecksumEnabled() => EnvTruthy("OMBRA_SKIP_CHECKSUM", false);
 
     public static string GetReleaseChannel(string? explicitChannel = null)

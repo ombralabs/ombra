@@ -604,7 +604,7 @@ def _prepare_runtime(
 
     resolved_bin = resolve_binary(
         binary_path=opts.binary_path,
-        version=opts.version,
+        version="latest" if opts.version_explicitly_latest else opts.version,
         download=opts.download,
     )
     assert resolved_bin.path is not None
@@ -732,7 +732,9 @@ def build_launch_options(
         extra_unknown_kwargs=kwargs or None,
     )
     resolved_bin = resolve_binary(
-        binary_path=opts.binary_path, version=opts.version, download=opts.download
+        binary_path=opts.binary_path,
+        version="latest" if opts.version_explicitly_latest else opts.version,
+        download=opts.download,
     )
     assert resolved_bin.path is not None
 

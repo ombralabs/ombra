@@ -18,11 +18,16 @@ public sealed class BinaryTests
     {
         public Dictionary<string, Func<HttpResponseMessage>> Routes { get; } = new(StringComparer.Ordinal);
         public List<string> Requests { get; } = [];
+        public List<(string Url, string? Authorization, string? Accept)> RequestHeaders { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var url = request.RequestUri!.AbsoluteUri;
             Requests.Add(url);
+            RequestHeaders.Add((
+                url,
+                request.Headers.Authorization?.ToString(),
+                string.Join(",", request.Headers.Accept.Select(a => a.MediaType))));
             if (Routes.TryGetValue(url, out var factory))
             {
                 return Task.FromResult(factory());
@@ -485,6 +490,165 @@ public sealed class BinaryTests
         var extracted = Path.Combine(outDir, longPath.Replace('/', Path.DirectorySeparatorChar));
         Assert.True(File.Exists(extracted));
         Assert.Equal(payload, File.ReadAllBytes(extracted));
+    }
+
+    [Fact]
+    public async Task SendsGitHubTokenOnlyToApiHostAndStripsOnRedirect()
+    {
+        using var env = new IsolatedEnv();
+        var plat = OmbraConfig.GetPlatformInfo();
+        if (plat.ArchiveExt == ".tar.xz")
+        {
+            return;
+        }
+
+        const string version = "159.0.8154.58-1";
+        var signer = new TestSigner();
+        OmbraConfig.BinarySigningPubKeys.Clear();
+        OmbraConfig.BinarySigningPubKeys.Add(signer.PublicKeyBase64);
+        Environment.SetEnvironmentVariable("OMBRA_DOWNLOAD_URL", null);
+        Environment.SetEnvironmentVariable("GITHUB_TOKEN", "ghp_fallback_secret");
+        Environment.SetEnvironmentVariable("OMBRA_GITHUB_TOKEN", "ghp_primary_secret");
+
+        var srcDir = Path.Combine(env.TmpRoot, "pkg-token");
+        TestFixtures.MakeFakeEngine(srcDir, version: version, layout: "ombra");
+        var archive = TestFixtures.BuildArchiveFromDirectory(srcDir, plat.ArchiveExt);
+        var assetName = $"ombra-engine-{version}-{plat.CdnName}{plat.ArchiveExt}";
+        var assetUrl = $"{GitHubDownload}/v{version}/{assetName}";
+        var redirectedUrl = "https://objects.githubusercontent.com/ombra-engine.tar.gz";
+
+        var rel = new
+        {
+            tag_name = $"v{version}",
+            draft = false,
+            prerelease = false,
+            assets = new object[]
+            {
+                new { name = "release.json", browser_download_url = $"{GitHubDownload}/v{version}/release.json", size = 100 },
+                new { name = assetName, browser_download_url = assetUrl, size = archive.Length },
+            },
+        };
+        var envJson = signer.SignEnvelope(new Dictionary<string, object>
+        {
+            ["schema"] = 1,
+            ["type"] = "release",
+            ["version"] = version,
+            ["platforms"] = new Dictionary<string, object>
+            {
+                [plat.CdnName] = new Dictionary<string, object>
+                {
+                    ["file"] = assetName,
+                    ["sha256"] = TestSigner.Sha256Hex(archive),
+                    ["size"] = archive.Length,
+                },
+            },
+        });
+
+        var handler = new MockHttpHandler();
+        handler.Routes[$"{GitHubApi}/latest"] = () => JsonResponse(rel);
+        handler.Routes[$"{GitHubDownload}/v{version}/release.json"] = () => TextResponse(envJson);
+        handler.Routes[assetUrl] = () =>
+        {
+            var resp = new HttpResponseMessage(HttpStatusCode.Found);
+            resp.Headers.Location = new Uri(redirectedUrl);
+            return resp;
+        };
+        handler.Routes[redirectedUrl] = () => BytesResponse(archive);
+        BinaryManager.SetHttpHandlerForTests(handler);
+        BinaryManager.DelayHook = (_, _) => Task.CompletedTask;
+
+        var installed = await Ombra.EnsureBinaryAsync();
+        Assert.True(File.Exists(installed));
+
+        var byUrl = handler.RequestHeaders.ToDictionary(x => x.Url, x => x);
+        Assert.Equal("Bearer ghp_primary_secret", byUrl[$"{GitHubApi}/latest"].Authorization);
+        Assert.Contains("application/vnd.github+json", byUrl[$"{GitHubApi}/latest"].Accept);
+        Assert.Null(byUrl[$"{GitHubDownload}/v{version}/release.json"].Authorization);
+        Assert.Null(byUrl[assetUrl].Authorization);
+        Assert.Null(byUrl[redirectedUrl].Authorization);
+    }
+
+    [Fact]
+    public async Task PrunesSupersededVersionsToSingleLatestPerChannelWhilePreservingPins()
+    {
+        using var env = new IsolatedEnv();
+        var plat = OmbraConfig.GetPlatformInfo();
+        if (plat.ArchiveExt == ".tar.xz")
+        {
+            return;
+        }
+
+        var signer = new TestSigner();
+        OmbraConfig.BinarySigningPubKeys.Clear();
+        OmbraConfig.BinarySigningPubKeys.Add(signer.PublicKeyBase64);
+        Environment.SetEnvironmentVariable("OMBRA_DOWNLOAD_URL", null);
+
+        var handler = new MockHttpHandler();
+        BinaryManager.SetHttpHandlerForTests(handler);
+        BinaryManager.DelayHook = (_, _) => Task.CompletedTask;
+
+        object Publish(string v, bool prerelease = false)
+        {
+            var srcDir = Path.Combine(env.TmpRoot, $"pkg-prune-{v}");
+            TestFixtures.MakeFakeEngine(srcDir, version: v, layout: "ombra");
+            var archive = TestFixtures.BuildArchiveFromDirectory(srcDir, plat.ArchiveExt);
+            var assetName = $"ombra-engine-{v}-{plat.CdnName}{plat.ArchiveExt}";
+            var rel = new
+            {
+                tag_name = $"v{v}",
+                draft = false,
+                prerelease,
+                assets = new object[]
+                {
+                    new { name = "release.json", browser_download_url = $"{GitHubDownload}/v{v}/release.json", size = 100 },
+                    new { name = assetName, browser_download_url = $"{GitHubDownload}/v{v}/{assetName}", size = archive.Length },
+                },
+            };
+            var envJson = signer.SignEnvelope(new Dictionary<string, object>
+            {
+                ["schema"] = 1,
+                ["type"] = "release",
+                ["version"] = v,
+                ["platforms"] = new Dictionary<string, object>
+                {
+                    [plat.CdnName] = new Dictionary<string, object>
+                    {
+                        ["file"] = assetName,
+                        ["sha256"] = TestSigner.Sha256Hex(archive),
+                        ["size"] = archive.Length,
+                    },
+                },
+            });
+            handler.Routes[$"{GitHubApi}/tags/v{v}"] = () => JsonResponse(rel);
+            handler.Routes[$"{GitHubDownload}/v{v}/release.json"] = () => TextResponse(envJson);
+            handler.Routes[$"{GitHubDownload}/v{v}/{assetName}"] = () => BytesResponse(archive);
+            return rel;
+        }
+
+        var enginesDir = Path.Combine(env.CacheDir, "engines");
+        var betaRel = Publish("160.0.0.1-1", prerelease: true);
+        handler.Routes[$"{GitHubApi}?per_page=10&page=1"] = () => JsonResponse(new[] { betaRel });
+        await Ombra.EnsureBinaryAsync(releaseChannel: "beta");
+        Assert.True(Directory.Exists(Path.Combine(enginesDir, "160.0.0.1-1")));
+
+        var rel158 = Publish("158.0.8127.88-1");
+        handler.Routes[$"{GitHubApi}/latest"] = () => JsonResponse(rel158);
+        await Ombra.EnsureBinaryAsync();
+        Assert.True(Directory.Exists(Path.Combine(enginesDir, "158.0.8127.88-1")));
+
+        var rel159 = Publish("159.0.8154.58-1");
+        handler.Routes[$"{GitHubApi}/latest"] = () => JsonResponse(rel159);
+        var updatedPath = await Ombra.EnsureBinaryAsync(new BinaryQueryOptions { ForceUpdateCheck = true });
+        Assert.True(File.Exists(updatedPath));
+        Assert.True(Directory.Exists(Path.Combine(enginesDir, "159.0.8154.58-1")));
+        Assert.False(Directory.Exists(Path.Combine(enginesDir, "158.0.8127.88-1")));
+        Assert.True(Directory.Exists(Path.Combine(enginesDir, "160.0.0.1-1")));
+
+        // Explicit pinned install must not prune active channel builds.
+        await Ombra.EnsureBinaryAsync(version: "158.0.8127.88-1");
+        Assert.True(Directory.Exists(Path.Combine(enginesDir, "158.0.8127.88-1")));
+        Assert.True(Directory.Exists(Path.Combine(enginesDir, "159.0.8154.58-1")));
+        Assert.True(Directory.Exists(Path.Combine(enginesDir, "160.0.0.1-1")));
     }
 
     private static HttpResponseMessage JsonResponse(object payload) =>

@@ -88,3 +88,25 @@ def test_cli_logout_with_default_cache_and_no_saved_keys(
 
     main(["logout"])
     assert "No saved license key found" in capsys.readouterr().out
+
+
+def test_cli_update_reports_external_app_and_env_overrides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+):
+    app_exe = make_fake_engine(
+        tmp_path / "ombra-app-engines" / "versions" / "159.0.8154.58-1",
+        version="159.0.8154.58-1",
+    )
+    main(["update"])
+    app_out = capsys.readouterr().out
+    assert str(app_exe) in app_out
+    assert "source=app" in app_out
+    assert "skipped" in app_out
+
+    env_exe = make_fake_engine(tmp_path / "env-engine", version="159.0.8154.58-1")
+    monkeypatch.setenv("OMBRA_BINARY_PATH", str(env_exe))
+    main(["update"])
+    env_out = capsys.readouterr().out
+    assert str(env_exe) in env_out
+    assert "source=env" in env_out
+    assert "skipped" in env_out

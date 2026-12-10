@@ -33,13 +33,17 @@ def github(tmp_path, monkeypatch):
     monkeypatch.setattr("ombrabrowser.binary.time.sleep", lambda _: None)
     routes = {}
     seen = []
+    seen_headers = []
 
     def request(req):
         url = str(req.url)
         seen.append(url)
+        seen_headers.append((url, dict(req.headers)))
         body = routes.get(url)
         if body is None:
             return httpx.Response(404)
+        if isinstance(body, httpx.Response):
+            return body
         if isinstance(body, tuple):
             return httpx.Response(body[0], json=body[1])
         if isinstance(body, bytes):
@@ -86,6 +90,8 @@ def github(tmp_path, monkeypatch):
     with httpx.Client(transport=httpx.MockTransport(request)) as client:
         monkeypatch.setattr(httpx, "get", client.get)
         monkeypatch.setattr(httpx, "stream", client.stream)
+        request.seen_headers = seen_headers
+        routes["__headers__"] = seen_headers
         yield routes, seen, publish, sign
 
 
@@ -307,3 +313,56 @@ def test_github_rate_limit_raises_without_another_download_source(github, status
     with pytest.raises(DownloadFailedError):
         ensure_binary()
     assert seen == [f"{API}/latest"] * 3
+
+
+def test_github_token_only_sent_to_api_host_and_stripped_on_redirect(github, monkeypatch):
+    routes, seen, publish, _ = github
+    headers_seen = routes["__headers__"]
+    release, _ = publish("159.0.8154.58-1")
+    redirected_asset_url = "https://objects.githubusercontent.com/ombra-engine.tar.gz"
+    asset_url = release["assets"][1]["browser_download_url"]
+    archive_bytes = routes[asset_url]
+    routes[asset_url] = httpx.Response(302, headers={"Location": redirected_asset_url})
+    routes[redirected_asset_url] = archive_bytes
+    routes[f"{API}/latest"] = release
+
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_fallback_secret")
+    monkeypatch.setenv("OMBRA_GITHUB_TOKEN", "ghp_primary_secret")
+    path = ensure_binary()
+    assert Path(path).is_file()
+
+    by_url = {url: {k.lower(): v for k, v in hdrs.items()} for url, hdrs in headers_seen}
+    assert by_url[f"{API}/latest"].get("authorization") == "Bearer ghp_primary_secret"
+    assert by_url[f"{API}/latest"].get("accept") == "application/vnd.github+json"
+    assert "authorization" not in by_url[release["assets"][0]["browser_download_url"]]
+    assert "authorization" not in by_url[asset_url]
+    assert "authorization" not in by_url[redirected_asset_url]
+
+
+def test_auto_update_prunes_to_single_latest_version_preserving_other_channels(github, tmp_path):
+    routes, _, publish, _ = github
+    engines = tmp_path / "ombra-cache" / "engines"
+
+    beta_rel, _ = publish("160.0.0.1-1", prerelease=True)
+    routes[f"{API}?per_page=100&page=1"] = [beta_rel]
+    ensure_binary(release_channel="beta")
+    assert (engines / "160.0.0.1-1").is_dir()
+
+    v158, _ = publish("158.0.8127.88-1")
+    routes[f"{API}/latest"] = v158
+    ensure_binary()
+    assert (engines / "158.0.8127.88-1").is_dir()
+
+    v159, _ = publish("159.0.8154.58-1")
+    routes[f"{API}/latest"] = v159
+    updated_path = ensure_binary(force_update_check=True)
+    assert Path(updated_path).is_file()
+    assert (engines / "159.0.8154.58-1").is_dir()
+    assert not (engines / "158.0.8127.88-1").exists(), "old stable version should be pruned"
+    assert (engines / "160.0.0.1-1").is_dir(), "active beta channel version must be preserved"
+
+    # Pinned installs must not prune existing active channel builds.
+    ensure_binary(version="158.0.8127.88-1")
+    assert (engines / "158.0.8127.88-1").is_dir()
+    assert (engines / "159.0.8154.58-1").is_dir()
+    assert (engines / "160.0.0.1-1").is_dir()

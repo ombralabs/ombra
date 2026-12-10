@@ -25,4 +25,25 @@ describe("CLI engine version selection", () => {
       assert.match(errors.join("\n"), /--version.*value/);
     });
   });
+
+  it("reports external app and env binary overrides during CLI update", async () => {
+    await withIsolatedEnv(async ({ tmpRoot, appEnginesDir }) => {
+      const appBin = makeFakeEngine(path.join(appEnginesDir, "versions", "159.0.8154.58-1"), {
+        version: "159.0.8154.58-1",
+      });
+      const output: string[] = [];
+      const errors: string[] = [];
+      const io = { stdout: (line: string) => output.push(line), stderr: (line: string) => errors.push(line) };
+      assert.equal(await runCli(["update"], io), 0, errors.join("\n"));
+      assert.match(output.join("\n"), new RegExp(`source=app.*skipped`));
+      assert.ok(output.join("\n").includes(appBin));
+
+      const envBin = makeFakeEngine(path.join(tmpRoot, "env-engine"), { version: "159.0.8154.58-1" });
+      process.env.OMBRA_BINARY_PATH = envBin;
+      output.length = 0;
+      assert.equal(await runCli(["update"], io), 0, errors.join("\n"));
+      assert.match(output.join("\n"), new RegExp(`source=env.*skipped`));
+      assert.ok(output.join("\n").includes(envBin));
+    });
+  });
 });

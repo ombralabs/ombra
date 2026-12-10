@@ -514,13 +514,16 @@ def test_auto_update_stays_selected_on_the_next_launch(tmp_path: Path, monkeypat
     engines = tmp_path / "ombra-cache" / "engines"
     make_fake_engine(engines / old_version, version=old_version)
     plat = get_platform_info()
-    (engines / f".latest_stable_{plat.cdn_name}").write_text(old_version)
     monkeypatch.setenv("OMBRA_AUTO_UPDATE", "true")
     private_key = Ed25519PrivateKey.generate()
     public_key = base64.b64encode(
         private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
     ).decode()
     monkeypatch.setattr("ombrabrowser.binary.BINARY_SIGNING_PUBKEYS", [public_key])
+    _, _, _, old_channel = _create_signed_archive(
+        tmp_path / "old_update", version=old_version, private_key=private_key
+    )
+    (engines / f".latest_stable_{plat.cdn_name}").write_bytes(old_channel)
     archive, sha, size, channel = _create_signed_archive(
         tmp_path / "update", version=new_version, private_key=private_key
     )
@@ -540,6 +543,7 @@ def test_auto_update_stays_selected_on_the_next_launch(tmp_path: Path, monkeypat
     try:
         monkeypatch.setenv("OMBRA_DOWNLOAD_URL", base_url)
         assert resolve_binary().version == new_version
+        assert not (engines / old_version).exists(), "superseded version should be pruned"
         seen.clear()
         assert resolve_binary().version == new_version
         assert seen == []
@@ -594,11 +598,16 @@ def test_download_failure_raises_download_failed(monkeypatch: pytest.MonkeyPatch
 
 @pytest.fixture
 def signed_release(tmp_path, monkeypatch):
+    from ombrabrowser import binary
+
     private_key = Ed25519PrivateKey.generate()
     public_key = base64.b64encode(
         private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
     ).decode()
-    monkeypatch.setattr("ombrabrowser.binary.BINARY_SIGNING_PUBKEYS", [public_key])
+    monkeypatch.setattr(
+        "ombrabrowser.binary.BINARY_SIGNING_PUBKEYS",
+        [public_key, *binary.BINARY_SIGNING_PUBKEYS],
+    )
     archive, sha, size, envelope = _create_signed_archive(
         tmp_path / "release", version="151.0.7922.108-7", private_key=private_key
     )
@@ -620,22 +629,22 @@ def _install_process(public_key, attempted, extracting, release, result):
     from ombrabrowser import binary
 
     binary.BINARY_SIGNING_PUBKEYS = [public_key]
-    original_install = binary._install_archive
+    original_lock = binary._engine_cache_lock
     original_extract = (
         binary._safe_extract_zip if get_platform_info().archive_ext == ".zip"
         else binary._safe_extract_tar
     )
 
-    def install(*args):
+    def lock():
         attempted.set()
-        return original_install(*args)
+        return original_lock()
 
     def extract(*args):
         extracting.set()
         assert release.wait(15), "parent did not release extraction"
         return original_extract(*args)
 
-    binary._install_archive = install
+    binary._engine_cache_lock = lock
     if get_platform_info().archive_ext == ".zip":
         binary._safe_extract_zip = extract
     else:
@@ -649,7 +658,7 @@ def _install_process(public_key, attempted, extracting, release, result):
 
 
 def test_process_installers_converge_without_replacing_peer(signed_release):
-    _, _, public_key, _, _ = signed_release
+    _, _, public_key, seen, archive_url = signed_release
     ctx = multiprocessing.get_context("spawn")
     result = ctx.Queue()
     release = ctx.Event()
@@ -671,6 +680,7 @@ def test_process_installers_converge_without_replacing_peer(signed_release):
             assert worker.exitcode == 0
         first, second = result.get(timeout=5), result.get(timeout=5)
         assert not raced, "second process extracted while the first owned installation"
+        assert seen.count(archive_url) == 1, "second process should not re-download under lock"
         assert first == second, "a completed peer installation was replaced"
         assert resolve_binary(download=False).sha256 == first[2]
     finally:
@@ -802,3 +812,75 @@ def test_auto_update_failure_retains_verified_channel_cache(tmp_path, monkeypatc
     monkeypatch.setattr("ombrabrowser.binary._http_get_bytes", offline)
     assert resolve_binary().path == engine
     assert resolve_binary(download=False).path == engine
+
+
+def test_version_latest_normalizes_to_unpinned(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    version = "151.0.7922.108-7"
+    exe = make_fake_engine(tmp_path / "ombra-cache" / "engines" / version, version=version)
+    assert ensure_binary(version="latest") == str(exe)
+    monkeypatch.setenv("OMBRA_VERSION", "LATEST")
+    assert ensure_binary() == str(exe)
+
+
+def test_last_check_migrates_legacy_seconds_and_writes_ms(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import time
+    from ombrabrowser.binary import _last_update_check_path, _should_check_auto_update
+
+    plat = get_platform_info()
+    monkeypatch.setenv("OMBRA_AUTO_UPDATE", "true")
+    monkeypatch.delenv("OMBRA_DOWNLOAD_URL", raising=False)
+    marker = _last_update_check_path("stable", plat, github=True)
+    assert marker.name == f".last_check_github_stable_{plat.cdn_name}"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    # Recent Unix-seconds value written by <=0.2.1 should suppress immediate recheck.
+    marker.write_text(str(time.time()), encoding="utf-8")
+    assert _should_check_auto_update("stable", plat, github=True) is False
+    # Stale Unix-seconds value (>1h ago) should trigger update check.
+    marker.write_text(str(time.time() - 7200), encoding="utf-8")
+    assert _should_check_auto_update("stable", plat, github=True) is True
+    # Recent Unix-milliseconds value written by Node/.NET/Python>=0.2.2 should suppress recheck.
+    marker.write_text(f"{int(time.time() * 1000)}\n", encoding="utf-8")
+    assert _should_check_auto_update("stable", plat, github=True) is False
+
+
+def test_mirror_rejects_plain_or_tampered_latest_marker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    version = "151.0.7922.108-7"
+    engines = tmp_path / "ombra-cache" / "engines"
+    exe = make_fake_engine(engines / version, version=version)
+    plat = get_platform_info()
+    monkeypatch.setenv("OMBRA_DOWNLOAD_URL", "https://mirror.example.invalid")
+    marker = engines / f".latest_stable_{plat.cdn_name}"
+    for bad in (f"{version}\n", json.dumps({"signed": "{}", "sig": base64.b64encode(b"x" * 64).decode()})):
+        marker.write_text(bad, encoding="utf-8")
+        assert binary_info()["installed"] is False
+        assert resolve_binary(version=version, download=False).path == exe
+
+
+def test_clear_cache_waits_for_shared_install_lock_and_preserves_inode(tmp_path: Path):
+    from ombrabrowser.binary import _engine_cache_lock
+
+    cache_dir = tmp_path / "ombra-cache"
+    marker = cache_dir / "engines" / "keep"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text("keep", encoding="utf-8")
+    done = threading.Event()
+
+    with _engine_cache_lock():
+        lock_path = cache_dir / ".install.lock"
+        inode = lock_path.stat().st_ino
+        proc = subprocess.Popen(
+            [sys.executable, "-c", "from ombrabrowser import clear_cache; clear_cache()"],
+            env=os.environ.copy(),
+        )
+        try:
+            assert proc.poll() is None
+            threading.Event().wait(0.25)
+            assert proc.poll() is None, "clear_cache should block while .install.lock is held"
+            assert marker.exists()
+        finally:
+            if proc.poll() is not None:
+                done.set()
+
+    assert proc.wait(timeout=10) == 0
+    assert not marker.exists()
+    assert lock_path.stat().st_ino == inode

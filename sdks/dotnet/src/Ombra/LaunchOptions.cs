@@ -88,6 +88,8 @@ public sealed class BinaryQueryOptions
     public string? Version { get; set; }
 
     public string? ReleaseChannel { get; set; }
+
+    public bool ForceUpdateCheck { get; set; }
 }
 
 /// <summary>

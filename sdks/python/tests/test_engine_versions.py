@@ -25,10 +25,18 @@ from tests.conftest import make_fake_engine
 from tests.test_launch import _write_fake_engine_server
 
 
-@pytest.mark.parametrize("version", [7, True, [], {}, "latest", "../../engine"])
+@pytest.mark.parametrize("version", [7, True, [], {}, "invalid", "../../engine"])
 def test_invalid_version_pin_raises_typed_error(version):
     with pytest.raises(InvalidOptionError):
         normalize_requested_version(version)
+
+
+def test_latest_version_clears_env_pin(tmp_path: Path, monkeypatch):
+    binary = make_fake_engine(tmp_path / "engine", version="151.0.7922.108-7")
+    monkeypatch.setenv("OMBRA_VERSION", "151.0.7922.108-9")
+    assert normalize_requested_version(" latest ") is None
+    result = build_launch_options(binary_path=binary, version=" latest ", download=False)
+    assert result["engine_version"] == "151.0.7922.108-7"
 
 
 @pytest.mark.parametrize("source", ["argument", "env", "cache"])
