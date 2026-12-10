@@ -13,7 +13,7 @@
 
     <!-- NuGet package metadata -->
     <PackageId>Ombra</PackageId>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Authors>Ombra Labs</Authors>
     <Company>Ombra Labs</Company>
     <Description>C# / .NET SDK for Ombra stealth Chromium — drop-in Microsoft.Playwright launcher over CDP.</Description>

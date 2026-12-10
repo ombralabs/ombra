@@ -183,8 +183,8 @@ Elk onderdeel in het ecosysteem volgt het gedeelde startcontract en wordt onafha
 | Onderdeel | Status / versie | Locatie |
 |---|---|---|
 | **SDK-contract** | Concept `0.2.0` | [`docs/sdk-contract.md`](../../docs/sdk-contract.md) |
-| **Python-SDK** | Alfa `0.2.0` | [`ombrabrowser` op PyPI](https://pypi.org/project/ombrabrowser/) |
-| **Node.js- / TypeScript-SDK** | Alfa `0.2.0` | [`@ombralabs/sdk` op npm](https://www.npmjs.com/package/@ombralabs/sdk) |
+| **Python-SDK** | Alfa `0.2.1` | [`ombrabrowser` op PyPI](https://pypi.org/project/ombrabrowser/) |
+| **Node.js- / TypeScript-SDK** | Alfa `0.2.1` | [`@ombralabs/sdk` op npm](https://www.npmjs.com/package/@ombralabs/sdk) |
 | **Ombra Chromium-engine** | SDK-bereik `>=151.0.7922.108` | Automatisch gedownload door de SDK van [GitHub Releases](https://github.com/ombralabs/ombra/releases) (macOS ARM64 / Linux x64 / Windows x64) |
 | **Ombra Desktop** | Offline profielbeheerder | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [GitHub Releases](https://github.com/ombralabs/manager/releases) |
 | **Losstaande browser** | Chromium `159.0.8154.58` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
