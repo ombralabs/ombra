@@ -12,7 +12,7 @@
 | Registry | [GitHub Packages (NuGet)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | Namespace | `OmbraLabs.Ombra` |
 | Runtime | .NET 8+ (`net8.0`) |
-| Engine range | `>=151.0.7922.108,<159` (default Chromium family `158.0.8127.37`) |
+| Engine range | `>=151.0.7922.108` (default Chromium family `159.0.8154.58`) |
 | Returns | `Microsoft.Playwright.IBrowser` / `Microsoft.Playwright.IBrowserContext` |
 | Playwright | `Microsoft.Playwright >=1.60.0,<2.0.0` (referenced automatically; no `playwright install` needed) |
 | Status | Alpha |

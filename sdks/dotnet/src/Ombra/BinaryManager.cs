@@ -174,7 +174,7 @@ internal static partial class BinaryManager
         var cmpMin = new EngineVersionKey(parsed.Major, parsed.Minor, parsed.Build, parsed.Patch, 0, IsDev: false)
             .CompareTo(minKey);
 
-        if (cmpMin < 0 || parsed.Major >= OmbraConfig.SupportedEngineMaxMajor)
+        if (cmpMin < 0)
         {
             throw new UnsupportedEngineException(
                 $"Ombra engine version '{version}' is outside SDK supported range {OmbraConfig.SupportedEngineRange}.",

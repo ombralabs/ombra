@@ -77,7 +77,7 @@ ombrabrowser = ["py.typed"]
 
 [tool.ombra]
 contract = ">=0.2,<0.3"
-engine = ">=151.0.7922.108,<159"
+engine = ">=151.0.7922.108"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

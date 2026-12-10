@@ -26,7 +26,6 @@ from urllib.parse import urlsplit
 
 from ._version import (
     DEFAULT_ENGINE_VERSION,
-    SUPPORTED_ENGINE_MAX_MAJOR,
     SUPPORTED_ENGINE_MIN_CHROMIUM,
     SUPPORTED_ENGINE_RANGE,
 )
@@ -133,7 +132,7 @@ def check_engine_compatibility(version: str, *, binary_path: Path | None = None)
             },
         ) from exc
 
-    if chromium < SUPPORTED_ENGINE_MIN_CHROMIUM or chromium[0] >= SUPPORTED_ENGINE_MAX_MAJOR:
+    if chromium < SUPPORTED_ENGINE_MIN_CHROMIUM:
         raise UnsupportedEngineError(
             f"Ombra engine version {version!r} is outside SDK supported range "
             f"{SUPPORTED_ENGINE_RANGE}.",

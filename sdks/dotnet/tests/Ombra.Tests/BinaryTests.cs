@@ -98,11 +98,13 @@ public sealed class BinaryTests
         Assert.Equal("argument", argInfo.Source);
         Assert.Equal(argBin, argInfo.Path);
 
-        // 4. Out-of-range engines fail compatibility check
+        // 4. Out-of-range engines (<151.0.7922.108) fail compatibility check; 159+ have no upper cap
         Assert.Throws<UnsupportedEngineException>(() => BinaryManager.CheckEngineCompatibility("150.0.0.1"));
-        Assert.Throws<UnsupportedEngineException>(() => BinaryManager.CheckEngineCompatibility("159.0.0.1"));
+        Assert.Throws<UnsupportedEngineException>(() => BinaryManager.CheckEngineCompatibility("151.0.7922.107"));
         BinaryManager.CheckEngineCompatibility("151.0.7922.108");
         BinaryManager.CheckEngineCompatibility("158.0.8127.37-3");
+        BinaryManager.CheckEngineCompatibility("159.0.8154.58-1");
+        BinaryManager.CheckEngineCompatibility("165.0.0.1-1");
 
         // 5. Tampered checksum fails unless OMBRA_SKIP_CHECKSUM=1
         var cacheRoot = Path.Combine(env.CacheDir, "engines", "158.0.8127.37-3");
@@ -211,6 +213,84 @@ public sealed class BinaryTests
     }
 
     [Fact]
+    public async Task AutoUpdatesAcrossMajorChromiumReleasesOnGitHub()
+    {
+        using var env = new IsolatedEnv();
+        var plat = OmbraConfig.GetPlatformInfo();
+        if (plat.ArchiveExt == ".tar.xz")
+        {
+            return;
+        }
+
+        var signer = new TestSigner();
+        OmbraConfig.BinarySigningPubKeys.Clear();
+        OmbraConfig.BinarySigningPubKeys.Add(signer.PublicKeyBase64);
+        Environment.SetEnvironmentVariable("OMBRA_DOWNLOAD_URL", null);
+
+        var handler = new MockHttpHandler();
+        BinaryManager.SetHttpHandlerForTests(handler);
+        BinaryManager.DelayHook = (_, _) => Task.CompletedTask;
+
+        object Publish(string v)
+        {
+            var srcDir = Path.Combine(env.TmpRoot, $"pkg-{v}");
+            TestFixtures.MakeFakeEngine(srcDir, version: v, layout: "ombra");
+            var archive = TestFixtures.BuildArchiveFromDirectory(srcDir, plat.ArchiveExt);
+            var assetName = $"ombra-engine-{v}-{plat.CdnName}{plat.ArchiveExt}";
+            var rel = new
+            {
+                tag_name = $"v{v}",
+                draft = false,
+                prerelease = false,
+                assets = new object[]
+                {
+                    new { name = "release.json", browser_download_url = $"{GitHubDownload}/v{v}/release.json", size = 100 },
+                    new { name = assetName, browser_download_url = $"{GitHubDownload}/v{v}/{assetName}", size = archive.Length },
+                },
+            };
+            var envJson = signer.SignEnvelope(new Dictionary<string, object>
+            {
+                ["schema"] = 1,
+                ["type"] = "release",
+                ["version"] = v,
+                ["platforms"] = new Dictionary<string, object>
+                {
+                    [plat.CdnName] = new Dictionary<string, object>
+                    {
+                        ["file"] = assetName,
+                        ["sha256"] = TestSigner.Sha256Hex(archive),
+                        ["size"] = archive.Length,
+                    },
+                },
+            });
+            handler.Routes[$"{GitHubDownload}/v{v}/release.json"] = () => TextResponse(envJson);
+            handler.Routes[$"{GitHubDownload}/v{v}/{assetName}"] = () => BytesResponse(archive);
+            return rel;
+        }
+
+        var rel158 = Publish("158.0.8127.88-1");
+        handler.Routes[$"{GitHubApi}/latest"] = () => JsonResponse(rel158);
+        await Ombra.EnsureBinaryAsync();
+        Assert.Equal("158.0.8127.88-1", Ombra.BinaryInfo().Version);
+
+        var rel159 = Publish("159.0.8154.58-1");
+        handler.Routes[$"{GitHubApi}/latest"] = () => JsonResponse(rel159);
+        var updated159 = await BinaryManager.ResolveBinaryAsync(forceUpdateCheck: true);
+        Assert.Equal("159.0.8154.58-1", updated159.Version);
+
+        var rel165 = Publish("165.0.0.1-1");
+        handler.Routes[$"{GitHubApi}/latest"] = () => JsonResponse(rel165);
+        var updated165 = await BinaryManager.ResolveBinaryAsync(forceUpdateCheck: true);
+        Assert.Equal("165.0.0.1-1", updated165.Version);
+
+        Environment.SetEnvironmentVariable("OMBRA_DOWNLOAD_URL", "off");
+        var callsBefore = handler.Requests.Count;
+        var offline = await BinaryManager.ResolveBinaryAsync(download: false);
+        Assert.Equal("165.0.0.1-1", offline.Version);
+        Assert.Equal(callsBefore, handler.Requests.Count);
+    }
+
+    [Fact]
     public async Task FailsClosedOnBadEd25519SignatureRollbackAndInsecureUrl()
     {
         using var env = new IsolatedEnv();
@@ -311,6 +391,100 @@ public sealed class BinaryTests
 
         await Assert.ThrowsAsync<ChecksumMismatchException>(() =>
             ArchiveExtractor.SafeExtractTarGzAsync(badTar, Path.Combine(env.TmpRoot, "tar-out")));
+    }
+
+    [Fact]
+    public async Task ExtractsBsdTarPaxArchiveWithBase256UidGidAndBinaryXattrs()
+    {
+        using var env = new IsolatedEnv();
+        var archivePath = Path.Combine(env.TmpRoot, "bsdtar-pax.tar.gz");
+        var longPath = "Ombra.app/Contents/Frameworks/Ombra Framework.framework/Versions/159.0.8154.58/Helpers/Ombra Helper (Renderer).app/Contents/MacOS/Ombra Helper (Renderer)";
+        var payload = Encoding.UTF8.GetBytes("#!/bin/sh\necho ok\n");
+
+        static byte[] BuildPaxRecord(string key, byte[] value)
+        {
+            var body = Encoding.UTF8.GetBytes($"{key}=").Concat(value).Concat([(byte)'\n']).ToArray();
+            var total = body.Length + 2; // digits + space
+            while (true)
+            {
+                var prefix = Encoding.ASCII.GetBytes($"{total} ");
+                if (prefix.Length + body.Length == total)
+                {
+                    return prefix.Concat(body).ToArray();
+                }
+
+                total = prefix.Length + body.Length;
+            }
+        }
+
+        static byte[] BuildTarHeader(string name, byte typeFlag, long size, int mode, bool base256UidGid)
+        {
+            var hdr = new byte[512];
+            Encoding.UTF8.GetBytes(name).AsSpan(0, Math.Min(name.Length, 100)).CopyTo(hdr.AsSpan(0, 100));
+            Encoding.ASCII.GetBytes(Convert.ToString(mode, 8).PadLeft(7, '0') + "\0").CopyTo(hdr.AsSpan(100, 8));
+            if (base256UidGid)
+            {
+                // Mimic macOS bsdtar base-256 UID=1506487301 and GID=581570311 inside a POSIX ustar\000 header.
+                new byte[] { 0x80, 0x00, 0x00, 0x00, 0x59, 0xCB, 0x2C, 0x05 }.CopyTo(hdr.AsSpan(108, 8));
+                new byte[] { 0x80, 0x00, 0x00, 0x00, 0x22, 0xAA, 0x0F, 0x07 }.CopyTo(hdr.AsSpan(116, 8));
+            }
+            else
+            {
+                Encoding.ASCII.GetBytes("0000000\0").CopyTo(hdr.AsSpan(108, 8));
+                Encoding.ASCII.GetBytes("0000000\0").CopyTo(hdr.AsSpan(116, 8));
+            }
+
+            Encoding.ASCII.GetBytes(Convert.ToString(size, 8).PadLeft(11, '0') + "\0").CopyTo(hdr.AsSpan(124, 12));
+            Encoding.ASCII.GetBytes("00000000000\0").CopyTo(hdr.AsSpan(136, 12));
+            for (var i = 148; i < 156; i++)
+            {
+                hdr[i] = (byte)' ';
+            }
+
+            hdr[156] = typeFlag;
+            Encoding.ASCII.GetBytes("ustar\000").CopyTo(hdr.AsSpan(257, 8));
+            var chksum = 0;
+            for (var i = 0; i < 512; i++)
+            {
+                chksum += hdr[i];
+            }
+
+            Encoding.ASCII.GetBytes(Convert.ToString(chksum, 8).PadLeft(6, '0') + "\0 ").CopyTo(hdr.AsSpan(148, 8));
+            return hdr;
+        }
+
+        // Binary xattr with non-UTF-8 bytes BEFORE path= proves byte-accurate PAX framing.
+        var paxData = BuildPaxRecord("SCHILY.xattr.com.apple.provenance", [0x01, 0x02, 0x00, 0x46, 0x21, 0xB5, 0xBD, 0x22, 0x59, 0x75, 0xCC])
+            .Concat(BuildPaxRecord("path", Encoding.UTF8.GetBytes(longPath)))
+            .ToArray();
+
+        using (var fs = File.Create(archivePath))
+        using (var gz = new GZipStream(fs, CompressionLevel.Fastest))
+        {
+            gz.Write(BuildTarHeader("PaxHeader/helper", (byte)'x', paxData.Length, 0x1A4, base256UidGid: false));
+            gz.Write(paxData);
+            var paxPad = (512 - (paxData.Length % 512)) % 512;
+            if (paxPad > 0)
+            {
+                gz.Write(new byte[paxPad]);
+            }
+
+            gz.Write(BuildTarHeader("truncated-name", (byte)'0', payload.Length, 0x1ED, base256UidGid: true));
+            gz.Write(payload);
+            var filePad = (512 - (payload.Length % 512)) % 512;
+            if (filePad > 0)
+            {
+                gz.Write(new byte[filePad]);
+            }
+
+            gz.Write(new byte[1024]);
+        }
+
+        var outDir = Path.Combine(env.TmpRoot, "bsdtar-out");
+        await ArchiveExtractor.SafeExtractTarGzAsync(archivePath, outDir);
+        var extracted = Path.Combine(outDir, longPath.Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(extracted));
+        Assert.Equal(payload, File.ReadAllBytes(extracted));
     }
 
     private static HttpResponseMessage JsonResponse(object payload) =>

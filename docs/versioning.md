@@ -35,7 +35,7 @@ dynamic = ["version"]  # ombrabrowser._version.__version__ = "0.2.0"
 
 [tool.ombra]
 contract = ">=0.2,<0.3"
-engine = ">=151.0.7922.108,<159"
+engine = ">=151.0.7922.108"
 ```
 
 An SDK that meets an engine build outside its range must fail with `UnsupportedEngine`, naming both versions. It must not attempt a best-effort launch.
@@ -52,10 +52,11 @@ Generic CDP sessions, humanize controls, and native agent commands remain availa
 
 ## Engine compatibility
 
-The Python and Node.js SDK sources default to Chromium family `158.0.8127.37`
-and accept `>=151.0.7922.108,<159`. Existing 151 release pins and verified caches
-remain supported; Chromium 159 requires a compatibility update. SDK `0.2.0`
-supports engine release `158.0.8127.37-3` and retains legacy engine layouts.
+The Python, Node.js, and .NET SDK sources default to Chromium family `159.0.8154.58`
+and accept `>=151.0.7922.108` with no upper major cap. Existing 151 and 158 release pins
+and verified caches remain supported, and future Chromium engine releases are picked up
+without requiring an SDK upper-bound bump. SDK `0.2.0` supports native Ombra engine layouts
+(`158.0.8127.37-3` and newer, including `159.0.8154.58-1`) and retains legacy engine layouts.
 
 The SDK resolves an engine binary and reports it through `binary_info()`:
 

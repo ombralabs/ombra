@@ -11,7 +11,7 @@
 | Package | `ombrabrowser` (`0.2.0`) |
 | Registry | PyPI |
 | Python | 3.10+ |
-| Engine range | `>=151.0.7922.108,<159` (default Chromium family `158.0.8127.37`) |
+| Engine range | `>=151.0.7922.108` (default Chromium family `159.0.8154.58`) |
 | Returns | `playwright.sync_api.Browser` / `playwright.async_api.Browser` |
 | Playwright | `>=1.60,<2.0` (installed automatically) |
 | Status | Alpha |

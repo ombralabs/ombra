@@ -41,7 +41,6 @@ import { acquireFileLock, FileLockBusyError } from "./file-lock.js";
 import type { BinaryInfo, BinarySource } from "./types.js";
 import {
   DEFAULT_ENGINE_VERSION,
-  SUPPORTED_ENGINE_MAX_MAJOR,
   SUPPORTED_ENGINE_MIN_CHROMIUM,
   SUPPORTED_ENGINE_RANGE,
 } from "./version.js";
@@ -129,10 +128,7 @@ export function checkEngineCompatibility(version: string, binaryPath?: string): 
       },
     );
   }
-  if (
-    compareTuple(parsed.chromium, SUPPORTED_ENGINE_MIN_CHROMIUM) < 0 ||
-    parsed.chromium[0] >= SUPPORTED_ENGINE_MAX_MAJOR
-  ) {
+  if (compareTuple(parsed.chromium, SUPPORTED_ENGINE_MIN_CHROMIUM) < 0) {
     throw new UnsupportedEngineError(
       `Ombra engine version '${version}' is outside SDK supported range ${SUPPORTED_ENGINE_RANGE}.`,
       {

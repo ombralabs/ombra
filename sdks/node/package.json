@@ -77,7 +77,7 @@
   },
   "ombra": {
     "contract": ">=0.2,<0.3",
-    "engine": ">=151.0.7922.108,<159"
+    "engine": ">=151.0.7922.108"
   },
   "peerDependencies": {
     "mmdb-lib": ">=2.0.0",

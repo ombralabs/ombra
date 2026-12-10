@@ -69,12 +69,11 @@ internal static partial class OmbraConfig
     public const string SdkVersion = "0.2.0";
     public const string ContractVersion = "0.2.0";
     public const string SupportedContractRange = ">=0.2,<0.3";
-    public const string DefaultEngineVersion = "158.0.8127.37";
-    public const string SupportedEngineRange = ">=151.0.7922.108,<159";
+    public const string DefaultEngineVersion = "159.0.8154.58";
+    public const string SupportedEngineRange = ">=151.0.7922.108";
     public const string SupportedPlaywrightRange = ">=1.60.0,<2.0.0";
 
     public static readonly (int Major, int Minor, int Build, int Patch) SupportedEngineMinChromium = (151, 0, 7922, 108);
-    public const int SupportedEngineMaxMajor = 159; // exclusive
 
     public const string DefaultDownloadUrl = "https://api.github.com/repos/ombralabs/ombra/releases";
     public const int DefaultTimeoutMs = 30_000;

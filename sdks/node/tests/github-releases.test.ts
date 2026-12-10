@@ -15,6 +15,7 @@ async function withGitHubFixture(run: (fixture: {
   version: string;
   release: (version?: string, prerelease?: boolean) => any;
   manifest: (version: string) => any;
+  publish: (version: string, prerelease?: boolean) => any;
   routes: Map<string, unknown>;
   statuses: Map<string, number>;
   requests: string[];
@@ -26,30 +27,33 @@ async function withGitHubFixture(run: (fixture: {
     const keys = [...BINARY_SIGNING_PUBKEYS];
     const fetch = globalThis.fetch;
     const sleep = _sleepHook.sleep;
-    const src = path.join(tmpRoot, "src");
-    makeFakeEngine(src, { version });
-    const files: Array<{ name: string; content: Buffer; mode: number }> = [];
-    function collect(dir: string, prefix = ""): void {
-      for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
-        const name = prefix + item.name;
-        const file = path.join(dir, item.name);
-        if (item.isDirectory()) collect(file, `${name}/`);
-        else files.push({ name, content: fs.readFileSync(file), mode: fs.statSync(file).mode & 0o777 });
+    const buildArchiveFor = (v: string): Buffer => {
+      const src = path.join(tmpRoot, `src-${v}`);
+      makeFakeEngine(src, { version: v });
+      const files: Array<{ name: string; content: Buffer; mode: number }> = [];
+      function collect(dir: string, prefix = ""): void {
+        for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
+          const name = prefix + item.name;
+          const file = path.join(dir, item.name);
+          if (item.isDirectory()) collect(file, `${name}/`);
+          else files.push({ name, content: fs.readFileSync(file), mode: fs.statSync(file).mode & 0o777 });
+        }
       }
-    }
-    collect(src);
-    const archive = plat.archiveExt === ".zip"
-      ? buildZipBuffer(files.map((file) => ({ ...file, unixMode: 0o100000 | file.mode })))
-      : plat.archiveExt === ".tar.xz" ? buildTarXzBuffer(files) : buildTarGzBuffer(files);
+      collect(src);
+      return plat.archiveExt === ".zip"
+        ? buildZipBuffer(files.map((file) => ({ ...file, unixMode: 0o100000 | file.mode })))
+        : plat.archiveExt === ".tar.xz" ? buildTarXzBuffer(files) : buildTarGzBuffer(files);
+    };
+    const archive = buildArchiveFor(version);
     const name = (v: string) => `ombra-engine-${v}-${plat.cdnName}${plat.archiveExt}`;
-    const release = (v = version, prerelease = false) => ({
+    const release = (v = version, prerelease = false, size = archive.length) => ({
       tag_name: `v${v}`, draft: false, prerelease,
       assets: [
         { name: "release.json", browser_download_url: `${DOWNLOAD}/v${v}/release.json` },
-        { name: name(v), browser_download_url: `${DOWNLOAD}/v${v}/${name(v)}`, size: archive.length },
+        { name: name(v), browser_download_url: `${DOWNLOAD}/v${v}/${name(v)}`, size },
       ],
     });
-    const manifest = (v: string) => ({ version: v, platforms: { [plat.cdnName]: { file: name(v), sha256: signer.sha256Hex(archive), size: archive.length } } });
+    const manifest = (v: string, buf = archive) => ({ version: v, platforms: { [plat.cdnName]: { file: name(v), sha256: signer.sha256Hex(buf), size: buf.length } } });
     const routes = new Map<string, unknown>([
       [`${API}/latest`, release()],
       [`${API}?per_page=10&page=1`, [release()]],
@@ -57,6 +61,14 @@ async function withGitHubFixture(run: (fixture: {
       [`${DOWNLOAD}/v${version}/release.json`, signer.signEnvelope(manifest(version))],
       [`${DOWNLOAD}/v${version}/${name(version)}`, archive],
     ]);
+    const publish = (v: string, prerelease = false) => {
+      const buf = buildArchiveFor(v);
+      const rel = release(v, prerelease, buf.length);
+      routes.set(`${API}/tags/v${v}`, rel);
+      routes.set(`${DOWNLOAD}/v${v}/release.json`, signer.signEnvelope(manifest(v, buf)));
+      routes.set(`${DOWNLOAD}/v${v}/${name(v)}`, buf);
+      return rel;
+    };
     const statuses = new Map<string, number>();
     const requests: string[] = [];
     const server = http.createServer((req, res) => {
@@ -77,7 +89,7 @@ async function withGitHubFixture(run: (fixture: {
       return fetch(local + encodeURIComponent(url), init);
     };
     try {
-      await run({ version, release, manifest, routes, statuses, requests, cacheDir });
+      await run({ version, release, manifest, publish, routes, statuses, requests, cacheDir });
     } finally {
       globalThis.fetch = fetch;
       _sleepHook.sleep = sleep;
@@ -327,5 +339,29 @@ describe("GitHub browser releases", () => {
       routes.set(apiUrl, "not JSON");
       await assert.rejects(() => resolveReleaseEntry(params), DownloadFailedError);
     });
+  });
+
+  it("auto-updates across major Chromium releases (158 -> 159 -> 165) and persists offline evidence", async () => {
+    await withGitHubFixture(async ({ publish, routes, requests }) => {
+      const oldRel = publish("158.0.8127.88-1");
+      routes.set(`${API}/latest`, oldRel);
+      await ensureBinary();
+      assert.equal((await binaryInfo()).version, "158.0.8127.88-1");
+
+      const rel159 = publish("159.0.8154.58-1");
+      routes.set(`${API}/latest`, rel159);
+      const updated159 = await resolveBinary({ forceUpdateCheck: true });
+      assert.equal(updated159.version, "159.0.8154.58-1");
+
+      const rel165 = publish("165.0.0.1-1");
+      routes.set(`${API}/latest`, rel165);
+      const updated165 = await resolveBinary({ forceUpdateCheck: true });
+      assert.equal(updated165.version, "165.0.0.1-1");
+
+      process.env.OMBRA_DOWNLOAD_URL = "off";
+      const calls = requests.length;
+      assert.equal((await resolveBinary({ download: false })).version, "165.0.0.1-1");
+      assert.equal(requests.length, calls);
+    }, "158.0.8127.88-1");
   });
 });
