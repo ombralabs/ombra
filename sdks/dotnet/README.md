@@ -1,6 +1,6 @@
 # Ombra SDK for C# / .NET (`Ombra`)
 
-> **Alpha (`0.2.1`).** Implements [SDK contract v0.2](../../docs/sdk-contract.md) and attaches `Microsoft.Playwright` over loopback CDP (`ConnectOverCDPAsync(..., IsLocal = true, NoDefaults = true)`) to Ombra stealth Chromium.
+> **Alpha (`0.2.2`).** Implements [SDK contract v0.2](../../docs/sdk-contract.md) and attaches `Microsoft.Playwright` over loopback CDP (`ConnectOverCDPAsync(..., IsLocal = true, NoDefaults = true)`) to Ombra stealth Chromium.
 
 [← All SDKs](../README.md) · [Contract](../../docs/sdk-contract.md) · [Stealth invariants](../../docs/sdk-contract.md#12-stealth-invariants)
 
@@ -8,7 +8,7 @@
 
 | Item | Value |
 |---|---|
-| Package | `Ombra` (`0.2.1`) |
+| Package | `Ombra` (`0.2.2`) |
 | Registry | [GitHub Packages (NuGet)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | Namespace | `OmbraLabs.Ombra` |
 | Runtime | .NET 8+ (`net8.0`) |
@@ -27,7 +27,7 @@ dotnet nuget add source "https://nuget.pkg.github.com/ombralabs/index.json" \
   --username YOUR_GITHUB_USERNAME \
   --password YOUR_GITHUB_PAT
 
-dotnet add package Ombra --version 0.2.1
+dotnet add package Ombra --version 0.2.2
 ```
 
 Or add a `nuget.config` to your solution:
