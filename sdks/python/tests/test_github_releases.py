@@ -284,15 +284,19 @@ def test_github_archive_download_enforces_signed_byte_count(github, extra):
 
 def test_auto_update_persists_github_channel_evidence_for_next_launch(github):
     routes, seen, publish, _ = github
-    old, _ = publish()
+    old, _ = publish("158.0.8127.88-1")
     routes[f"{API}/latest"] = old
     ensure_binary()
-    new, _ = publish("151.0.7922.108-9")
+    assert binary_info()["version"] == "158.0.8127.88-1"
+    new, _ = publish("159.0.8154.58-1")
     routes[f"{API}/latest"] = new
-    assert resolve_binary(force_update_check=True).version == "151.0.7922.108-9"
+    assert resolve_binary(force_update_check=True).version == "159.0.8154.58-1"
+    future, _ = publish("165.0.0.1-1")
+    routes[f"{API}/latest"] = future
+    assert resolve_binary(force_update_check=True).version == "165.0.0.1-1"
     routes.clear()
     seen.clear()
-    assert resolve_binary(download=False).version == "151.0.7922.108-9"
+    assert resolve_binary(download=False).version == "165.0.0.1-1"
     assert seen == []
 
 

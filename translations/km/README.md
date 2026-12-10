@@ -185,9 +185,9 @@ npm install mmdb-lib
 | **កិច្ចសន្យា SDK** | សេចក្តីព្រាង `0.2.0` | [`docs/sdk-contract.md`](../../docs/sdk-contract.md) |
 | **Python SDK** | Alpha `0.2.0` | [`ombrabrowser` នៅលើ PyPI](https://pypi.org/project/ombrabrowser/) |
 | **Node.js / TypeScript SDK** | Alpha `0.2.0` | [`@ombralabs/sdk` នៅលើ npm](https://www.npmjs.com/package/@ombralabs/sdk) |
-| **ម៉ាស៊ីន Ombra Chromium** | ចន្លោះកំណែ SDK `>=151.0.7922.108,<159` | ទាញយកដោយស្វ័យប្រវត្តិដោយ SDK ពី [GitHub Releases](https://github.com/ombralabs/ombra/releases) (macOS ARM64 / Linux x64 / Windows x64) |
+| **ម៉ាស៊ីន Ombra Chromium** | ចន្លោះកំណែ SDK `>=151.0.7922.108` | ទាញយកដោយស្វ័យប្រវត្តិដោយ SDK ពី [GitHub Releases](https://github.com/ombralabs/ombra/releases) (macOS ARM64 / Linux x64 / Windows x64) |
 | **Ombra Desktop** | កម្មវិធីគ្រប់គ្រងប្រវត្តិរូបក្រៅបណ្តាញ | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [GitHub Releases](https://github.com/ombralabs/manager/releases) |
-| **កម្មវិធីរុករកឯករាជ្យ** | Chromium `158.0.8127.37` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
+| **កម្មវិធីរុករកឯករាជ្យ** | Chromium `159.0.8154.58` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **គ្រោងការណ៍ និងការអនុលោមតាម** | JSON Schema + ករណីសាកល្បងរួម | [`spec/schemas`](../../AGENTS.md#sdk-launch-options-and-binary-info-schemas) · [`conformance`](../../AGENTS.md#sdk-conformance-and-stealth-invariants) |
 | **វិធីសាស្ត្រត្រួតពិនិត្យភាពលាក់កំបាំង** | 6 ស្រទាប់ (`L0`–`L5`) | [`docs/stealth-checkup.md`](../../docs/stealth-checkup.md) |
 

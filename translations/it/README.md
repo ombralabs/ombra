@@ -185,9 +185,9 @@ Ogni componente dell'ecosistema segue il contratto di avvio condiviso ed è vers
 | **Contratto SDK** | Bozza `0.2.0` | [`docs/sdk-contract.md`](../../docs/sdk-contract.md) |
 | **SDK Python** | Alpha `0.2.0` | [`ombrabrowser` su PyPI](https://pypi.org/project/ombrabrowser/) |
 | **SDK Node.js / TypeScript** | Alpha `0.2.0` | [`@ombralabs/sdk` su npm](https://www.npmjs.com/package/@ombralabs/sdk) |
-| **Motore Ombra Chromium** | Intervallo SDK `>=151.0.7922.108,<159` | Scaricato automaticamente dall'SDK da [GitHub Releases](https://github.com/ombralabs/ombra/releases) (macOS ARM64 / Linux x64 / Windows x64) |
+| **Motore Ombra Chromium** | Intervallo SDK `>=151.0.7922.108` | Scaricato automaticamente dall'SDK da [GitHub Releases](https://github.com/ombralabs/ombra/releases) (macOS ARM64 / Linux x64 / Windows x64) |
 | **Ombra Desktop** | Gestore di profili offline | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [GitHub Releases](https://github.com/ombralabs/manager/releases) |
-| **Browser standalone** | Chromium `158.0.8127.37` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
+| **Browser standalone** | Chromium `159.0.8154.58` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Schemi e conformità** | JSON Schema + casi condivisi | [`spec/schemas`](../../AGENTS.md#sdk-launch-options-and-binary-info-schemas) · [`conformance`](../../AGENTS.md#sdk-conformance-and-stealth-invariants) |
 | **Metodo di checkup stealth** | 6 livelli (`L0`–`L5`) | [`docs/stealth-checkup.md`](../../docs/stealth-checkup.md) |
 

@@ -29,9 +29,9 @@ jobs:
       run:
         working-directory: sdks/dotnet
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "8.0.x"
 
@@ -93,7 +93,7 @@ jobs:
           dotnet add package Ombra --version ${PKG_VERSION}
           \`\`\`
 
-          - Contract \`0.2.0\` (\`>=0.2,<0.3\`); engine range \`>=151.0.7922.108,<159\`, current verified browser build \`158.0.8127.37-3\`.
+          - Contract \`0.2.0\` (\`>=0.2,<0.3\`); engine range \`>=151.0.7922.108\`, current verified browser build \`159.0.8154.58-1\`.
           - Drop-in \`Microsoft.Playwright\` (\`>=1.60.0,<2.0.0\`) launcher over loopback CDP (\`IsLocal = true\`, \`NoDefaults = true\`).
           - Ed25519 + SHA-256 + archive-size verified GitHub Releases engine downloads, named profiles with OS file locks, authenticated HTTP/HTTPS/SOCKS5 loopback proxy relay, \`MobileViewport\`, and browser-level \`Ombra\` CDP controls.
 
@@ -109,5 +109,6 @@ jobs:
             gh release create "${TAG_NAME}" -R "${{ github.repository }}" \
               ./artifacts/*.nupkg ./artifacts/*.snupkg ./artifacts/SHA256SUMS.txt \
               --title ".NET SDK ${PKG_VERSION}" \
-              --notes-file ./artifacts/RELEASE_NOTES.md
+              --notes-file ./artifacts/RELEASE_NOTES.md \
+              --latest=false
           fi

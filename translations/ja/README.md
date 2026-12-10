@@ -185,9 +185,9 @@ npm install mmdb-lib
 | **SDK コントラクト** | Draft `0.2.0` | [`docs/sdk-contract.md`](../../docs/sdk-contract.md) |
 | **Python SDK** | Alpha `0.2.0` | [PyPI 上の `ombrabrowser`](https://pypi.org/project/ombrabrowser/) |
 | **Node.js / TypeScript SDK** | Alpha `0.2.0` | [npm 上の `@ombralabs/sdk`](https://www.npmjs.com/package/@ombralabs/sdk) |
-| **Ombra Chromium エンジン** | SDK 対応範囲 `>=151.0.7922.108,<159` | SDK が [GitHub Releases](https://github.com/ombralabs/ombra/releases) から自動ダウンロード（macOS ARM64 / Linux x64 / Windows x64） |
+| **Ombra Chromium エンジン** | SDK 対応範囲 `>=151.0.7922.108` | SDK が [GitHub Releases](https://github.com/ombralabs/ombra/releases) から自動ダウンロード（macOS ARM64 / Linux x64 / Windows x64） |
 | **Ombra Desktop** | オフラインプロファイルマネージャー | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [GitHub Releases](https://github.com/ombralabs/manager/releases) |
-| **スタンドアロンブラウザ** | Chromium `158.0.8127.37` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
+| **スタンドアロンブラウザ** | Chromium `159.0.8154.58` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **スキーマとコンフォーマンス** | JSON Schema + 共通ケース | [`spec/schemas`](../../AGENTS.md#sdk-launch-options-and-binary-info-schemas) · [`conformance`](../../AGENTS.md#sdk-conformance-and-stealth-invariants) |
 | **ステルスチェックアップ手法** | 6 層 (`L0`–`L5`) | [`docs/stealth-checkup.md`](../../docs/stealth-checkup.md) |
 

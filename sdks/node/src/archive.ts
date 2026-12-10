@@ -55,16 +55,21 @@ function parseTarOctal(buf: Buffer, offset: number, length: number): number {
 function parsePaxRecords(data: Buffer): Record<string, string> {
   const out: Record<string, string> = {};
   let idx = 0;
-  const text = data.toString("utf8");
-  while (idx < text.length) {
-    const spaceIdx = text.indexOf(" ", idx);
-    if (spaceIdx === -1) break;
-    const len = Number.parseInt(text.slice(idx, spaceIdx), 10);
-    if (!Number.isFinite(len) || len <= 0) break;
-    const record = text.slice(spaceIdx + 1, idx + len - 1);
-    const eq = record.indexOf("=");
-    if (eq !== -1) {
-      out[record.slice(0, eq)] = record.slice(eq + 1);
+  while (idx < data.length) {
+    const spaceIdx = data.indexOf(0x20, idx);
+    if (spaceIdx === -1 || spaceIdx === idx) break;
+    const len = Number.parseInt(data.subarray(idx, spaceIdx).toString("ascii"), 10);
+    if (!Number.isFinite(len) || len <= spaceIdx - idx + 1 || idx + len > data.length) break;
+    let body = data.subarray(spaceIdx + 1, idx + len);
+    if (body.length > 0 && body[body.length - 1] === 0x0a) {
+      body = body.subarray(0, body.length - 1);
+    }
+    const eq = body.indexOf(0x3d);
+    if (eq > 0) {
+      const key = body.subarray(0, eq).toString("utf8");
+      if (key === "path" || key === "linkpath" || key === "size") {
+        out[key] = body.subarray(eq + 1).toString("utf8");
+      }
     }
     idx += len;
   }
