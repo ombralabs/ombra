@@ -183,8 +183,8 @@ npm install mmdb-lib
 | Компонент | Статус / версия | Где найти |
 |---|---|---|
 | **Контракт SDK** | Черновик `0.2.0` | [`docs/sdk-contract.md`](../../docs/sdk-contract.md) |
-| **Python SDK** | Альфа `0.2.1` | [`ombrabrowser` на PyPI](https://pypi.org/project/ombrabrowser/) |
-| **Node.js / TypeScript SDK** | Альфа `0.2.1` | [`@ombralabs/sdk` на npm](https://www.npmjs.com/package/@ombralabs/sdk) |
+| **Python SDK** | Альфа `0.2.2` | [`ombrabrowser` на PyPI](https://pypi.org/project/ombrabrowser/) |
+| **Node.js / TypeScript SDK** | Альфа `0.2.2` | [`@ombralabs/sdk` на npm](https://www.npmjs.com/package/@ombralabs/sdk) |
 | **Движок Ombra Chromium** | Диапазон SDK `>=151.0.7922.108` | Автозагрузка через SDK из [GitHub Releases](https://github.com/ombralabs/ombra/releases) (macOS ARM64 / Linux x64 / Windows x64) |
 | **Ombra Desktop** | Офлайн-менеджер профилей | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [GitHub Releases](https://github.com/ombralabs/manager/releases) |
 | **Автономный браузер** | Chromium `159.0.8154.58` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |

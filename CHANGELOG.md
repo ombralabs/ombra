@@ -29,12 +29,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Fixed
 
-- Unified Python SDK installer locking (`~/.ombra/.install.lock` across full update/download/clear-cache), millisecond `.last_check_*` markers (with legacy-seconds migration), Ed25519-verified mirror `.latest_*` markers, and `version="latest"` / `OMBRA_VERSION=latest` parity with Node.js and .NET SDKs.
-- Added optional `OMBRA_GITHUB_TOKEN` / `GITHUB_TOKEN` support across Python, Node.js, and .NET SDKs (sent strictly to `api.github.com` and stripped on redirects), automatic pruning of superseded engine versions on unpinned channel updates (keeping the latest active version per channel), `force_update_check` / `forceUpdateCheck` / `ForceUpdateCheck` on `ensure_binary` / `ensureBinary` / `EnsureBinaryAsync`, and clearer CLI `update` messaging when an external desktop-app or env binary override is active.
+- None yet.
 
 ### Security
 
 - The contract requires SHA-256 verification before launch, a loopback-only CDP port, and no proxy credentials or license keys in the process command line.
+
+## [SDKs 0.2.2] — 2026-12-10
+
+Python `ombrabrowser`, Node.js `@ombralabs/sdk`, and .NET `Ombra` target
+contract `0.2.0` (`>=0.2,<0.3`) and engine range `>=151.0.7922.108` with no
+upper major cap. The default Chromium family is `159.0.8154.58`; the current
+verified engine release is `159.0.8154.58-1`.
+
+### Fixed
+
+- Unified Python SDK installer locking (`~/.ombra/.install.lock` across full update/download/clear-cache), millisecond `.last_check_*` markers (with legacy-seconds migration), Ed25519-verified mirror `.latest_*` markers, and `version="latest"` / `OMBRA_VERSION=latest` parity with Node.js and .NET SDKs.
+- Added optional `OMBRA_GITHUB_TOKEN` / `GITHUB_TOKEN` support across Python, Node.js, and .NET SDKs (sent strictly to `api.github.com` and stripped on redirects), automatic pruning of superseded engine versions on unpinned channel updates (keeping the latest active version per channel), `force_update_check` / `forceUpdateCheck` / `ForceUpdateCheck` on `ensure_binary` / `ensureBinary` / `EnsureBinaryAsync`, and clearer CLI `update` messaging when an external desktop-app or env binary override is active.
 
 ## [SDKs 0.2.1] — 2026-12-10
 
