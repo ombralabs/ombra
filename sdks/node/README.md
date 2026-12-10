@@ -162,6 +162,7 @@ import {
 
 console.log(await binaryInfo({ version: "158.0.8127.37-3" }));
 await ensureBinary({ version: "158.0.8127.37-3" });
+await ensureBinary({ forceUpdateCheck: true }); // bypass the 1-hour auto-update cooldown
 await clearCache(); // removes SDK-managed binaries; preserves ~/.ombra/profiles & license.key
 ```
 

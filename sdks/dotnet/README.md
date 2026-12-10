@@ -127,6 +127,7 @@ using OmbraLabs.Ombra;
 
 var info = Ombra.BinaryInfo();
 var binaryPath = await Ombra.EnsureBinaryAsync(version: "158.0.8127.37-3");
+var latestPath = await Ombra.EnsureBinaryAsync(new BinaryQueryOptions { ForceUpdateCheck = true });
 var preview = await Ombra.BuildLaunchOptionsAsync(new LaunchOptions { Profile = "pricing-eu", Humanize = true });
 
 await using var browser = await Ombra.LaunchAsync();

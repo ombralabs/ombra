@@ -250,8 +250,9 @@ The automation client may enable domains internally. That is a client property, 
 | `OMBRA_BINARY_PATH` | unset | Explicit engine binary |
 | `OMBRA_CACHE_DIR` | `~/.ombra` | Managed binaries and named profiles |
 | `OMBRA_DOWNLOAD_URL` | release endpoint | Base URL for binary downloads |
-| `OMBRA_VERSION` | latest compatible | Engine version to resolve |
-| `OMBRA_AUTO_UPDATE` | `true` | Check for a newer engine on launch |
+| `OMBRA_GITHUB_TOKEN` | unset (`GITHUB_TOKEN` fallback) | Optional GitHub API bearer token sent only to `api.github.com` (never forwarded on redirects) |
+| `OMBRA_VERSION` | latest compatible | Engine version to resolve (`latest` clears a pin) |
+| `OMBRA_AUTO_UPDATE` | `true` | Check for a newer engine on launch (unpinned updates keep the latest active version per channel) |
 | `OMBRA_SKIP_CHECKSUM` | `false` | Development only; disables SHA-256 verification |
 | `OMBRA_LICENSE_KEY` | unset | Passed to the engine |
 | `OMBRA_TIMEOUT_MS` | `30000` | Default launch deadline |

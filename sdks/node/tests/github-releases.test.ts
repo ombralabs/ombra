@@ -18,7 +18,9 @@ async function withGitHubFixture(run: (fixture: {
   publish: (version: string, prerelease?: boolean) => any;
   routes: Map<string, unknown>;
   statuses: Map<string, number>;
+  redirects: Map<string, string>;
   requests: string[];
+  requestHeaders: Array<{ url: string; headers: http.IncomingHttpHeaders }>;
   cacheDir: string;
 }) => Promise<void>, version = "151.0.7922.108-9"): Promise<void> {
   await withIsolatedEnv(async ({ tmpRoot, cacheDir }) => {
@@ -70,9 +72,14 @@ async function withGitHubFixture(run: (fixture: {
       return rel;
     };
     const statuses = new Map<string, number>();
+    const redirects = new Map<string, string>();
     const requests: string[] = [];
+    const requestHeaders: Array<{ url: string; headers: http.IncomingHttpHeaders }> = [];
     const server = http.createServer((req, res) => {
       const url = decodeURIComponent(req.url!.slice(1));
+      requestHeaders.push({ url, headers: { ...req.headers } });
+      const redirectTo = redirects.get(url);
+      if (redirectTo) { res.writeHead(302, { location: redirectTo }); res.end(); return; }
       const body = routes.get(url);
       if (body === undefined || statuses.has(url)) { res.writeHead(statuses.get(url) ?? 404); res.end(); return; }
       res.end(Buffer.isBuffer(body) ? body : typeof body === "string" ? body : JSON.stringify(body));
@@ -85,11 +92,13 @@ async function withGitHubFixture(run: (fixture: {
     globalThis.fetch = async (input, init) => {
       const url = String(input);
       requests.push(url);
-      if (!url.startsWith(API) && !url.startsWith(`${DOWNLOAD}/`)) throw new Error(`Unexpected source ${url}`);
+      if (!url.startsWith(API) && !url.startsWith(`${DOWNLOAD}/`) && !url.startsWith("https://objects.githubusercontent.com/")) {
+        throw new Error(`Unexpected source ${url}`);
+      }
       return fetch(local + encodeURIComponent(url), init);
     };
     try {
-      await run({ version, release, manifest, publish, routes, statuses, requests, cacheDir });
+      await run({ version, release, manifest, publish, routes, statuses, redirects, requests, requestHeaders, cacheDir });
     } finally {
       globalThis.fetch = fetch;
       _sleepHook.sleep = sleep;
@@ -362,6 +371,56 @@ describe("GitHub browser releases", () => {
       const calls = requests.length;
       assert.equal((await resolveBinary({ download: false })).version, "165.0.0.1-1");
       assert.equal(requests.length, calls);
+    }, "158.0.8127.88-1");
+  });
+
+  it("sends OMBRA_GITHUB_TOKEN / GITHUB_TOKEN only to api.github.com and strips it on redirects", async () => {
+    await withGitHubFixture(async ({ publish, routes, redirects, requestHeaders }) => {
+      const rel = publish("159.0.8154.58-1");
+      const assetUrl = rel.assets[1].browser_download_url;
+      const redirectedUrl = "https://objects.githubusercontent.com/ombra-engine.tar.gz";
+      routes.set(redirectedUrl, routes.get(assetUrl));
+      redirects.set(assetUrl, redirectedUrl);
+      routes.set(`${API}/latest`, rel);
+      process.env.GITHUB_TOKEN = "ghp_fallback_secret";
+      process.env.OMBRA_GITHUB_TOKEN = "ghp_primary_secret";
+      const installed = await ensureBinary();
+      assert.equal(fs.existsSync(installed), true);
+      const byUrl = new Map(requestHeaders.map((r) => [r.url, r.headers]));
+      assert.equal(byUrl.get(`${API}/latest`)?.authorization, "Bearer ghp_primary_secret");
+      assert.equal(byUrl.get(`${API}/latest`)?.accept, "application/vnd.github+json");
+      assert.equal(byUrl.get(rel.assets[0].browser_download_url)?.authorization, undefined);
+      assert.equal(byUrl.get(assetUrl)?.authorization, undefined);
+      assert.equal(byUrl.get(redirectedUrl)?.authorization, undefined);
+    }, "159.0.8154.58-1");
+  });
+
+  it("prunes superseded versions to keep only 1 latest per channel while preserving explicit pins", async () => {
+    await withGitHubFixture(async ({ publish, routes, cacheDir }) => {
+      const enginesDir = path.join(cacheDir, "engines");
+      const betaRel = publish("160.0.0.1-1", true);
+      routes.set(`${API}?per_page=10&page=1`, [betaRel]);
+      await ensureBinary({ releaseChannel: "beta" });
+      assert.equal(fs.existsSync(path.join(enginesDir, "160.0.0.1-1")), true);
+
+      const rel158 = publish("158.0.8127.88-1");
+      routes.set(`${API}/latest`, rel158);
+      await ensureBinary();
+      assert.equal(fs.existsSync(path.join(enginesDir, "158.0.8127.88-1")), true);
+
+      const rel159 = publish("159.0.8154.58-1");
+      routes.set(`${API}/latest`, rel159);
+      const updatedPath = await ensureBinary({ forceUpdateCheck: true });
+      assert.equal(fs.existsSync(updatedPath), true);
+      assert.equal(fs.existsSync(path.join(enginesDir, "159.0.8154.58-1")), true);
+      assert.equal(fs.existsSync(path.join(enginesDir, "158.0.8127.88-1")), false);
+      assert.equal(fs.existsSync(path.join(enginesDir, "160.0.0.1-1")), true);
+
+      // Pinned install must not prune active channel builds.
+      await ensureBinary({ version: "158.0.8127.88-1" });
+      assert.equal(fs.existsSync(path.join(enginesDir, "158.0.8127.88-1")), true);
+      assert.equal(fs.existsSync(path.join(enginesDir, "159.0.8154.58-1")), true);
+      assert.equal(fs.existsSync(path.join(enginesDir, "160.0.0.1-1")), true);
     }, "158.0.8127.88-1");
   });
 });

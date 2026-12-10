@@ -21,6 +21,7 @@ import {
   getBinaryPathOverride,
   getCacheDir,
   getDownloadBaseUrl,
+  getGitHubToken,
   getManagedEnginesDir,
   getPlatformInfo,
   getReleaseChannel,
@@ -41,6 +42,7 @@ import { acquireFileLock, FileLockBusyError } from "./file-lock.js";
 import type { BinaryInfo, BinarySource } from "./types.js";
 import {
   DEFAULT_ENGINE_VERSION,
+  SDK_VERSION,
   SUPPORTED_ENGINE_MIN_CHROMIUM,
   SUPPORTED_ENGINE_RANGE,
 } from "./version.js";
@@ -763,10 +765,29 @@ export function verifySignedEnvelope(rawBytes: Buffer, expectedType: string): Re
   return inner;
 }
 
+function isGitHubApiUrl(urlStr: string): boolean {
+  try {
+    const parsed = new URL(urlStr);
+    return parsed.protocol === "https:" && parsed.hostname.toLowerCase() === "api.github.com" && parsed.port === "";
+  } catch {
+    return false;
+  }
+}
+
+function requestHeadersForUrl(urlStr: string): Record<string, string> {
+  const headers: Record<string, string> = { "user-agent": `ombra-node-sdk/${SDK_VERSION}` };
+  if (isGitHubApiUrl(urlStr)) {
+    headers.accept = "application/vnd.github+json";
+    const token = getGitHubToken();
+    if (token) headers.authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 async function fetchResponse(urlStr: string, signal: AbortSignal): Promise<Response> {
   for (let redirects = 0; redirects <= 5; redirects++) {
     validateDownloadUrl(urlStr);
-    const response = await fetch(urlStr, { redirect: "manual", signal });
+    const response = await fetch(urlStr, { redirect: "manual", signal, headers: requestHeadersForUrl(urlStr) });
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       await response.body?.cancel();
       const location = response.headers.get("location");
@@ -1045,6 +1066,77 @@ function verifiedCachedVersion(version: string, plat: PlatformInfo): ResolvedBin
   return null;
 }
 
+function referencedLatestVersions(enginesDir: string, github: boolean): Set<string> {
+  const keep = new Set<string>();
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(enginesDir, { withFileTypes: true });
+  } catch {
+    return keep;
+  }
+  for (const item of entries) {
+    if (!item.isFile() || !item.name.startsWith(".latest_")) continue;
+    const isGitHubMarker = item.name.startsWith(".latest_github_");
+    if (isGitHubMarker !== github) continue;
+    let raw: string;
+    try {
+      raw = fs.readFileSync(path.join(enginesDir, item.name), "utf8").trim();
+    } catch {
+      continue;
+    }
+    if (isGitHubMarker) {
+      try {
+        const saved = JSON.parse(raw);
+        const tag = saved?.release?.tag_name;
+        const m = typeof tag === "string" ? GITHUB_TAG_RE.exec(tag) : null;
+        if (m) keep.add(m[1]);
+      } catch {
+        continue;
+      }
+    } else {
+      try {
+        const outer = JSON.parse(raw);
+        const inner = typeof outer?.signed === "string" ? JSON.parse(outer.signed) : null;
+        if (inner?.platforms && typeof inner.platforms === "object") {
+          for (const platEntry of Object.values(inner.platforms as Record<string, any>)) {
+            if (typeof platEntry?.version === "string" && VERSION_PARTS_RE.test(platEntry.version)) {
+              keep.add(platEntry.version);
+            }
+          }
+        }
+      } catch {
+        continue;
+      }
+    }
+  }
+  return keep;
+}
+
+function pruneOldManagedEngines(keepVersion: string, github: boolean): void {
+  const enginesDir = getManagedEnginesDir();
+  if (!fs.existsSync(enginesDir) || !fs.statSync(enginesDir).isDirectory()) return;
+  const keep = referencedLatestVersions(enginesDir, github);
+  keep.add(keepVersion);
+  for (const entry of fs.readdirSync(enginesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name.includes(".partial-")) continue;
+    const fullPath = path.join(enginesDir, entry.name);
+    if (entry.name.includes(".stale-")) {
+      try { fs.rmSync(fullPath, { recursive: true, force: true }); } catch { /* ignore */ }
+      continue;
+    }
+    if (VERSION_PARTS_RE.test(entry.name) && !keep.has(entry.name)) {
+      const stale = path.join(enginesDir, `${entry.name}.stale-${randomUUID()}`);
+      // Rename first so locked Windows binaries fail atomically instead of half-deleting.
+      try {
+        fs.renameSync(fullPath, stale);
+        fs.rmSync(stale, { recursive: true, force: true });
+      } catch {
+        // Best-effort cleanup; locked engine stays intact until next update.
+      }
+    }
+  }
+}
+
 function adoptChannel(entry: ReleaseEntry, plat: PlatformInfo): void {
   if (entry.github) {
     writeMarker(latestMarkerPath(entry.github.name, plat, true), JSON.stringify({
@@ -1052,11 +1144,13 @@ function adoptChannel(entry: ReleaseEntry, plat: PlatformInfo): void {
       release: entry.github.release, envelope: entry.github.envelope,
     }));
     writeMarker(lastUpdateCheckPath(entry.github.name, plat, true), String(Date.now()) + "\n");
+    pruneOldManagedEngines(entry.version, true);
     return;
   }
   if (!entry.channel) return;
   writeMarker(latestMarkerPath(entry.channel.name, plat), entry.channel.envelope);
   writeMarker(lastUpdateCheckPath(entry.channel.name, plat), String(Date.now()) + "\n");
+  pruneOldManagedEngines(entry.version, false);
 }
 
 async function installArchive(params: {
@@ -1304,13 +1398,14 @@ export async function resolveBinary(
 }
 
 export async function ensureBinary(
-  opts: { binaryPath?: string; version?: string; releaseChannel?: string } = {},
+  opts: { binaryPath?: string; version?: string; releaseChannel?: string; forceUpdateCheck?: boolean } = {},
 ): Promise<string> {
   const resolved = await resolveBinary({
     binaryPath: opts.binaryPath,
     version: opts.version,
     download: true,
     releaseChannel: opts.releaseChannel,
+    forceUpdateCheck: opts.forceUpdateCheck,
   });
   if (!resolved.installed || !resolved.path) {
     throw new BinaryNotFoundError("Could not resolve or download Ombra engine binary.");

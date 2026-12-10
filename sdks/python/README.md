@@ -173,6 +173,7 @@ from ombrabrowser import binary_info, ensure_binary, clear_cache
 
 print(binary_info())
 ensure_binary()
+ensure_binary(force_update_check=True)  # Bypass the 1-hour auto-update cooldown
 clear_cache()
 ```
 
@@ -191,11 +192,13 @@ release, then verifies the pinned Ed25519 signature, archive SHA-256, and size. 
 prereleases; `release_channel="beta"` (or `OMBRA_RELEASE_CHANNEL=beta`) uses GitHub prereleases.
 SDK and desktop release tags are ignored.
 
-Verified installations and channel evidence are cached for offline use. Older channel caches are
-revalidated against GitHub once before default channel selection; exact version pins can reuse local
-installations. Set `OMBRA_DOWNLOAD_URL=off` to disable downloads, or set an explicit custom URL for a
-legacy mirror serving signed `/engine/channels/*.json` and `/engine/releases/<version>/` files.
-There is no automatic fallback to a CDN.
+Verified installations and channel evidence are cached for offline use. Unpinned channel updates
+keep only the latest active version per channel (pruning superseded cached builds while leaving
+explicit version pins untouched during pinned installs). Set `OMBRA_GITHUB_TOKEN` (or
+`GITHUB_TOKEN`) to raise GitHub API rate limits (sent strictly to `api.github.com`, never forwarded
+on asset redirects). Set `OMBRA_DOWNLOAD_URL=off` to disable downloads, or set an explicit custom
+URL for a legacy mirror serving signed `/engine/channels/*.json` and `/engine/releases/<version>/`
+files. There is no automatic fallback to a CDN.
 
 `launch()` returns a real Playwright `Browser`. There is no wrapper and no new page API.
 

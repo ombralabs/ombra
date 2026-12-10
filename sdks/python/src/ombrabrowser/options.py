@@ -53,6 +53,7 @@ class ValidatedLaunchOptions:
     args: tuple[str, ...] = ()
     binary_path: Path | None = None
     version: str | None = None
+    version_explicitly_latest: bool = False
     timeout_ms: int = 30_000
     humanize: bool | dict[str, Any] | None = None
     license_key: str | None = None
@@ -312,6 +313,7 @@ def validate_launch_options(
         args=_validate_extra_args(args),
         binary_path=resolved_bin,
         version=normalize_requested_version(version),
+        version_explicitly_latest=isinstance(version, str) and version.strip().lower() == "latest",
         timeout_ms=get_timeout_ms(timeout_ms),
         humanize=_validate_humanize(humanize),
         license_key=license_key.strip() if isinstance(license_key, str) else None,

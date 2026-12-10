@@ -30,6 +30,8 @@ _ENV_VARS_TO_ISOLATE = (
     "OMBRA_TIMEOUT_MS",
     "OMBRA_LOG_LEVEL",
     "OMBRA_RELEASE_CHANNEL",
+    "OMBRA_GITHUB_TOKEN",
+    "GITHUB_TOKEN",
 )
 
 
@@ -109,8 +111,24 @@ def make_fake_engine(
         hashlib.sha256(exe.read_bytes()).hexdigest() + "\n", encoding="utf-8"
     )
     if channel and base_dir.parent == get_managed_engines_dir():
-        (base_dir.parent / f".latest_{channel}_{plat.cdn_name}").write_text(base_dir.name)
         filename = f"ombra-engine-{base_dir.name}-{plat.cdn_name}{plat.archive_ext}"
+        chan_signed = json.dumps({
+            "channel": channel,
+            "serial": 1,
+            "platforms": {
+                plat.cdn_name: {
+                    "version": base_dir.name,
+                    "path": f"/engine/releases/{base_dir.name}/{filename}",
+                    "sha256": "0" * 64,
+                    "size": 1,
+                }
+            },
+        })
+        chan_envelope = json.dumps({
+            "signed": chan_signed,
+            "sig": base64.b64encode(_CACHE_SIGNING_KEY.sign(chan_signed.encode())).decode(),
+        })
+        (base_dir.parent / f".latest_{channel}_{plat.cdn_name}").write_text(chan_envelope)
         signed = json.dumps({
             "version": base_dir.name,
             "platforms": {plat.cdn_name: {"file": filename, "sha256": "0" * 64, "size": 1}},

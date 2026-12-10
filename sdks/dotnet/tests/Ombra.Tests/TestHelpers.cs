@@ -32,6 +32,8 @@ internal sealed class IsolatedEnv : IDisposable
         "OMBRA_LICENSE_KEY",
         "OMBRA_TIMEOUT_MS",
         "OMBRA_LOG_LEVEL",
+        "OMBRA_GITHUB_TOKEN",
+        "GITHUB_TOKEN",
     ];
 
     private readonly Dictionary<string, string?> _saved = new(StringComparer.Ordinal);

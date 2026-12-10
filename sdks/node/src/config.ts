@@ -201,6 +201,14 @@ export function getAutoUpdate(): boolean {
   return envTruthy("OMBRA_AUTO_UPDATE", true);
 }
 
+export function getGitHubToken(): string | null {
+  for (const name of ["OMBRA_GITHUB_TOKEN", "GITHUB_TOKEN"]) {
+    const raw = process.env[name]?.trim();
+    if (raw && !/[\s\x00-\x1f\x7f]/.test(raw)) return raw;
+  }
+  return null;
+}
+
 export function skipChecksumEnabled(): boolean {
   return envTruthy("OMBRA_SKIP_CHECKSUM", false);
 }

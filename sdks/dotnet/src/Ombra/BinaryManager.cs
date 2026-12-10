@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -1121,6 +1122,12 @@ internal static partial class BinaryManager
         }
     }
 
+    private static bool IsGitHubApiUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+        uri.Scheme == Uri.UriSchemeHttps &&
+        uri.Host.Equals("api.github.com", StringComparison.OrdinalIgnoreCase) &&
+        uri.IsDefaultPort;
+
     private static async Task<HttpResponseMessage> SendValidatedGetAsync(
         string url,
         CancellationToken ct)
@@ -1129,8 +1136,19 @@ internal static partial class BinaryManager
         for (var redirects = 0; redirects <= MaxRedirects; redirects++)
         {
             ValidateDownloadUrl(currentUrl);
+            using var request = new HttpRequestMessage(HttpMethod.Get, currentUrl);
+            if (IsGitHubApiUrl(currentUrl))
+            {
+                request.Headers.Accept.ParseAdd("application/vnd.github+json");
+                var token = OmbraConfig.GetGitHubToken();
+                if (token is not null)
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                }
+            }
+
             var response = await _httpClient
-                .GetAsync(currentUrl, HttpCompletionOption.ResponseHeadersRead, ct)
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
                 .ConfigureAwait(false);
 
             if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
@@ -1656,6 +1674,129 @@ internal static partial class BinaryManager
         return null;
     }
 
+    private static HashSet<string> ReferencedLatestVersions(string enginesDir, bool github)
+    {
+        var keep = new HashSet<string>(StringComparer.Ordinal);
+        string[] files;
+        try
+        {
+            files = Directory.GetFiles(enginesDir);
+        }
+        catch (Exception)
+        {
+            return keep;
+        }
+
+        foreach (var file in files)
+        {
+            var name = Path.GetFileName(file);
+            if (!name.StartsWith(".latest_", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var isGitHubMarker = name.StartsWith(".latest_github_", StringComparison.Ordinal);
+            if (isGitHubMarker != github)
+            {
+                continue;
+            }
+
+            try
+            {
+                var raw = File.ReadAllText(file, Encoding.UTF8).Trim();
+                using var doc = JsonDocument.Parse(raw);
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                if (isGitHubMarker)
+                {
+                    if (root.TryGetProperty("release", out var rel) &&
+                        rel.ValueKind == JsonValueKind.Object &&
+                        rel.TryGetProperty("tag_name", out var tagProp) &&
+                        tagProp.ValueKind == JsonValueKind.String)
+                    {
+                        var m = GitHubTagRegex().Match(tagProp.GetString()!);
+                        if (m.Success)
+                        {
+                            keep.Add(m.Groups[1].Value);
+                        }
+                    }
+                }
+                else if (root.TryGetProperty("signed", out var signedProp) && signedProp.ValueKind == JsonValueKind.String)
+                {
+                    using var innerDoc = JsonDocument.Parse(signedProp.GetString()!);
+                    if (innerDoc.RootElement.ValueKind == JsonValueKind.Object &&
+                        innerDoc.RootElement.TryGetProperty("platforms", out var platforms) &&
+                        platforms.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (var prop in platforms.EnumerateObject())
+                        {
+                            if (prop.Value.ValueKind == JsonValueKind.Object &&
+                                prop.Value.TryGetProperty("version", out var verProp) &&
+                                verProp.ValueKind == JsonValueKind.String)
+                            {
+                                var ver = verProp.GetString()!;
+                                if (VersionPartsRegex().IsMatch(ver))
+                                {
+                                    keep.Add(ver);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        return keep;
+    }
+
+    private static void PruneOldManagedEngines(string keepVersion, bool github)
+    {
+        var enginesDir = OmbraConfig.GetManagedEnginesDir();
+        if (!Directory.Exists(enginesDir))
+        {
+            return;
+        }
+
+        var keep = ReferencedLatestVersions(enginesDir, github);
+        keep.Add(keepVersion);
+
+        foreach (var dir in Directory.GetDirectories(enginesDir))
+        {
+            var name = Path.GetFileName(dir);
+            if (name.StartsWith('.') || name.Contains(".partial-", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (name.Contains(".stale-", StringComparison.Ordinal))
+            {
+                ProfileStore.TryDeleteDirectory(dir);
+                continue;
+            }
+
+            if (VersionPartsRegex().IsMatch(name) && !keep.Contains(name))
+            {
+                var stale = Path.Combine(enginesDir, $"{name}.stale-{Guid.NewGuid():N}");
+                try
+                {
+                    // Rename first so locked Windows binaries fail atomically instead of half-deleting.
+                    Directory.Move(dir, stale);
+                    ProfileStore.TryDeleteDirectory(stale);
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+    }
+
     private static void AdoptChannel(ReleaseEntry entry, PlatformInfo plat)
     {
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
@@ -1670,6 +1811,7 @@ internal static partial class BinaryManager
             });
             WriteMarkerAtomic(LatestMarkerPath(entry.GitHub.Name, plat, github: true), payload);
             WriteMarkerAtomic(LastUpdateCheckPath(entry.GitHub.Name, plat, github: true), $"{nowMs}\n");
+            PruneOldManagedEngines(entry.Version, github: true);
             return;
         }
 
@@ -1677,6 +1819,7 @@ internal static partial class BinaryManager
         {
             WriteMarkerAtomic(LatestMarkerPath(entry.Channel.Name, plat, github: false), entry.Channel.Envelope);
             WriteMarkerAtomic(LastUpdateCheckPath(entry.Channel.Name, plat, github: false), $"{nowMs}\n");
+            PruneOldManagedEngines(entry.Version, github: false);
         }
     }
 
@@ -2066,6 +2209,7 @@ internal static partial class BinaryManager
             version: options?.Version,
             download: true,
             releaseChannel: options?.ReleaseChannel,
+            forceUpdateCheck: options?.ForceUpdateCheck ?? false,
             ct: ct).ConfigureAwait(false);
         if (!resolved.Installed || resolved.Path is null)
         {

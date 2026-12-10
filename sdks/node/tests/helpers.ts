@@ -23,6 +23,8 @@ const OMBRA_ENV_KEYS = [
   "OMBRA_TIMEOUT_MS",
   "OMBRA_LICENSE_KEY",
   "OMBRA_LOG_LEVEL",
+  "OMBRA_GITHUB_TOKEN",
+  "GITHUB_TOKEN",
 ];
 
 export async function withIsolatedEnv<T>(

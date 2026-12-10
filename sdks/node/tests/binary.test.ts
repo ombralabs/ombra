@@ -80,19 +80,24 @@ describe("binary resolution, archive safety, and Ed25519 download verification",
     }));
   });
 
-  it("separate processes install once and preserve valid immutable versions during concurrent updates", async () => {
+  it("separate processes install once, prune superseded stable builds, and preserve active sibling channels during concurrent updates", async () => {
     await withIsolatedEnv(async ({ tmpRoot }) => withSignedEngineServer(tmpRoot, async (cdn) => {
       const outputs = await children([child('console.log(await ensureBinary())', cdn.signer.rawPubB64), child('console.log(await ensureBinary())', cdn.signer.rawPubB64)]);
       assert.equal(outputs[0], outputs[1]);
       assert.equal(cdn.archiveRequests, 1);
-      const oldPath = outputs[0], oldInode = fs.statSync(oldPath).ino;
-      const oldVersion = cdn.version;
+      const oldPath = outputs[0];
+      cdn.version = "151.0.7922.108-9";
+      cdn.serial++;
+      const betaPath = await ensureBinary({ releaseChannel: "beta" });
+      const betaInode = fs.statSync(betaPath).ino;
+      assert.equal(cdn.archiveRequests, 2);
       cdn.version = "151.0.7922.108-8";
       cdn.serial++;
-      const observer = child(`for (let i = 0; i < 100; i++) { const r = await resolveBinary({ version: ${JSON.stringify(oldVersion)}, download: false }); if (r.path !== ${JSON.stringify(oldPath)}) throw Error("previous engine disappeared"); await new Promise(r => setTimeout(r, 5)); }`, cdn.signer.rawPubB64);
+      const observer = child(`for (let i = 0; i < 100; i++) { const r = await resolveBinary({ releaseChannel: "beta", download: false }); if (r.path !== ${JSON.stringify(betaPath)}) throw Error("beta engine disappeared"); await new Promise(r => setTimeout(r, 5)); }`, cdn.signer.rawPubB64);
       await children([observer, child('await resolveBinary({forceUpdateCheck:true})', cdn.signer.rawPubB64), child('await resolveBinary({forceUpdateCheck:true})', cdn.signer.rawPubB64)]);
-      assert.equal(cdn.archiveRequests, 2);
-      assert.equal(fs.statSync(oldPath).ino, oldInode);
+      assert.equal(cdn.archiveRequests, 3);
+      assert.equal(fs.statSync(betaPath).ino, betaInode);
+      assert.equal(fs.existsSync(oldPath), false);
       assert.equal((await binaryInfo()).version, cdn.version);
     }));
   });

@@ -29,7 +29,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Fixed
 
-- None yet.
+- Unified Python SDK installer locking (`~/.ombra/.install.lock` across full update/download/clear-cache), millisecond `.last_check_*` markers (with legacy-seconds migration), Ed25519-verified mirror `.latest_*` markers, and `version="latest"` / `OMBRA_VERSION=latest` parity with Node.js and .NET SDKs.
+- Added optional `OMBRA_GITHUB_TOKEN` / `GITHUB_TOKEN` support across Python, Node.js, and .NET SDKs (sent strictly to `api.github.com` and stripped on redirects), automatic pruning of superseded engine versions on unpinned channel updates (keeping the latest active version per channel), `force_update_check` / `forceUpdateCheck` / `ForceUpdateCheck` on `ensure_binary` / `ensureBinary` / `EnsureBinaryAsync`, and clearer CLI `update` messaging when an external desktop-app or env binary override is active.
 
 ### Security
 

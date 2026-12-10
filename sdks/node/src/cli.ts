@@ -276,7 +276,17 @@ export async function runCli(argv: string[] = process.argv.slice(2), io: CliIO =
           releaseChannel,
           forceUpdateCheck: true,
         });
-        io.stdout(`Engine ready: ${resolved.version} (${resolved.path})`);
+        if (resolved.source === "app") {
+          io.stdout(
+            `Engine ready: ${resolved.version} (${resolved.path}, source=app; managed by Ombra desktop app, SDK update skipped)`,
+          );
+        } else if (resolved.source === "env" || resolved.source === "argument") {
+          io.stdout(
+            `Engine ready: ${resolved.version} (${resolved.path}, source=${resolved.source}; external binary override, SDK update skipped)`,
+          );
+        } else {
+          io.stdout(`Engine ready: ${resolved.version} (${resolved.path})`);
+        }
         return 0;
       }
 
