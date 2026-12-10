@@ -183,8 +183,8 @@ npm install mmdb-lib
 | คอมโพเนนต์ | สถานะ / เวอร์ชัน | ตำแหน่ง |
 |---|---|---|
 | **สัญญา SDK** | ฉบับร่าง `0.2.0` | [`docs/sdk-contract.md`](../../docs/sdk-contract.md) |
-| **Python SDK** | Alpha `0.2.0` | [`ombrabrowser` บน PyPI](https://pypi.org/project/ombrabrowser/) |
-| **Node.js / TypeScript SDK** | Alpha `0.2.0` | [`@ombralabs/sdk` บน npm](https://www.npmjs.com/package/@ombralabs/sdk) |
+| **Python SDK** | Alpha `0.2.1` | [`ombrabrowser` บน PyPI](https://pypi.org/project/ombrabrowser/) |
+| **Node.js / TypeScript SDK** | Alpha `0.2.1` | [`@ombralabs/sdk` บน npm](https://www.npmjs.com/package/@ombralabs/sdk) |
 | **เอนจิน Ombra Chromium** | ช่วงที่ SDK รองรับ `>=151.0.7922.108` | ดาวน์โหลดอัตโนมัติโดย SDK จาก [GitHub Releases](https://github.com/ombralabs/ombra/releases) (macOS ARM64 / Linux x64 / Windows x64) |
 | **Ombra Desktop** | ตัวจัดการโปรไฟล์ออฟไลน์ | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [GitHub Releases](https://github.com/ombralabs/manager/releases) |
 | **เบราว์เซอร์แบบสแตนด์อโลน** | Chromium `159.0.8154.58` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |

@@ -183,8 +183,8 @@ Cada componente del ecosistema sigue el contrato de lanzamiento compartido y se 
 | Componente | Estado / versión | Ubicación |
 |---|---|---|
 | **Contrato del SDK** | Borrador `0.2.0` | [`docs/sdk-contract.md`](../../docs/sdk-contract.md) |
-| **SDK de Python** | Alpha `0.2.0` | [`ombrabrowser` en PyPI](https://pypi.org/project/ombrabrowser/) |
-| **SDK de Node.js / TypeScript** | Alpha `0.2.0` | [`@ombralabs/sdk` en npm](https://www.npmjs.com/package/@ombralabs/sdk) |
+| **SDK de Python** | Alpha `0.2.1` | [`ombrabrowser` en PyPI](https://pypi.org/project/ombrabrowser/) |
+| **SDK de Node.js / TypeScript** | Alpha `0.2.1` | [`@ombralabs/sdk` en npm](https://www.npmjs.com/package/@ombralabs/sdk) |
 | **Motor Ombra Chromium** | Rango del SDK `>=151.0.7922.108` | Descargado automáticamente por el SDK desde [GitHub Releases](https://github.com/ombralabs/ombra/releases) (macOS ARM64 / Linux x64 / Windows x64) |
 | **Ombra Desktop** | Gestor de perfiles sin conexión | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [GitHub Releases](https://github.com/ombralabs/manager/releases) |
 | **Navegador independiente** | Chromium `159.0.8154.58` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |

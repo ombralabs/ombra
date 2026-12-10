@@ -5,7 +5,7 @@ Ombra has four independently versioned things. Mixing them up is the most common
 | Artifact | Current | Versioned by | Source of truth |
 |---|---|---|---|
 | SDK API contract | `0.2.0` | This repository | [sdk-contract.md](sdk-contract.md) |
-| SDK package | Python `0.2.0`, Node.js `0.2.0`, .NET `0.2.0` (alpha) | Each language package | `sdks/manifest.json` and package manifests |
+| SDK package | Python `0.2.1`, Node.js `0.2.1`, .NET `0.2.1` (alpha) | Each language package | `sdks/manifest.json` and package manifests |
 | Ombra engine | external | Engine builds | Engine releases; reported by `binary_info()` |
 | Automation client | external | Upstream | Playwright, Puppeteer, chromedp, Ferrum, chromiumoxide |
 
@@ -31,7 +31,7 @@ Every SDK declares a supported range, for example:
 # sdks/python/pyproject.toml
 [project]
 name = "ombrabrowser"
-dynamic = ["version"]  # ombrabrowser._version.__version__ = "0.2.0"
+dynamic = ["version"]  # ombrabrowser._version.__version__ = "0.2.1"
 
 [tool.ombra]
 contract = ">=0.2,<0.3"
@@ -55,7 +55,7 @@ Generic CDP sessions, humanize controls, and native agent commands remain availa
 The Python, Node.js, and .NET SDK sources default to Chromium family `159.0.8154.58`
 and accept `>=151.0.7922.108` with no upper major cap. Existing 151 and 158 release pins
 and verified caches remain supported, and future Chromium engine releases are picked up
-without requiring an SDK upper-bound bump. SDK `0.2.0` supports native Ombra engine layouts
+without requiring an SDK upper-bound bump. SDK `0.2.1` supports native Ombra engine layouts
 (`158.0.8127.37-3` and newer, including `159.0.8154.58-1`) and retains legacy engine layouts.
 
 The SDK resolves an engine binary and reports it through `binary_info()`:

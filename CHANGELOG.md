@@ -22,8 +22,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Changed
 
-- Removed the `<159` upper engine version cap across Python, Node.js, and .NET SDKs (`>=151.0.7922.108`, default Chromium family `159.0.8154.58`) so new major Chromium engine releases auto-update seamlessly without an SDK upper-bound bump.
-- Upgraded GitHub Actions workflow actions (`actions/checkout@v7`, `actions/setup-node@v7`, `actions/setup-python@v7`, `actions/setup-dotnet@v6`) to native Node.js 24 releases and prevented `.NET SDK` tag releases from displacing the engine as GitHub's `Latest` release.
 - Ombra Desktop (`desktop/` and `docs/desktop/`) moved to a dedicated public repository [`ombralabs/manager`](https://github.com/ombralabs/manager) under the GNU General Public License v3.0 only (`GPL-3.0-only`).
 - README translations moved to `translations/<locale>/README.md`. Find each language in the [root README](README.md).
 - The SDK is a launcher and CDP bridge, not a control-plane client. It spawns the engine, connects Playwright/Puppeteer/chromedp/Ferrum/chromiumoxide, and returns the native browser object.
@@ -31,11 +29,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Fixed
 
-- Fixed `.NET` SDK `.tar.gz`/`.tar.xz` extraction (`ArchiveExtractor`) failing on macOS `bsdtar` PAX archives containing base-256 (`0x80`) UID/GID fields and binary `SCHILY.xattr.*` records, and hardened Node.js PAX record framing to index by raw bytes instead of UTF-16 string offsets.
+- None yet.
 
 ### Security
 
 - The contract requires SHA-256 verification before launch, a loopback-only CDP port, and no proxy credentials or license keys in the process command line.
+
+## [SDKs 0.2.1] — 2026-12-10
+
+Python `ombrabrowser`, Node.js `@ombralabs/sdk`, and .NET `Ombra` target
+contract `0.2.0` (`>=0.2,<0.3`) and engine range `>=151.0.7922.108` with no
+upper major cap. The default Chromium family is `159.0.8154.58`; the current
+verified engine release is `159.0.8154.58-1`.
+
+### Changed
+
+- Removed the `<159` upper engine version cap across Python, Node.js, and .NET SDKs (`>=151.0.7922.108`, default Chromium family `159.0.8154.58`) so new major Chromium engine releases auto-update seamlessly without an SDK upper-bound bump.
+- Upgraded GitHub Actions workflows to native Node.js 24 actions and marked `.NET SDK` tag releases `--latest=false` so SDK tags do not displace the engine as GitHub's `Latest` release.
+
+### Fixed
+
+- Fixed `.NET` SDK `.tar.gz`/`.tar.xz` extraction (`ArchiveExtractor`) failing on macOS `bsdtar` PAX archives containing base-256 (`0x80`) UID/GID fields and binary `SCHILY.xattr.*` records, and hardened Node.js PAX record framing to index by raw bytes instead of UTF-16 string offsets.
 
 ## [SDKs 0.2.0] — 2026-11-21
 
