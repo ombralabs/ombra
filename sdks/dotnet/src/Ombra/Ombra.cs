@@ -50,8 +50,9 @@ public static partial class Ombra
     private static readonly ConditionalWeakTable<object, EngineRuntime> ObjectToRuntime = new();
     private static readonly ConcurrentDictionary<EngineRuntime, byte> ActiveRuntimes = new();
 
-    // Test seam for offline unit/conformance tests.
+    // Test seams for offline unit/conformance tests.
     internal static Func<Task<IPlaywright>> PlaywrightFactory { get; set; } = Playwright.CreateAsync;
+    internal static Func<NormalizedProxy?, CancellationToken, Task<string?>> ExitIpResolver { get; set; } = DefaultResolveExitIpAsync;
 
     static Ombra()
     {
@@ -156,7 +157,8 @@ public static partial class Ombra
             engineVersion: resolvedBin.Version,
             resolvedOs: opts.Fingerprint.Os,
             resolvedTimezone: opts.Fingerprint.Timezone,
-            resolvedLocale: opts.Fingerprint.Locale);
+            resolvedLocale: opts.Fingerprint.Locale,
+            resolvedWebrtcIp: opts.Fingerprint.WebrtcIp);
 
         return new BuiltLaunchCommand(resolvedBin.Path, resolvedBin.Version, args, opts.TimeoutMs);
     }
@@ -510,21 +512,57 @@ public static partial class Ombra
             HardwareConcurrency = src?.HardwareConcurrency,
             DeviceMemory = src?.DeviceMemory,
             Noise = src?.Noise,
+            WebrtcIp = src?.WebrtcIp,
         };
+    }
+
+    private static IReadOnlyList<string>? WithViewportWindowSize(
+        IReadOnlyList<string>? args,
+        Fingerprint? fingerprint,
+        ViewportSize? viewport)
+    {
+        if (viewport is null ||
+            ReferenceEquals(viewport, ViewportSize.NoViewport) ||
+            viewport.Width <= 0 ||
+            viewport.Height <= 0)
+        {
+            return args;
+        }
+
+        if (fingerprint?.Screen is { IsAuto: false })
+        {
+            return args;
+        }
+
+        if (args is not null && args.Any(a => a.StartsWith("--window-size", StringComparison.Ordinal)))
+        {
+            return args;
+        }
+
+        if (viewport.Width <= 1280 && viewport.Height + 88 <= 720)
+        {
+            return args;
+        }
+
+        var next = args is not null ? new List<string>(args) : new List<string>(1);
+        next.Add($"--window-size={Math.Max(1280, viewport.Width)},{Math.Max(720, viewport.Height + 88)}");
+        return next;
     }
 
     private static (LaunchOptions LaunchOpts, BrowserNewContextOptions PwContextOpts) SplitContextOptions(
         LaunchContextOptions options)
     {
+        var fp = CloneFingerprintWithLocaleTz(options.Fingerprint, options.Locale, options.Timezone, options.TimezoneId);
+        var effViewport = options.Viewport ?? options.ContextOptions?.ViewportSize ?? ViewportSize.NoViewport;
         var launchOpts = new LaunchOptions
         {
             Headless = options.Headless,
             MobileViewport = options.MobileViewport,
             Proxy = options.Proxy,
-            Fingerprint = CloneFingerprintWithLocaleTz(options.Fingerprint, options.Locale, options.Timezone, options.TimezoneId),
+            Fingerprint = fp,
             Profile = options.Profile,
             UserDataDir = options.UserDataDir,
-            Args = options.Args,
+            Args = WithViewportWindowSize(options.Args, fp, effViewport),
             BinaryPath = options.BinaryPath,
             Version = options.Version,
             TimeoutMs = options.TimeoutMs,
@@ -541,7 +579,7 @@ public static partial class Ombra
         // SI-04: never pass locale/timezoneId via Playwright Emulation overrides by default.
         pwCtxOpts.Locale = null;
         pwCtxOpts.TimezoneId = null;
-        pwCtxOpts.ViewportSize = options.Viewport ?? options.ContextOptions?.ViewportSize ?? ViewportSize.NoViewport;
+        pwCtxOpts.ViewportSize = effViewport;
 
         return (launchOpts, pwCtxOpts);
     }
@@ -594,6 +632,64 @@ public static partial class Ombra
             Env = options.Env,
             Download = options.Download,
         };
+    }
+
+    private static readonly string[] ExitIpEchoUrls =
+    [
+        "https://api.ipify.org",
+        "https://checkip.amazonaws.com",
+        "https://icanhazip.com",
+    ];
+
+    private static async Task<string?> DefaultResolveExitIpAsync(NormalizedProxy? proxy, CancellationToken ct)
+    {
+        using var handler = new SocketsHttpHandler
+        {
+            UseProxy = proxy is not null,
+            ConnectTimeout = TimeSpan.FromSeconds(8),
+        };
+        if (proxy is not null)
+        {
+            var webProxy = new WebProxy(proxy.ServerUrl);
+            if (proxy.HasCredentials)
+            {
+                webProxy.Credentials = new NetworkCredential(proxy.Username ?? string.Empty, proxy.Password ?? string.Empty);
+            }
+
+            handler.Proxy = webProxy;
+        }
+
+        using var client = new HttpClient(handler)
+        {
+            Timeout = TimeSpan.FromSeconds(10),
+        };
+        foreach (var url in ExitIpEchoUrls)
+        {
+            try
+            {
+                using var resp = await client.GetAsync(url, ct).ConfigureAwait(false);
+                if (!resp.IsSuccessStatusCode)
+                {
+                    continue;
+                }
+
+                var candidate = (await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Trim();
+                if (OptionsValidator.IsValidIpLiteral(candidate))
+                {
+                    return candidate;
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                // Try the next echo endpoint without leaking proxy credentials.
+            }
+        }
+
+        return null;
     }
 
     private static async Task<(EngineRuntime Runtime, int TimeoutMs)> PrepareRuntimeAsync(
@@ -652,6 +748,16 @@ public static partial class Ombra
                 }
             }
 
+            var effWebrtcIp = opts.Fingerprint.WebrtcIp;
+            if (effWebrtcIp == "auto")
+            {
+                effWebrtcIp = await ExitIpResolver(opts.Proxy, ct).ConfigureAwait(false);
+                if (effWebrtcIp is null && opts.Proxy is not null)
+                {
+                    throw new ProxyException("Failed to discover the proxy exit IP for WebRTC.");
+                }
+            }
+
             var cliArgs = OptionsValidator.BuildEngineArgs(
                 options: opts,
                 profileDir: lease.Path,
@@ -661,6 +767,7 @@ public static partial class Ombra
                 resolvedOs: lease.OsHint,
                 resolvedTimezone: effTz,
                 resolvedLocale: effLocale,
+                resolvedWebrtcIp: effWebrtcIp,
                 resolvedHumanizePreset: lease.HumanizePreset);
 
             var (childEnv, keySecrets) = BuildChildEnv(opts.Env, opts.LicenseKey);

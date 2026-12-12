@@ -311,4 +311,43 @@ public sealed class LaunchAndStealthTests
         Assert.True(Ombra.LastLaunchInfo(browser)!.Crashed);
         await browser.CloseAsync();
     }
+
+    [Fact]
+    public async Task LaunchContextSizesWindowForLargeViewportAndResolvesAutoWebrtcIp()
+    {
+        var origResolver = Ombra.ExitIpResolver;
+        try
+        {
+            using var env = new IsolatedEnv();
+            var bin = TestFixtures.MakeFakeEngine(env.TmpRoot);
+            var harness = new FakePlaywrightHarness();
+            Ombra.PlaywrightFactory = harness.Factory;
+            Ombra.ExitIpResolver = (_, _) => Task.FromResult<string?>("203.0.113.55");
+
+            var ctx = await Ombra.LaunchContextAsync(new LaunchContextOptions
+            {
+                BinaryPath = bin,
+                Viewport = new ViewportSize { Width = 1440, Height = 900 },
+                Fingerprint = new Fingerprint { WebrtcIp = "auto" },
+            });
+            var info = Ombra.LastLaunchInfo(ctx)!;
+            var spawned = File.ReadAllText(Path.Combine(info.ProfileDir, "spawned-args.json"));
+            Assert.Contains("--window-size=1440,988", spawned);
+            Assert.Contains("--webrtc-ip=203.0.113.55", spawned);
+            await ctx.CloseAsync();
+
+            // Failed exit discovery with proxy fails closed.
+            Ombra.ExitIpResolver = (_, _) => Task.FromResult<string?>(null);
+            await Assert.ThrowsAsync<ProxyException>(() => Ombra.LaunchAsync(new LaunchOptions
+            {
+                BinaryPath = bin,
+                Proxy = "http://127.0.0.1:8080",
+                Fingerprint = new Fingerprint { WebrtcIp = "auto" },
+            }));
+        }
+        finally
+        {
+            Ombra.ExitIpResolver = origResolver;
+        }
+    }
 }

@@ -66,11 +66,17 @@ report; do not delete or rewrite history.
 | 2026-11-19 | 151.0.7922.108-7 | headless | local (v1.0.0) | 100 | A+ | — | 100 | — | — | 100 | 2/2 | PASS |
 | 2026-11-19 | 151.0.7922.108-7 | headed | local (v1.0.0) | 100 | A+ | — | 100 | — | — | 100 | 2/2 | PASS |
 | 2026-11-22 | 158.0.8127.37 | headed | full (`fast` external) | 100 | A+ | 100 | 100 | 100 | 100 | 100 | 10/10 | PASS |
+| 2026-12-10 | 159.0.8154.58-1 | headed | full (`fast` external) | 100 | A+ | 100 | 100 | 100 | 100 | 100 | 10/10 | PASS |
+| 2026-12-12 | 159.0.8154.58-2 | headless | full (`fast` external) | 100 | A+ | 100 | 100 | 100 | 100 | 100 | 10/10 | PASS |
+| 2026-12-12 | 159.0.8154.58-2 | headed | full (`fast` external) | 100 | A+ | 100 | 100 | 100 | 100 | 100 | 10/10 | PASS |
 
 Reports:
 [151 headless local](results/2026-11-19T14-34-53Z-151.0.7922.108-7-headless.json),
 [151 headed local](results/2026-11-19T14-36-37Z-151.0.7922.108-7-headed.json),
-[158 headed full](results/2026-11-22T14-50-56Z-158.0.8127.37-headed-full.json).
+[158 headed full](results/2026-11-22T14-50-56Z-158.0.8127.37-headed-full.json),
+[159-1 headed full](results/2026-12-10T11-10-11Z-159.0.8154.58-1-headed-full.json),
+[159-2 headless full](results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json),
+[159-2 headed full](results/2026-12-12T16-11-11Z-159.0.8154.58-2-headed-full.json).
 
 > Note: those two historical v1.0.0 files were recorded before probe v1.1.0
 > using `--transport file` and `--no-sandbox`. Starting with v1.1.0, any run

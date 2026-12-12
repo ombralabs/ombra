@@ -100,6 +100,14 @@ def _resolve_exit_ip(proxy_url: str | None, timeout: float) -> str | None:
     return None
 
 
+def resolve_exit_ip(proxy_url: str | None) -> str | None:
+    """Discover the egress IP (through ``proxy_url`` when set) without requiring geoip2."""
+    ip = _resolve_exit_ip(proxy_url, timeout=_get_geoip_timeout_seconds())
+    if ip is None and proxy_url is not None:
+        raise ProxyError("Failed to discover the proxy exit IP for WebRTC.")
+    return ip
+
+
 def _download_geoip_db(dest: Path) -> None:
     import httpx
 

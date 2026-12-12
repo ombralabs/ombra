@@ -510,6 +510,22 @@ describe("engine lifecycle, Playwright & Puppeteer launchers, CLI, and dual ESM/
         await context.close();
         assert.deepEqual(client.contextCalls.at(-1)?.viewport, expected);
       }
+
+      // Large explicit viewport sizes the Chromium window so inner <= outer.
+      const largeCtx = await launchContext({ binaryPath, viewport: { width: 1440, height: 900 } });
+      try {
+        const info = lastLaunchInfo(largeCtx);
+        assert.ok(info);
+        const spawned = JSON.parse(
+          fs.readFileSync(path.join(info.profileDir, "spawned-args.json"), "utf8"),
+        ) as { args: string[] };
+        assert.ok(
+          spawned.args.includes("--window-size=1440,988"),
+          `expected --window-size=1440,988 in ${spawned.args.join(" ")}`,
+        );
+      } finally {
+        await largeCtx.close();
+      }
     });
   });
 

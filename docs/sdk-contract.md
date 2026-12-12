@@ -138,6 +138,7 @@ The `fingerprint` object is a typed facade over the engine's persona flags. The 
 | `hardware_concurrency` | int or `auto` | Reported core count. |
 | `device_memory` | int or `auto` | Reported device memory. |
 | `noise` | bool | Enable the engine's canvas/audio/client-rect noise. |
+| `webrtc_ip` | IP literal or `auto` | Forced WebRTC `srflx` IP (`--webrtc-ip`); `auto` discovers the egress/proxy IP. |
 
 `seed` is required for reproducible personas. If it is absent:
 

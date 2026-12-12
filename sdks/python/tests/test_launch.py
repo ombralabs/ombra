@@ -330,6 +330,28 @@ def test_launch_context_forwards_viewport_with_no_viewport_none(async_api):
     browser.new_context.assert_called_once_with(**options)
 
 
+def test_launch_context_sizes_window_to_fit_explicit_viewport():
+    browser = MagicMock()
+    with patch("ombrabrowser.launcher.launch", return_value=browser) as mock_launch:
+        launch_context(viewport={"width": 1440, "height": 900}).close()
+    assert "--window-size=1440,988" in (mock_launch.call_args.kwargs["args"] or [])
+
+    # Caller --window-size and explicit fingerprint.screen are respected unchanged.
+    with patch("ombrabrowser.launcher.launch", return_value=browser) as mock_launch:
+        launch_context(
+            viewport={"width": 1440, "height": 900},
+            args=["--window-size=1600,1000"],
+        ).close()
+    assert mock_launch.call_args.kwargs["args"] == ["--window-size=1600,1000"]
+
+    with patch("ombrabrowser.launcher.launch", return_value=browser) as mock_launch:
+        launch_context(
+            viewport={"width": 1440, "height": 900},
+            fingerprint={"screen": {"width": 1920, "height": 1080}},
+        ).close()
+    assert mock_launch.call_args.kwargs["args"] is None
+
+
 def test_async_launch_variants_and_cancellation_cleanup(tmp_path: Path):
     exe = _write_fake_engine_server(tmp_path / "engine_async", behavior="ready")
 

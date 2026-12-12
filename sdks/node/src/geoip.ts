@@ -163,30 +163,53 @@ async function resolveExitIp(proxy: NormalizedProxy | null): Promise<string | nu
 export async function resolveAutoGeoHints(params: {
   timezone?: string;
   locale?: string;
+  webrtcIp?: string;
   proxy: NormalizedProxy | null;
-}): Promise<{ timezone?: string; locale?: string }> {
+}): Promise<{ timezone?: string; locale?: string; webrtcIp?: string }> {
   const needTz = params.timezone === "auto";
   const needLoc = params.locale === "auto";
+  const needWebrtc = params.webrtcIp === "auto";
+  if (!needTz && !needLoc && !needWebrtc) {
+    return {
+      timezone: params.timezone,
+      locale: params.locale,
+      ...(params.webrtcIp !== undefined ? { webrtcIp: params.webrtcIp } : {}),
+    };
+  }
+
   if (!needTz && !needLoc) {
-    return { timezone: params.timezone, locale: params.locale };
+    const exitIp = await resolveExitIp(params.proxy);
+    return {
+      timezone: params.timezone,
+      locale: params.locale,
+      webrtcIp: exitIp ?? undefined,
+    };
   }
 
   if (!(await geoipAvailable())) {
     logger.warn(
       "fingerprint 'auto' timezone/locale requires optional peer 'mmdb-lib' (npm install mmdb-lib); leaving engine defaults.",
     );
+    const webrtcIp = needWebrtc ? (await resolveExitIp(params.proxy)) ?? undefined : params.webrtcIp;
     return {
       timezone: needTz ? undefined : params.timezone,
       locale: needLoc ? undefined : params.locale,
+      ...(needWebrtc || params.webrtcIp !== undefined ? { webrtcIp } : {}),
     };
   }
 
   const dbPath = await ensureGeoipDb();
   const exitIp = await resolveExitIp(params.proxy);
+  const includeWebrtc = params.webrtcIp !== undefined || (params.proxy !== null && exitIp !== null);
+  const effWebrtc =
+    needWebrtc || (params.webrtcIp === undefined && params.proxy !== null)
+      ? exitIp ?? undefined
+      : params.webrtcIp;
   if (!dbPath || !exitIp) {
     return {
       timezone: needTz ? undefined : params.timezone,
       locale: needLoc ? undefined : params.locale,
+      ...(includeWebrtc ? { webrtcIp: effWebrtc } : {}),
     };
   }
 
@@ -201,12 +224,14 @@ export async function resolveAutoGeoHints(params: {
     return {
       timezone: needTz ? geoTz : params.timezone,
       locale: needLoc ? geoLoc : params.locale,
+      ...(includeWebrtc ? { webrtcIp: effWebrtc } : {}),
     };
   } catch (err) {
     logger.warn(`GeoIP lookup failed: ${String(err)}`);
     return {
       timezone: needTz ? undefined : params.timezone,
       locale: needLoc ? undefined : params.locale,
+      ...(includeWebrtc ? { webrtcIp: effWebrtc } : {}),
     };
   }
 }
