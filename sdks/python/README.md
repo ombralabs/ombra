@@ -1,6 +1,6 @@
 # Ombra SDK for Python (`ombrabrowser`)
 
-> **Alpha (`0.2.2`).** Implements [SDK contract v0.2](https://github.com/ombralabs/ombra/blob/main/docs/sdk-contract.md) and attaches Playwright over CDP (`connect_over_cdp(..., no_defaults=True, is_local=True)`) to Ombra stealth Chromium.
+> **Alpha (`0.2.3`).** Implements [SDK contract v0.2](https://github.com/ombralabs/ombra/blob/main/docs/sdk-contract.md) and attaches Playwright over CDP (`connect_over_cdp(..., no_defaults=True, is_local=True)`) to Ombra stealth Chromium.
 
 [All SDKs](https://github.com/ombralabs/ombra/blob/main/sdks/README.md) · [Contract](https://github.com/ombralabs/ombra/blob/main/docs/sdk-contract.md) · [Stealth invariants](https://github.com/ombralabs/ombra/blob/main/docs/sdk-contract.md#12-stealth-invariants)
 
@@ -8,7 +8,7 @@
 
 | Item | Value |
 |---|---|
-| Package | `ombrabrowser` (`0.2.2`) |
+| Package | `ombrabrowser` (`0.2.3`) |
 | Registry | PyPI |
 | Python | 3.10+ |
 | Engine range | `>=151.0.7922.108` (default Chromium family `159.0.8154.58`) |
@@ -102,7 +102,7 @@ browser = launch(
     profile="pricing-eu",
     headless=False,
     proxy="socks5://user:pass@proxy:1080",
-    fingerprint={"seed": 20261116, "os": "macos"},
+    fingerprint={"seed": 20261116, "os": "macos", "webrtc_ip": "auto"},
     humanize={"preset": "default"},
 )
 ```

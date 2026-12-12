@@ -183,9 +183,9 @@ Each component in the ecosystem follows the shared launch contract and is versio
 | Component | Status / version | Location |
 |---|---|---|
 | **SDK contract** | Draft `0.2.0` | [`docs/sdk-contract.md`](docs/sdk-contract.md) |
-| **Python SDK** | Alpha `0.2.2` | [`ombrabrowser` on PyPI](https://pypi.org/project/ombrabrowser/) |
-| **Node.js / TypeScript SDK** | Alpha `0.2.2` | [`@ombralabs/sdk` on npm](https://www.npmjs.com/package/@ombralabs/sdk) |
-| **C# / .NET SDK** | Alpha `0.2.2` | [`Ombra` on GitHub Packages (NuGet)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [`sdks/dotnet/`](sdks/dotnet/README.md) |
+| **Python SDK** | Alpha `0.2.3` | [`ombrabrowser` on PyPI](https://pypi.org/project/ombrabrowser/) |
+| **Node.js / TypeScript SDK** | Alpha `0.2.3` | [`@ombralabs/sdk` on npm](https://www.npmjs.com/package/@ombralabs/sdk) |
+| **C# / .NET SDK** | Alpha `0.2.3` | [`Ombra` on GitHub Packages (NuGet)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [`sdks/dotnet/`](sdks/dotnet/README.md) |
 | **Ombra Chromium engine** | SDK range `>=151.0.7922.108` | Auto-downloaded by the SDK from [GitHub Releases](https://github.com/ombralabs/ombra/releases) (macOS ARM64 / Linux x64 / Windows x64) |
 | **Ombra Desktop** | Offline profile manager | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [GitHub Releases](https://github.com/ombralabs/manager/releases) |
 | **Standalone browser** | Chromium `159.0.8154.58` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
@@ -341,6 +341,7 @@ browser = launch(
         "os": "macos",
         "timezone": "auto",
         "locale": "auto",
+        "webrtc_ip": "auto",
         "screen": {"width": 1440, "height": 900},
     },
 )
@@ -637,7 +638,7 @@ Canvas/audio noise is keyed per `eTLD+1` (stable on the same site, unlinkable ac
 
 ### `fingerprint` object fields
 
-Field names below follow Python (`snake_case`); Node.js accepts both `camelCase` (`osVersion`, `hardwareConcurrency`, `deviceMemory`) and `snake_case`:
+Field names below follow Python (`snake_case`); Node.js accepts both `camelCase` (`osVersion`, `hardwareConcurrency`, `deviceMemory`, `webrtcIp`) and `snake_case`:
 
 | Field | Type | Description |
 |---|---|---|
@@ -651,6 +652,7 @@ Field names below follow Python (`snake_case`); Node.js accepts both `camelCase`
 | `hardware_concurrency` | `int` or `"auto"` | Reported `navigator.hardwareConcurrency` |
 | `device_memory` | `int` or `"auto"` | Reported `navigator.deviceMemory` (in GB) |
 | `noise` | `bool` | Enable/disable fingerprint noise (`False` passes `--disable-fingerprint-noise`) |
+| `webrtc_ip` | IPv4/IPv6 string or `"auto"` | Public IP substituted into WebRTC STUN `srflx` candidates alongside synthetic `.local` mDNS host candidates (`"auto"` resolves the proxy exit IP) |
 
 > Keep `seed` as the primary source of fingerprint parameters: overriding individual values without keeping them aligned (such as pairing an OS with an incompatible GPU) can introduce contradictions for detectors.
 

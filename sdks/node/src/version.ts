@@ -2,7 +2,7 @@
  * Version and compatibility constants for the Ombra Node.js SDK.
  */
 
-export const SDK_VERSION = "0.2.2";
+export const SDK_VERSION = "0.2.3";
 
 export const CONTRACT_VERSION = "0.2.0";
 export const SUPPORTED_CONTRACT_RANGE = ">=0.2,<0.3";

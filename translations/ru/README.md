@@ -183,8 +183,8 @@ npm install mmdb-lib
 | Компонент | Статус / версия | Где найти |
 |---|---|---|
 | **Контракт SDK** | Черновик `0.2.0` | [`docs/sdk-contract.md`](../../docs/sdk-contract.md) |
-| **Python SDK** | Альфа `0.2.2` | [`ombrabrowser` на PyPI](https://pypi.org/project/ombrabrowser/) |
-| **Node.js / TypeScript SDK** | Альфа `0.2.2` | [`@ombralabs/sdk` на npm](https://www.npmjs.com/package/@ombralabs/sdk) |
+| **Python SDK** | Альфа `0.2.3` | [`ombrabrowser` на PyPI](https://pypi.org/project/ombrabrowser/) |
+| **Node.js / TypeScript SDK** | Альфа `0.2.3` | [`@ombralabs/sdk` на npm](https://www.npmjs.com/package/@ombralabs/sdk) |
 | **Движок Ombra Chromium** | Диапазон SDK `>=151.0.7922.108` | Автозагрузка через SDK из [GitHub Releases](https://github.com/ombralabs/ombra/releases) (macOS ARM64 / Linux x64 / Windows x64) |
 | **Ombra Desktop** | Офлайн-менеджер профилей | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [GitHub Releases](https://github.com/ombralabs/manager/releases) |
 | **Автономный браузер** | Chromium `159.0.8154.58` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
@@ -340,6 +340,7 @@ browser = launch(
         "os": "macos",
         "timezone": "auto",
         "locale": "auto",
+        "webrtc_ip": "auto",
         "screen": {"width": 1440, "height": 900},
     },
 )
@@ -636,7 +637,7 @@ console.log(await cdp.getHumanizeState());
 
 ### Поля объекта `fingerprint`
 
-Поля ниже указаны в стиле Python (`snake_case`); в Node.js доступны как `camelCase` (`osVersion`, `hardwareConcurrency`, `deviceMemory`), так и `snake_case`:
+Поля ниже указаны в стиле Python (`snake_case`); в Node.js доступны как `camelCase` (`osVersion`, `hardwareConcurrency`, `deviceMemory`, `webrtcIp`), так и `snake_case`:
 
 | Поле | Тип | Описание |
 |---|---|---|
@@ -650,6 +651,7 @@ console.log(await cdp.getHumanizeState());
 | `hardware_concurrency` | `int` или `"auto"` | Значение `navigator.hardwareConcurrency` |
 | `device_memory` | `int` или `"auto"` | Значение `navigator.deviceMemory` (в ГБ) |
 | `noise` | `bool` | Включение/отключение шума отпечатка (`False` передаёт `--disable-fingerprint-noise`) |
+| `webrtc_ip` | строка IPv4/IPv6 или `"auto"` | Публичный IP для подстановки в WebRTC STUN `srflx`-кандидаты вместе с синтетическими mDNS host-кандидатами `.local` (`"auto"` определяет выходной IP прокси) |
 
 > Сохраняйте `seed` основным источником параметров отпечатка: ручное изменение отдельных полей без согласования (например, несовместимой пары ОС и GPU) может создать противоречие для детекторов.
 
