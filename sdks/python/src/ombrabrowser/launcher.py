@@ -627,10 +627,11 @@ def _prepare_runtime(
     try:
         proxy_args, relay = prepare_proxy(opts.proxy)
 
-        eff_tz, eff_locale = resolve_auto_geo_hints(
+        eff_tz, eff_locale, eff_webrtc_ip = resolve_auto_geo_hints(
             timezone=lease.timezone,
             locale=lease.locale,
             proxy=opts.proxy,
+            webrtc_ip=fp.get("webrtc_ip"),
         )
 
         cli_args = build_engine_args(
@@ -642,6 +643,7 @@ def _prepare_runtime(
             resolved_os=lease.os_hint,
             resolved_timezone=eff_tz,
             resolved_locale=eff_locale,
+            resolved_webrtc_ip=eff_webrtc_ip,
             resolved_humanize_preset=lease.humanize_preset,
         )
 
@@ -759,6 +761,7 @@ def build_launch_options(
         resolved_os=opts.fingerprint.get("os"),
         resolved_timezone=opts.fingerprint.get("timezone"),
         resolved_locale=opts.fingerprint.get("locale"),
+        resolved_webrtc_ip=opts.fingerprint.get("webrtc_ip"),
     )
     return {
         "binary_path": str(resolved_bin.path),
@@ -1102,6 +1105,34 @@ def _prepare_context_options(
     return (fp or None), pw_ctx_kwargs
 
 
+def _with_viewport_window_size(
+    args: list[str] | tuple[str, ...] | None,
+    fingerprint: dict[str, Any] | None,
+    viewport: Any,
+) -> list[str] | tuple[str, ...] | None:
+    """Size the browser window to fit an explicit context viewport so inner <= outer."""
+    if not isinstance(viewport, dict):
+        return args
+    if isinstance(fingerprint, dict) and isinstance(fingerprint.get("screen"), dict):
+        return args
+    existing = list(args) if args is not None else []
+    if any(a.startswith("--window-size") for a in existing):
+        return args
+    width, height = viewport.get("width"), viewport.get("height")
+    if (
+        isinstance(width, bool)
+        or isinstance(height, bool)
+        or not isinstance(width, int)
+        or not isinstance(height, int)
+        or width <= 0
+        or height <= 0
+    ):
+        return args
+    if width <= 1280 and height + 88 <= 720:
+        return args
+    return [*existing, f"--window-size={max(1280, width)},{max(720, height + 88)}"]
+
+
 def launch_context(
     *,
     headless: bool = True,
@@ -1133,6 +1164,7 @@ def launch_context(
         timezone=timezone,
         context_kwargs=context_kwargs,
     )
+    launch_args = _with_viewport_window_size(args, fp, pw_ctx_kwargs.get("viewport"))
     browser = launch(
         headless=headless,
         proxy=proxy,
@@ -1140,7 +1172,7 @@ def launch_context(
         mobile_viewport=mobile_viewport,
         profile=profile,
         user_data_dir=user_data_dir,
-        args=args,
+        args=launch_args,
         binary_path=binary_path,
         version=version,
         timeout_ms=timeout_ms,
@@ -1200,6 +1232,7 @@ async def launch_context_async(
         timezone=timezone,
         context_kwargs=context_kwargs,
     )
+    launch_args = _with_viewport_window_size(args, fp, pw_ctx_kwargs.get("viewport"))
     browser = await launch_async(
         headless=headless,
         proxy=proxy,
@@ -1207,7 +1240,7 @@ async def launch_context_async(
         mobile_viewport=mobile_viewport,
         profile=profile,
         user_data_dir=user_data_dir,
-        args=args,
+        args=launch_args,
         binary_path=binary_path,
         version=version,
         timeout_ms=timeout_ms,

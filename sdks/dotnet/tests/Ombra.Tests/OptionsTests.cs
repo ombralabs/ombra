@@ -128,6 +128,75 @@ public sealed class OptionsTests
         Assert.Contains("--window-size=1920,1032", args); // 1080 - 48 taskbar
         Assert.Contains("--fingerprint-humanize=off", args);
         Assert.Contains("--headless=new", args);
+
+        var linuxValidated = OptionsValidator.Validate(new LaunchOptions
+        {
+            Fingerprint = new Fingerprint
+            {
+                Os = "linux",
+                Screen = new ScreenOption(1920, 1080),
+            },
+        });
+        var linuxArgs = OptionsValidator.BuildEngineArgs(
+            linuxValidated,
+            profileDir: "/tmp/p",
+            seed: 10000,
+            proxyArgs: [],
+            resolvedOs: "linux");
+        Assert.Contains("--window-size=1920,1032", linuxArgs); // 1080 - 48 taskbar
+    }
+
+    [Fact]
+    public void ValidatesFingerprintWebrtcIpAndMapsSwitch()
+    {
+        foreach (var bad in new[] { "", "   ", "not-an-ip", "12345", "1.2", "example.com" })
+        {
+            Assert.Throws<InvalidOptionException>(() => OptionsValidator.Validate(new LaunchOptions
+            {
+                Fingerprint = new Fingerprint { WebrtcIp = bad },
+            }));
+        }
+
+        foreach (var ip in new[] { "203.0.113.7", "2001:db8::1" })
+        {
+            var validated = OptionsValidator.Validate(new LaunchOptions
+            {
+                Fingerprint = new Fingerprint { WebrtcIp = $" {ip} " },
+            });
+            var args = OptionsValidator.BuildEngineArgs(
+                validated,
+                profileDir: "/tmp/p",
+                seed: 1,
+                proxyArgs: [],
+                resolvedWebrtcIp: validated.Fingerprint.WebrtcIp);
+            Assert.Contains($"--webrtc-ip={ip}", args);
+        }
+
+        var autoValidated = OptionsValidator.Validate(new LaunchOptions
+        {
+            Fingerprint = new Fingerprint { WebrtcIp = "auto" },
+        });
+        var autoArgs = OptionsValidator.BuildEngineArgs(
+            autoValidated,
+            profileDir: "/tmp/p",
+            seed: 1,
+            proxyArgs: [],
+            resolvedWebrtcIp: "auto");
+        Assert.DoesNotContain(autoArgs, a => a.StartsWith("--webrtc-ip", StringComparison.Ordinal));
+
+        var overrideValidated = OptionsValidator.Validate(new LaunchOptions
+        {
+            Fingerprint = new Fingerprint { WebrtcIp = "203.0.113.7" },
+            Args = ["--webrtc-ip=198.51.100.9"],
+        });
+        var overrideArgs = OptionsValidator.BuildEngineArgs(
+            overrideValidated,
+            profileDir: "/tmp/p",
+            seed: 1,
+            proxyArgs: [],
+            resolvedWebrtcIp: overrideValidated.Fingerprint.WebrtcIp);
+        Assert.DoesNotContain("--webrtc-ip=203.0.113.7", overrideArgs);
+        Assert.Contains("--webrtc-ip=198.51.100.9", overrideArgs);
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 {
   "name": "@ombralabs/sdk",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Node.js / TypeScript SDK for Ombra stealth Chromium \u2014 drop-in Playwright and Puppeteer launcher over CDP.",
   "license": "Apache-2.0",
   "type": "module",

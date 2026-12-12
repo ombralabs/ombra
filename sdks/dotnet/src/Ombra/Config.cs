@@ -66,7 +66,7 @@ internal static class OmbraLogger
 
 internal static partial class OmbraConfig
 {
-    public const string SdkVersion = "0.2.2";
+    public const string SdkVersion = "0.2.3";
     public const string ContractVersion = "0.2.0";
     public const string SupportedContractRange = ">=0.2,<0.3";
     public const string DefaultEngineVersion = "159.0.8154.58";

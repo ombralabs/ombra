@@ -55,6 +55,8 @@ export interface FingerprintOptions {
   deviceMemory?: number | "auto";
   device_memory?: number | "auto";
   noise?: boolean;
+  webrtcIp?: string | "auto";
+  webrtc_ip?: string | "auto";
 }
 
 export interface ProxyObject {

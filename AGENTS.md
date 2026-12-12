@@ -73,7 +73,7 @@ Language-neutral schemas shared across all SDKs (`additionalProperties: false` o
 - `headless`: `bool` (default `true`)
 - `mobile_viewport`: `{ width: int(1..10000), height: int(1..10000) } | null` (CSS pixels; host OS only)
 - `proxy`: non-empty URL string **or** `{ type: "http"|"https"|"socks5", host: string, port: int(1..65535), username?: string, password?: string }`
-- `fingerprint`: `{ seed?: int(>=0), os?: "macos"|"windows"|"linux", os_version?: string, timezone?: IANA|"auto", locale?: BCP-47|"auto", screen?: "auto"|{ width: int(>=320), height: int(>=240) }, gpu?: "auto"|{ vendor: string, renderer: string }, hardware_concurrency?: "auto"|int(>=1), device_memory?: "auto"|int(>=1), noise?: bool }`
+- `fingerprint`: `{ seed?: int(>=0), os?: "macos"|"windows"|"linux", os_version?: string, timezone?: IANA|"auto", locale?: BCP-47|"auto", screen?: "auto"|{ width: int(>=320), height: int(>=240) }, gpu?: "auto"|{ vendor: string, renderer: string }, hardware_concurrency?: "auto"|int(>=1), device_memory?: "auto"|int(>=1), noise?: bool, webrtc_ip?: "auto"|IP }`
 - `profile` (named persistent profile, slugified) and `user_data_dir` (explicit path): non-empty strings, **mutually exclusive**
 - `args`: `string[]` (default `[]`, passed through unchanged)
 - `binary_path`: non-empty string

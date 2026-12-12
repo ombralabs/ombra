@@ -183,8 +183,8 @@ npm install mmdb-lib
 | 元件 | 狀態／版本 | 位置 |
 |---|---|---|
 | **SDK 契約** | 草案 `0.2.0` | [`docs/sdk-contract.md`](../../docs/sdk-contract.md) |
-| **Python SDK** | Alpha `0.2.2` | [PyPI 上的 `ombrabrowser`](https://pypi.org/project/ombrabrowser/) |
-| **Node.js / TypeScript SDK** | Alpha `0.2.2` | [npm 上的 `@ombralabs/sdk`](https://www.npmjs.com/package/@ombralabs/sdk) |
+| **Python SDK** | Alpha `0.2.3` | [PyPI 上的 `ombrabrowser`](https://pypi.org/project/ombrabrowser/) |
+| **Node.js / TypeScript SDK** | Alpha `0.2.3` | [npm 上的 `@ombralabs/sdk`](https://www.npmjs.com/package/@ombralabs/sdk) |
 | **Ombra Chromium 引擎** | SDK 相容範圍 `>=151.0.7922.108` | 由 SDK 從 [GitHub Releases](https://github.com/ombralabs/ombra/releases) 自動下載（macOS ARM64 / Linux x64 / Windows x64） |
 | **Ombra Desktop** | 離線設定檔管理器 | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [GitHub Releases](https://github.com/ombralabs/manager/releases) |
 | **獨立版瀏覽器** | Chromium `159.0.8154.58` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |

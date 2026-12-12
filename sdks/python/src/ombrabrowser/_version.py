@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 
 CONTRACT_VERSION = "0.2.0"
 SUPPORTED_CONTRACT_RANGE = ">=0.2,<0.3"

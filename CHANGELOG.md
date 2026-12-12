@@ -35,6 +35,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 - The contract requires SHA-256 verification before launch, a loopback-only CDP port, and no proxy credentials or license keys in the process command line.
 
+## [SDKs 0.2.3] — 2026-12-12
+
+Python `ombrabrowser`, Node.js `@ombralabs/sdk`, and .NET `Ombra` target
+contract `0.2.0` (`>=0.2,<0.3`) and engine range `>=151.0.7922.108` with no
+upper major cap. The default Chromium family is `159.0.8154.58`; the current
+verified engine release is `159.0.8154.58-2`.
+
+### Added
+
+- Added `fingerprint.webrtc_ip` (`webrtcIp` in Node.js, `Fingerprint.WebrtcIp` in .NET) accepting `"auto"` or an explicit IPv4/IPv6 literal (`--webrtc-ip=<ip>`). `"auto"` resolves the public exit IP through the configured proxy (reusing the GeoIP exit IP when `timezone="auto"` or `locale="auto"` runs on the same launch) and fails closed with `ProxyError` / `ProxyException` when discovery fails.
+
+### Fixed
+
+- Sized the browser window automatically (`--window-size=max(1280, w),max(720, h + 88)`) when `launch_context*` / `launchContext` / `launchPuppeteer` / `LaunchContextAsync` receives an explicit `viewport` / `defaultViewport` larger than the default `1280x632` content area and `--window-size` is not already set, preventing `innerWidth > outerWidth` and `windowExceedsScreen` mismatches.
+- Fixed Linux taskbar height deduction (`48` px instead of `0` px) in `fingerprint.screen` `--fingerprint-screen-info` generation across Python, Node.js, and .NET SDKs to match engine patch `002-persona-profile`.
+
 ## [SDKs 0.2.2] — 2026-12-10
 
 Python `ombrabrowser`, Node.js `@ombralabs/sdk`, and .NET `Ombra` target

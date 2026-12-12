@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import platform
 from dataclasses import dataclass, field
@@ -33,6 +34,7 @@ _ALLOWED_FINGERPRINT_KEYS = frozenset({
     "hardware_concurrency",
     "device_memory",
     "noise",
+    "webrtc_ip",
 })
 _ALLOWED_HUMANIZE_KEYS = frozenset({"preset"})
 _ALLOWED_HUMANIZE_PRESETS = frozenset({"default", "careful", "fast"})
@@ -172,6 +174,20 @@ def _validate_fingerprint(raw: Any) -> dict[str, Any]:
 
     if "noise" in raw and raw["noise"] is not None:
         out["noise"] = _require_bool(raw["noise"], "fingerprint.noise")
+
+    if "webrtc_ip" in raw and raw["webrtc_ip"] is not None:
+        wip = raw["webrtc_ip"]
+        if not isinstance(wip, str) or not wip.strip():
+            raise InvalidOptionError("fingerprint.webrtc_ip must be an IP address or 'auto'.")
+        wip_clean = wip.strip()
+        if wip_clean != "auto":
+            try:
+                ipaddress.ip_address(wip_clean)
+            except ValueError as exc:
+                raise InvalidOptionError(
+                    f"fingerprint.webrtc_ip must be a valid IP address or 'auto', got {wip!r}."
+                ) from exc
+        out["webrtc_ip"] = wip_clean
 
     return out
 
@@ -327,24 +343,34 @@ def resolve_auto_geo_hints(
     timezone: str | None,
     locale: str | None,
     proxy: NormalizedProxy | None,
-) -> tuple[str | None, str | None]:
-    """Resolve ``auto`` timezone/locale hints via optional GeoIP when available."""
+    webrtc_ip: str | None = None,
+) -> tuple[str | None, str | None, str | None]:
+    """Resolve ``auto`` timezone/locale/webrtc_ip hints via GeoIP or exit-IP lookup."""
     need_tz = timezone == "auto"
     need_loc = locale == "auto"
-    if not (need_tz or need_loc):
-        return timezone, locale
+    need_webrtc = webrtc_ip == "auto"
+    if not (need_tz or need_loc or need_webrtc):
+        return timezone, locale, webrtc_ip
 
-    from .geoip import geoip_available, resolve_proxy_geo_with_ip
+    from .geoip import geoip_available, resolve_exit_ip, resolve_proxy_geo_with_ip
 
-    if not geoip_available():
+    proxy_url = proxy.upstream_url_for_geoip() if proxy is not None else None
+    if need_tz or need_loc:
+        if geoip_available():
+            geo_tz, geo_loc, exit_ip = resolve_proxy_geo_with_ip(proxy_url)
+            eff_webrtc = (
+                exit_ip
+                if (need_webrtc or (webrtc_ip is None and proxy is not None))
+                else webrtc_ip
+            )
+            return (geo_tz if need_tz else timezone), (geo_loc if need_loc else locale), eff_webrtc
         logger.warning(
             "fingerprint 'auto' timezone/locale requires ombrabrowser[geoip]; leaving engine defaults."
         )
-        return (None if need_tz else timezone), (None if need_loc else locale)
+        eff_webrtc = resolve_exit_ip(proxy_url) if need_webrtc else webrtc_ip
+        return (None if need_tz else timezone), (None if need_loc else locale), eff_webrtc
 
-    proxy_url = proxy.upstream_url_for_geoip() if proxy is not None else None
-    geo_tz, geo_loc, _ = resolve_proxy_geo_with_ip(proxy_url)
-    return (geo_tz if need_tz else timezone), (geo_loc if need_loc else locale)
+    return timezone, locale, resolve_exit_ip(proxy_url)
 
 
 def build_engine_args(
@@ -357,6 +383,7 @@ def build_engine_args(
     resolved_os: str | None = None,
     resolved_timezone: str | None = None,
     resolved_locale: str | None = None,
+    resolved_webrtc_ip: str | None = None,
     resolved_humanize_preset: str | None = None,
 ) -> list[str]:
     """Translate validated options and profile metadata into Ombra engine switches."""
@@ -415,12 +442,17 @@ def build_engine_args(
                 if platform.system() == "Windows"
                 else "linux"
             )
-            taskbar = 95 if target_os == "macos" else 48 if target_os == "windows" else 0
+            # Engine patch 002 subtracts taskbar height on all non-macOS desktop personas.
+            taskbar = 95 if target_os == "macos" else 48
             min_h = min(600, screen["height"])
             win_h = max(min_h, screen["height"] - taskbar)
             cmd_args.append(f"--window-size={screen['width']},{win_h}")
     elif not any(a.startswith("--window-size") for a in options.args):
         cmd_args.append("--window-size=1280,720")
+
+    eff_webrtc = resolved_webrtc_ip if resolved_webrtc_ip != "auto" else None
+    if eff_webrtc and not any(a.startswith("--webrtc-ip") for a in options.args):
+        cmd_args.append(f"--webrtc-ip={eff_webrtc}")
 
     gpu = fp.get("gpu")
     if isinstance(gpu, dict):

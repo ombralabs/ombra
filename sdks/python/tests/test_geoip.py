@@ -115,3 +115,49 @@ def test_database_download_owns_temporary_resources(tmp_path, monkeypatch, failu
             except OSError:
                 pass
             path.unlink(missing_ok=True)
+
+
+def test_resolve_auto_webrtc_ip_without_geoip2_and_geoip_reuse(monkeypatch, fake_geoip_database):
+    from ombrabrowser.options import resolve_auto_geo_hints
+    from ombrabrowser.proxy import parse_proxy
+
+    monkeypatch.setattr(httpx, "get", lambda *args, **kwargs: httpx.Response(
+        200, text="203.0.113.42\n", request=httpx.Request("GET", "https://example.test")
+    ))
+
+    # webrtc_ip='auto' alone does not require geoip2.
+    monkeypatch.setattr(geoip, "geoip_available", lambda: False)
+    assert resolve_auto_geo_hints(
+        timezone=None,
+        locale=None,
+        proxy=parse_proxy("http://127.0.0.1:8080"),
+        webrtc_ip="auto",
+    ) == (None, None, "203.0.113.42")
+
+    # When GeoIP runs for a proxy, exit IP is automatically reused for WebRTC.
+    monkeypatch.setattr(geoip, "geoip_available", lambda: True)
+    assert resolve_auto_geo_hints(
+        timezone="auto",
+        locale="auto",
+        proxy=parse_proxy("http://127.0.0.1:8080"),
+    ) == ("Europe/Paris", "fr-FR", "203.0.113.42")
+
+    # Without a proxy, omitted webrtc_ip stays None (engine restores stock Chrome direct WebRTC).
+    assert resolve_auto_geo_hints(
+        timezone="auto",
+        locale="de-DE",
+        proxy=None,
+    ) == ("Europe/Paris", "de-DE", None)
+
+    # Failed exit probe with a proxy fails closed with ProxyError.
+    def fail_probe(*args, **kwargs):
+        raise httpx.ConnectError("down")
+
+    monkeypatch.setattr(httpx, "get", fail_probe)
+    with pytest.raises(ProxyError, match="exit IP"):
+        resolve_auto_geo_hints(
+            timezone=None,
+            locale=None,
+            proxy=parse_proxy("http://127.0.0.1:8080"),
+            webrtc_ip="auto",
+        )

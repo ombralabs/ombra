@@ -211,3 +211,60 @@ def test_error_redacts_secrets_and_urls():
 def test_proxy_validation():
     p = parse_proxy({"type": "socks5", "host": "10.0.0.1", "port": 1080, "username": "u", "password": "p"})
     assert p is not None and p.has_credentials and p.server_url == "socks5://10.0.0.1:1080"
+
+
+def test_webrtc_ip_validation_and_cli_mapping(tmp_path: Path):
+    for bad in ("", "   ", "not-an-ip", "example.com", 12345):
+        with pytest.raises(InvalidOptionError):
+            validate_launch_options(fingerprint={"webrtc_ip": bad})
+
+    for ip in ("203.0.113.7", "2001:db8::1"):
+        opts = validate_launch_options(fingerprint={"webrtc_ip": f" {ip} "})
+        args = build_engine_args(
+            options=opts,
+            profile_dir=tmp_path,
+            seed=1,
+            proxy_args=[],
+            resolved_webrtc_ip=opts.fingerprint["webrtc_ip"],
+        )
+        assert f"--webrtc-ip={ip}" in args
+
+    # Explicit --webrtc-ip in args wins over fingerprint.webrtc_ip.
+    override_opts = validate_launch_options(
+        fingerprint={"webrtc_ip": "203.0.113.7"},
+        args=["--webrtc-ip=198.51.100.9"],
+    )
+    override_args = build_engine_args(
+        options=override_opts,
+        profile_dir=tmp_path,
+        seed=1,
+        proxy_args=[],
+        resolved_webrtc_ip=override_opts.fingerprint["webrtc_ip"],
+    )
+    assert "--webrtc-ip=203.0.113.7" not in override_args
+    assert "--webrtc-ip=198.51.100.9" in override_args
+
+    # 'auto' sentinel is never emitted literally.
+    auto_opts = validate_launch_options(fingerprint={"webrtc_ip": "auto"})
+    auto_args = build_engine_args(
+        options=auto_opts,
+        profile_dir=tmp_path,
+        seed=1,
+        proxy_args=[],
+        resolved_webrtc_ip="auto",
+    )
+    assert not any(a.startswith("--webrtc-ip") for a in auto_args)
+
+
+def test_linux_screen_subtracts_taskbar_height(tmp_path: Path):
+    opts = validate_launch_options(
+        fingerprint={"os": "linux", "screen": {"width": 1920, "height": 1080}}
+    )
+    args = build_engine_args(
+        options=opts,
+        profile_dir=tmp_path,
+        seed=1,
+        proxy_args=[],
+        resolved_os="linux",
+    )
+    assert "--window-size=1920,1032" in args

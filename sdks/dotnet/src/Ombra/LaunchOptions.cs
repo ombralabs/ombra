@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json.Serialization;
 using Microsoft.Playwright;
 
@@ -138,6 +140,7 @@ internal sealed class ValidatedFingerprint
     public AutoOrInt? HardwareConcurrency { get; init; }
     public AutoOrInt? DeviceMemory { get; init; }
     public bool? Noise { get; init; }
+    public string? WebrtcIp { get; init; }
 }
 
 internal sealed class ValidatedLaunchOptions
@@ -404,6 +407,24 @@ internal static class OptionsValidator
             deviceMemory = mem;
         }
 
+        string? webrtcIp = null;
+        if (raw.WebrtcIp is not null)
+        {
+            if (string.IsNullOrWhiteSpace(raw.WebrtcIp))
+            {
+                throw new InvalidOptionException("Fingerprint.WebrtcIp must be an IP address or 'auto'.");
+            }
+
+            var cleanIp = raw.WebrtcIp.Trim();
+            if (!string.Equals(cleanIp, "auto", StringComparison.Ordinal) && !IsValidIpLiteral(cleanIp))
+            {
+                throw new InvalidOptionException(
+                    $"Fingerprint.WebrtcIp must be a valid IP address or 'auto', got '{raw.WebrtcIp}'.");
+            }
+
+            webrtcIp = cleanIp;
+        }
+
         return new ValidatedFingerprint
         {
             Seed = raw.Seed,
@@ -416,7 +437,24 @@ internal static class OptionsValidator
             HardwareConcurrency = hardwareConcurrency,
             DeviceMemory = deviceMemory,
             Noise = raw.Noise,
+            WebrtcIp = webrtcIp,
         };
+    }
+
+    internal static bool IsValidIpLiteral(string value)
+    {
+        if (!IPAddress.TryParse(value, out var parsed))
+        {
+            return false;
+        }
+
+        if (parsed.AddressFamily == AddressFamily.InterNetwork)
+        {
+            return value.Count(c => c == '.') == 3 &&
+                   string.Equals(parsed.ToString(), value, StringComparison.Ordinal);
+        }
+
+        return parsed.AddressFamily == AddressFamily.InterNetworkV6 && value.Contains(':');
     }
 
     private static ViewportDimensions? ValidateMobileViewport(ViewportDimensions? raw)
@@ -512,6 +550,7 @@ internal static class OptionsValidator
         string? resolvedOs = null,
         string? resolvedTimezone = null,
         string? resolvedLocale = null,
+        string? resolvedWebrtcIp = null,
         string? resolvedHumanizePreset = null)
     {
         var cmdArgs = new List<string>
@@ -591,7 +630,8 @@ internal static class OptionsValidator
             if (!options.Args.Any(a => a.StartsWith("--window-size", StringComparison.Ordinal)))
             {
                 var targetOs = effOs ?? OmbraConfig.GetHostPersonaOs();
-                var taskbar = targetOs == "macos" ? 95 : targetOs == "windows" ? 48 : 0;
+                // Engine patch 002 subtracts taskbar height on all non-macOS desktop personas.
+                var taskbar = targetOs == "macos" ? 95 : 48;
                 var minH = Math.Min(600, fp.Screen.Height);
                 var winH = Math.Max(minH, fp.Screen.Height - taskbar);
                 cmdArgs.Add($"--window-size={fp.Screen.Width},{winH}");
@@ -600,6 +640,13 @@ internal static class OptionsValidator
         else if (!options.Args.Any(a => a.StartsWith("--window-size", StringComparison.Ordinal)))
         {
             cmdArgs.Add("--window-size=1280,720");
+        }
+
+        var effWebrtcIp = resolvedWebrtcIp == "auto" ? null : resolvedWebrtcIp;
+        if (!string.IsNullOrEmpty(effWebrtcIp) &&
+            !options.Args.Any(a => a.StartsWith("--webrtc-ip", StringComparison.Ordinal)))
+        {
+            cmdArgs.Add($"--webrtc-ip={effWebrtcIp}");
         }
 
         if (fp.Gpu is not null && !fp.Gpu.IsAuto)

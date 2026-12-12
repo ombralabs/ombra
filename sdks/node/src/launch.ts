@@ -379,6 +379,7 @@ async function prepareRuntime(rawOptions: LaunchOptions): Promise<{
     const geoHints = await resolveAutoGeoHints({
       timezone: lease.timezone,
       locale: lease.locale,
+      webrtcIp: opts.fingerprint.webrtcIp,
       proxy: opts.proxy,
     });
 
@@ -391,6 +392,7 @@ async function prepareRuntime(rawOptions: LaunchOptions): Promise<{
       resolvedOs: lease.osHint,
       resolvedTimezone: geoHints.timezone,
       resolvedLocale: geoHints.locale,
+      resolvedWebrtcIp: geoHints.webrtcIp,
       resolvedHumanizePreset: lease.humanizePreset,
     });
 
@@ -694,6 +696,7 @@ export async function buildLaunchOptions(options: LaunchOptions = {}): Promise<B
     resolvedOs: opts.fingerprint.os,
     resolvedTimezone: opts.fingerprint.timezone,
     resolvedLocale: opts.fingerprint.locale,
+    resolvedWebrtcIp: opts.fingerprint.webrtcIp,
   });
   return {
     binaryPath: resolvedBin.path,
@@ -825,6 +828,30 @@ export async function launch<TBrowser = PlaywrightBrowser>(
   return browser as TBrowser;
 }
 
+function withViewportWindowSize(
+  args: string[] | undefined,
+  fingerprint: LaunchOptions["fingerprint"] | undefined,
+  viewport: unknown,
+): string[] | undefined {
+  if (!viewport || typeof viewport !== "object" || Array.isArray(viewport)) return args;
+  if (fingerprint?.screen && typeof fingerprint.screen === "object") return args;
+  const existing = args ?? [];
+  if (existing.some((a) => a.startsWith("--window-size"))) return args;
+  const { width, height } = viewport as { width?: unknown; height?: unknown };
+  if (
+    typeof width !== "number" ||
+    !Number.isInteger(width) ||
+    width <= 0 ||
+    typeof height !== "number" ||
+    !Number.isInteger(height) ||
+    height <= 0
+  ) {
+    return args;
+  }
+  if (width <= 1280 && height + 88 <= 720) return args;
+  return [...existing, `--window-size=${Math.max(1280, width)},${Math.max(720, height + 88)}`];
+}
+
 function splitContextOptions(options: LaunchContextOptions): {
   launchOpts: LaunchOptions;
   pwContextOpts: Record<string, unknown>;
@@ -844,14 +871,17 @@ function splitContextOptions(options: LaunchContextOptions): {
   delete cleanCtx.locale;
   delete cleanCtx.timezoneId;
 
+  const effViewport = viewport !== undefined ? viewport : cleanCtx.viewport ?? null;
   const pwContextOpts: Record<string, unknown> = {
     ...cleanCtx,
-    viewport: viewport !== undefined ? viewport : cleanCtx.viewport ?? null,
+    viewport: effViewport,
   };
+  const sizedArgs = withViewportWindowSize(rest.args, fp, effViewport);
 
   return {
     launchOpts: {
       ...rest,
+      ...(sizedArgs !== undefined ? { args: sizedArgs } : {}),
       ...(Object.keys(fp).length > 0 ? { fingerprint: fp } : {}),
     },
     pwContextOpts,
@@ -957,7 +987,12 @@ export async function launchPersistentContext<TContext = PlaywrightBrowserContex
 export async function launchPuppeteer<TBrowser = PuppeteerBrowser>(
   options: PuppeteerLaunchOptions = {},
 ): Promise<TBrowser> {
-  const { defaultViewport, ...launchOpts } = options;
+  const { defaultViewport, ...rawLaunchOpts } = options;
+  const sizedArgs = withViewportWindowSize(rawLaunchOpts.args, rawLaunchOpts.fingerprint, defaultViewport);
+  const launchOpts: LaunchOptions = {
+    ...rawLaunchOpts,
+    ...(sizedArgs !== undefined ? { args: sizedArgs } : {}),
+  };
   const pupMod = await _clientLoader.loadPuppeteer();
   const puppeteer = pupMod.default ?? pupMod;
   if (!puppeteer || typeof puppeteer.connect !== "function") {

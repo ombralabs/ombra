@@ -137,6 +137,9 @@ public sealed class Fingerprint
 
     /// <summary>Enable/disable fingerprint noise (<c>false</c> passes <c>--disable-fingerprint-noise</c>).</summary>
     public bool? Noise { get; set; }
+
+    /// <summary>WebRTC server-reflexive IP literal (e.g. proxy egress IP) or "auto".</summary>
+    public string? WebrtcIp { get; set; }
 }
 
 /// <summary>

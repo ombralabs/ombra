@@ -148,6 +148,7 @@ describe("GeoIP optional peer and proxy exit correctness", () => {
           assert.equal(await cli.runCli(['doctor', '--quick', '--json'], { stdout: s => output.push(s), stderr: s => { throw new Error(s); } }), 0);
           assert.deepEqual(JSON.parse(output.join('')).modules, { playwright: false, puppeteer: false, 'mmdb-lib': false });
           assert.deepEqual(await geoip.resolveAutoGeoHints({ timezone: 'auto', locale: 'de-DE', proxy: null }), { timezone: undefined, locale: 'de-DE' });
+          assert.deepEqual(await geoip.resolveAutoGeoHints({ webrtcIp: 'auto', proxy: null }), { timezone: undefined, locale: undefined, webrtcIp: '203.0.113.42' });
         `);
       });
     });

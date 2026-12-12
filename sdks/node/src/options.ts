@@ -3,6 +3,7 @@
  * (SDK contract v0.1 §4, §6, §9 & spec/schemas/launch-options.schema.json).
  */
 
+import net from "node:net";
 import path from "node:path";
 import { expandTilde, getTimeoutMs, isLoopbackHost, logger, normalizeRequestedVersion } from "./config.js";
 import { InvalidOptionError } from "./errors.js";
@@ -53,6 +54,8 @@ const ALLOWED_FINGERPRINT_KEYS = new Set([
   "deviceMemory",
   "device_memory",
   "noise",
+  "webrtcIp",
+  "webrtc_ip",
 ]);
 const ALLOWED_HUMANIZE_KEYS = new Set(["preset"]);
 const ALLOWED_HUMANIZE_PRESETS = new Set<HumanizePreset>(["default", "careful", "fast"]);
@@ -69,6 +72,7 @@ export interface ValidatedFingerprint {
   hardwareConcurrency?: number | "auto";
   deviceMemory?: number | "auto";
   noise?: boolean;
+  webrtcIp?: string;
 }
 
 export interface ValidatedLaunchOptions {
@@ -235,6 +239,20 @@ function validateFingerprint(raw: FingerprintOptions | undefined): ValidatedFing
     out.noise = requireBool(obj.noise, "fingerprint.noise");
   }
 
+  const webrtcIp = pickDualField<string>(obj, "webrtcIp", "webrtc_ip", "fingerprint");
+  if (webrtcIp !== undefined && webrtcIp !== null) {
+    if (typeof webrtcIp !== "string" || !webrtcIp.trim()) {
+      throw new InvalidOptionError("fingerprint.webrtcIp must be an IP address or 'auto'.");
+    }
+    const cleanIp = webrtcIp.trim();
+    if (cleanIp !== "auto" && net.isIP(cleanIp) === 0) {
+      throw new InvalidOptionError(
+        `fingerprint.webrtcIp must be a valid IP address or 'auto', got '${webrtcIp}'.`,
+      );
+    }
+    out.webrtcIp = cleanIp;
+  }
+
   return out;
 }
 
@@ -394,6 +412,7 @@ export interface BuildEngineArgsParams {
   resolvedOs?: PersonaOS;
   resolvedTimezone?: string;
   resolvedLocale?: string;
+  resolvedWebrtcIp?: string;
   resolvedHumanizePreset?: HumanizePreset;
 }
 
@@ -467,13 +486,19 @@ export function buildEngineArgs(params: BuildEngineArgsParams): string[] {
           : process.platform === "win32"
             ? "windows"
             : "linux");
-      const taskbar = targetOs === "macos" ? 95 : targetOs === "windows" ? 48 : 0;
+      // Engine patch 002 subtracts taskbar height on all non-macOS desktop personas.
+      const taskbar = targetOs === "macos" ? 95 : 48;
       const minH = Math.min(600, fp.screen.height);
       const winH = Math.max(minH, fp.screen.height - taskbar);
       cmdArgs.push(`--window-size=${fp.screen.width},${winH}`);
     }
   } else if (!options.args.some((a) => a.startsWith("--window-size"))) {
     cmdArgs.push("--window-size=1280,720");
+  }
+
+  const effWebrtcIp = params.resolvedWebrtcIp !== "auto" ? params.resolvedWebrtcIp : undefined;
+  if (effWebrtcIp && !options.args.some((a) => a.startsWith("--webrtc-ip"))) {
+    cmdArgs.push(`--webrtc-ip=${effWebrtcIp}`);
   }
 
   if (fp.gpu && fp.gpu !== "auto") {

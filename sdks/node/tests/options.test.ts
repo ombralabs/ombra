@@ -145,6 +145,18 @@ describe("launch options validation & CLI flag mapping", () => {
     });
     assert.ok(winArgs.includes("--window-size=1920,1032")); // 1080 - 48 taskbar
 
+    const validatedLinux = validateLaunchOptions({
+      fingerprint: { os: "linux", screen: { width: 1920, height: 1080 } },
+    });
+    const linuxArgs = buildEngineArgs({
+      options: validatedLinux,
+      profileDir: "/tmp/p",
+      seed: 10000,
+      proxyArgs: [],
+      resolvedOs: "linux",
+    });
+    assert.ok(linuxArgs.includes("--window-size=1920,1032")); // 1080 - 48 taskbar
+
     assert.throws(
       () => validateLaunchOptions({ args: ["--remote-debugging-address=0.0.0.0"] }),
       InvalidOptionError,
@@ -153,6 +165,57 @@ describe("launch options validation & CLI flag mapping", () => {
       () => validateLaunchOptions({ proxy: "http://bad-port:99999" }),
       ProxyError,
     );
+  });
+
+  it("validates fingerprint.webrtcIp / webrtc_ip and maps --webrtc-ip", () => {
+    for (const bad of ["", "   ", "not-an-ip", "example.com"]) {
+      assert.throws(
+        () => validateLaunchOptions({ fingerprint: { webrtcIp: bad } }),
+        InvalidOptionError,
+      );
+    }
+    assert.throws(
+      () =>
+        validateLaunchOptions({
+          fingerprint: { webrtcIp: "203.0.113.7", webrtc_ip: "203.0.113.8" },
+        }),
+      InvalidOptionError,
+    );
+
+    const validated = validateLaunchOptions({ fingerprint: { webrtc_ip: " 203.0.113.7 " } });
+    assert.equal(validated.fingerprint.webrtcIp, "203.0.113.7");
+    const args = buildEngineArgs({
+      options: validated,
+      profileDir: "/tmp/p",
+      seed: 1,
+      proxyArgs: [],
+      resolvedWebrtcIp: validated.fingerprint.webrtcIp,
+    });
+    assert.ok(args.includes("--webrtc-ip=203.0.113.7"));
+
+    const autoValidated = validateLaunchOptions({ fingerprint: { webrtcIp: "auto" } });
+    const autoArgs = buildEngineArgs({
+      options: autoValidated,
+      profileDir: "/tmp/p",
+      seed: 1,
+      proxyArgs: [],
+      resolvedWebrtcIp: "auto",
+    });
+    assert.ok(!autoArgs.some((a) => a.startsWith("--webrtc-ip")));
+
+    const overrideValidated = validateLaunchOptions({
+      fingerprint: { webrtcIp: "203.0.113.7" },
+      args: ["--webrtc-ip=198.51.100.9"],
+    });
+    const overrideArgs = buildEngineArgs({
+      options: overrideValidated,
+      profileDir: "/tmp/p",
+      seed: 1,
+      proxyArgs: [],
+      resolvedWebrtcIp: overrideValidated.fingerprint.webrtcIp,
+    });
+    assert.ok(!overrideArgs.includes("--webrtc-ip=203.0.113.7"));
+    assert.ok(overrideArgs.includes("--webrtc-ip=198.51.100.9"));
   });
 
   it("redacts proxy credentials, license keys, and bearer tokens without double-masking", () => {
