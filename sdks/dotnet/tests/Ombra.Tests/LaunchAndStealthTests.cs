@@ -315,6 +315,11 @@ public sealed class LaunchAndStealthTests
     [Fact]
     public async Task LaunchContextSizesWindowForLargeViewportAndResolvesAutoWebrtcIp()
     {
+        if (OperatingSystem.IsWindows())
+        {
+            return; // POSIX fake-engine script fixture
+        }
+
         var origResolver = Ombra.ExitIpResolver;
         try
         {
