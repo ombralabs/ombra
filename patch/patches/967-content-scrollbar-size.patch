@@ -1,0 +1,287 @@
+--- a/third_party/blink/renderer/core/scroll/DEPS
++++ b/third_party/blink/renderer/core/scroll/DEPS
+@@ -1,3 +1,7 @@
++include_rules = [
++  "+ui/native_theme/features/content_scrollbar_preferences.h",
++]
++
+ specific_include_rules = {
+   "mac_scrollbar_animator_impl.h": [
+     "+ui/native_theme/scrollbar_animator_mac.h",
+--- a/third_party/blink/renderer/core/scroll/scrollbar_theme_aura.cc
++++ b/third_party/blink/renderer/core/scroll/scrollbar_theme_aura.cc
+@@ -44,6 +44,7 @@
+ #include "third_party/blink/renderer/platform/theme/web_theme_engine_helper.h"
+ #include "third_party/blink/renderer/platform/web_test_support.h"
+ #include "ui/gfx/geometry/point_conversions.h"
++#include "ui/native_theme/features/content_scrollbar_preferences.h"
+
+ namespace blink {
+
+@@ -146,7 +147,10 @@
+       WebThemeEngineHelper::GetNativeThemeEngine()->GetSize(
+           WebThemeEngine::kPartScrollbarVerticalTrack);
+
+-  return scrollbar_size.width() * Proportion(scrollbar_width) * scale_from_dip;
++  return ui::ContentScrollbarSize(
++             scrollbar_width == EScrollbarWidth::kThin,
++             scrollbar_size.width() * Proportion(scrollbar_width)) *
++         scale_from_dip;
+ }
+
+ bool ScrollbarThemeAura::HasThumb(const Scrollbar& scrollbar) const {
+--- a/third_party/blink/renderer/core/scroll/scrollbar_theme_fluent.cc
++++ b/third_party/blink/renderer/core/scroll/scrollbar_theme_fluent.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+
+ #include "third_party/blink/renderer/core/scroll/scrollbar_theme_fluent.h"
++
++#include <algorithm>
+
+ #include "base/numerics/safe_conversions.h"
+ #include "third_party/blink/public/common/css/forced_colors.h"
+@@ -15,6 +17,7 @@
+ #include "third_party/blink/renderer/platform/web_test_support.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/geometry/rect_conversions.h"
++#include "ui/native_theme/features/content_scrollbar_preferences.h"
+
+ namespace blink {
+
+@@ -55,8 +58,13 @@
+ int ScrollbarThemeFluent::ScrollbarThickness(
+     float scale_from_dip,
+     EScrollbarWidth scrollbar_width) const {
+-  return base::ClampRound(scrollbar_track_thickness_ *
+-                          Proportion(scrollbar_width) * scale_from_dip);
++  if (scrollbar_width == EScrollbarWidth::kNone) {
++    return 0;
++  }
++  const float width = ui::ContentScrollbarSize(
++      scrollbar_width == EScrollbarWidth::kThin,
++      scrollbar_track_thickness_ * Proportion(scrollbar_width));
++  return base::ClampRound(width * scale_from_dip);
+ }
+
+ gfx::Rect ScrollbarThemeFluent::ThumbRect(const Scrollbar& scrollbar) const {
+@@ -146,12 +154,22 @@
+   // The difference between track's and thumb's thicknesses should always be
+   // even to have equal thumb offsets from both sides so the thumb can remain
+   // in the middle of the track. Subtract one pixel if the difference is odd.
+-  const int thumb_thickness =
+-      base::ClampRound(scrollbar_thumb_thickness_ *
+-                       Proportion(scrollbar_width) * scale_from_dip);
++  const float native_track =
++      scrollbar_track_thickness_ * Proportion(scrollbar_width);
++  if (native_track <= 0) {
++    return 0;
++  }
++  const float track = ui::ContentScrollbarSize(
++      scrollbar_width == EScrollbarWidth::kThin, native_track);
++  const int thumb_thickness = base::ClampRound(
++      scrollbar_thumb_thickness_ * Proportion(scrollbar_width) *
++      (track / native_track) * scale_from_dip);
+   const int scrollbar_thickness =
+       ScrollbarThickness(scale_from_dip, scrollbar_width);
+-  return thumb_thickness - ((scrollbar_thickness - thumb_thickness) % 2);
++  const int centered =
++      thumb_thickness - ((scrollbar_thickness - thumb_thickness) % 2);
++  return std::clamp(centered, std::min(1, scrollbar_thickness),
++                    scrollbar_thickness);
+ }
+
+ void ScrollbarThemeFluent::PaintTrackBackground(const PaintInfo& paint_info,
+--- a/third_party/blink/renderer/core/scroll/scrollbar_theme_mac.cc
++++ b/third_party/blink/renderer/core/scroll/scrollbar_theme_mac.cc
+@@ -41,6 +41,7 @@
+ #include "third_party/blink/renderer/platform/theme/web_theme_engine_helper.h"
+ #include "third_party/blink/renderer/platform/wtf/hash_set.h"
+ #include "third_party/blink/renderer/platform/wtf/std_lib_extras.h"
++#include "ui/native_theme/features/content_scrollbar_preferences.h"
+
+ namespace blink {
+
+@@ -324,11 +325,13 @@
+     return 0;
+   const auto& painter_values =
+       GetScrollbarPainterValues(UsesOverlayScrollbars(), scrollbar_width);
+-  return painter_values.track_box_width * scale_from_dip;
++  return ui::ContentScrollbarSize(scrollbar_width == EScrollbarWidth::kThin,
++                                  painter_values.track_box_width) *
++         scale_from_dip;
+ }
+
+ bool ScrollbarThemeMac::UsesOverlayScrollbars() const {
+-  return OverlayScrollbarsEnabled();
++  return ui::ContentUsesOverlayScrollbars(OverlayScrollbarsEnabled());
+ }
+
+ bool ScrollbarThemeMac::HasThumb(const Scrollbar& scrollbar) const {
+--- a/third_party/blink/renderer/core/scroll/scrollbar_theme_overlay.cc
++++ b/third_party/blink/renderer/core/scroll/scrollbar_theme_overlay.cc
+@@ -36,6 +36,7 @@
+ #include "third_party/blink/renderer/platform/theme/web_theme_engine_helper.h"
+ #include "third_party/blink/renderer/platform/wtf/math_extras.h"
+ #include "ui/gfx/geometry/transform.h"
++#include "ui/native_theme/features/content_scrollbar_preferences.h"
+
+ namespace blink {
+
+@@ -85,10 +86,17 @@
+     EScrollbarWidth scrollbar_width) const {
+   if (scrollbar_width == EScrollbarWidth::kNone)
+     return 0;
+-  else if (scrollbar_width == EScrollbarWidth::kThin)
+-    return scrollbar_margin_thin_dip_ * scale_from_dip;
+-  else
+-    return scrollbar_margin_default_dip_ * scale_from_dip;
++  const bool thin = scrollbar_width == EScrollbarWidth::kThin;
++  const int margin =
++      thin ? scrollbar_margin_thin_dip_ : scrollbar_margin_default_dip_;
++  const int thumb =
++      thin ? thumb_thickness_thin_dip_ : thumb_thickness_default_dip_;
++  const float total = ui::ContentScrollbarSize(thin, thumb + margin);
++  // Keep room for the thumb even if the selected width is smaller than the
++  // platform's usual margin.
++  return std::min<float>(margin,
++                         std::max(0.f, total - (thumb > 0 ? 1.f : 0.f))) *
++         scale_from_dip;
+ }
+
+ bool ScrollbarThemeOverlay::UsesOverlayScrollbars() const {
+@@ -114,10 +122,13 @@
+     EScrollbarWidth scrollbar_width) const {
+   if (scrollbar_width == EScrollbarWidth::kNone)
+     return 0;
+-  else if (scrollbar_width == EScrollbarWidth::kThin)
+-    return thumb_thickness_thin_dip_ * scale_from_dip;
+-  else
+-    return thumb_thickness_default_dip_ * scale_from_dip;
++  const bool thin = scrollbar_width == EScrollbarWidth::kThin;
++  const int margin =
++      thin ? scrollbar_margin_thin_dip_ : scrollbar_margin_default_dip_;
++  const int thumb =
++      thin ? thumb_thickness_thin_dip_ : thumb_thickness_default_dip_;
++  const float total = ui::ContentScrollbarSize(thin, thumb + margin);
++  return (total - ScrollbarMargin(1.f, scrollbar_width)) * scale_from_dip;
+ }
+
+ bool ScrollbarThemeOverlay::HasThumb(const Scrollbar& scrollbar) const {
+--- a/ui/native_theme/features/BUILD.gn
++++ b/ui/native_theme/features/BUILD.gn
+@@ -8,6 +8,7 @@
+   defines = [ "IS_NATIVE_THEME_FEATURES_IMPL" ]
+
+   sources = [
++    "content_scrollbar_preferences.h",
+     "native_theme_features.cc",
+     "native_theme_features.h",
+   ]
+--- /dev/null
++++ b/ui/native_theme/features/content_scrollbar_preferences.h
+@@ -0,0 +1,20 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef UI_NATIVE_THEME_FEATURES_CONTENT_SCROLLBAR_PREFERENCES_H_
++#define UI_NATIVE_THEME_FEATURES_CONTENT_SCROLLBAR_PREFERENCES_H_
++
++#include "base/component_export.h"
++
++namespace ui {
++
++COMPONENT_EXPORT(NATIVE_THEME_FEATURES)
++float ContentScrollbarSize(bool thin, float native_width);
++
++COMPONENT_EXPORT(NATIVE_THEME_FEATURES)
++bool ContentUsesOverlayScrollbars(bool platform_default);
++
++}  // namespace ui
++
++#endif  // UI_NATIVE_THEME_FEATURES_CONTENT_SCROLLBAR_PREFERENCES_H_
+--- a/ui/native_theme/features/native_theme_features.cc
++++ b/ui/native_theme/features/native_theme_features.cc
+@@ -7,6 +7,7 @@
+ #include "base/feature_list.h"
+ #include "base/metrics/field_trial_params.h"
+ #include "build/build_config.h"
++#include "ui/native_theme/features/content_scrollbar_preferences.h"
+
+ namespace features {
+
+@@ -55,6 +56,36 @@
+ }  // namespace features
+
+ namespace ui {
++namespace {
++
++BASE_FEATURE(kContentScrollbarSize, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE_PARAM(int, kNormalWidth, &kContentScrollbarSize, "width", 0);
++BASE_FEATURE_PARAM(int, kThinWidth, &kContentScrollbarSize, "thin", 0);
++
++enum class Placement { kSystem, kClassic, kOverlay };
++constexpr base::FeatureParam<Placement>::Option kPlacements[] = {
++    {Placement::kSystem, "system"},
++    {Placement::kClassic, "classic"},
++    {Placement::kOverlay, "overlay"}};
++BASE_FEATURE_ENUM_PARAM(Placement,
++                        kPlacement,
++                        &kContentScrollbarSize,
++                        "mode",
++                        Placement::kSystem,
++                        &kPlacements);
++
++}  // namespace
++
++float ContentScrollbarSize(bool thin, float native_width) {
++  const int width = thin ? kThinWidth.Get() : kNormalWidth.Get();
++  return width > 0 && width <= 128 ? width : native_width;
++}
++
++bool ContentUsesOverlayScrollbars(bool platform_default) {
++  const Placement mode = kPlacement.Get();
++  return mode == Placement::kSystem ? platform_default
++                                    : mode == Placement::kOverlay;
++}
+
+ bool IsFluentOverlayScrollbarEnabled() {
+   return IsFluentScrollbarEnabled() && IsOverlayScrollbarEnabledByFeatureFlag();
+@@ -75,12 +106,13 @@
+
+ bool ShouldUseOverlayScrollbar(bool os_prefers_overlay_scrollbars) {
+   if (!base::FeatureList::IsEnabled(features::kOverlayScrollbar)) {
+-    return false;
++    return ContentUsesOverlayScrollbars(false);
+   }
+   const auto mode = features::kScrollbarMode.Get();
+-  return mode == features::ScrollbarMode::kOverlay ||
+-         (mode == features::ScrollbarMode::kDevice &&
+-          os_prefers_overlay_scrollbars);
++  return ContentUsesOverlayScrollbars(
++      mode == features::ScrollbarMode::kOverlay ||
++      (mode == features::ScrollbarMode::kDevice &&
++       os_prefers_overlay_scrollbars));
+ }
+
+ }  // namespace ui
+--- a/ui/native_theme/native_theme.cc
++++ b/ui/native_theme/native_theme.cc
+@@ -632,11 +632,16 @@
+ }
+
+ bool NativeTheme::CalculateUseOverlayScrollbar() const {
++#if BUILDFLAG(IS_MAC)
++  // AppKit controls macOS scrollbars independently of Chromium's overlay flag.
++  return OsSettingsProvider::Get().PrefersOverlayScrollbars();
++#else
+   if (OsSettingsProviderSuppliesOverlayScrollbarPreference()) {
+     return ShouldUseOverlayScrollbar(
+         OsSettingsProvider::Get().PrefersOverlayScrollbars());
+   }
+   return use_overlay_scrollbar_;
++#endif
+ }
+
+ }  // namespace ui

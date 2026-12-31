@@ -1,0 +1,676 @@
+{
+  "_comment": "Per-patch witnesses for scripts/verify_patches.py. markers=strings validated present in a real built binary; runtime=Layer-3 behavioral witness.",
+  "patches": {
+    "000-fingerprint-switches.patch": {
+      "surface": "Defines the Ombra fingerprint / canvas-bridge / TLS command-line switch value strings and forwards them from the browser process into the renderer process so downstream spoofing patches can read them. Since 2026-10-05 forwards --headless to child processes as --fingerprint-headless so DerivePersona knows whether a display exists (host_screen), and forwards --window-size as --fingerprint-window-size so virtual pool screens fit the window.",
+      "windows_only": false,
+      "markers": [
+        "canvas-bridge-fallback",
+        "canvas-bridge-mode",
+        "canvas-bridge-url",
+        "disable-fingerprint-noise",
+        "disable-gpu-fingerprint",
+        "fingerprint-avail-height",
+        "fingerprint-avail-width",
+        "fingerprint-brand-version",
+        "fingerprint-color-depth",
+        "fingerprint-device-memory",
+        "fingerprint-device-pixel-ratio",
+        "fingerprint-gpu-renderer",
+        "fingerprint-hardware-concurrency",
+        "fingerprint-max-touch-points",
+        "fingerprint-profile",
+        "fingerprint-screen-height",
+        "fingerprint-screen-width",
+        "fingerprint-storage-quota",
+        "fingerprint-tls-profile",
+        "fingerprint-webgpu-architecture",
+        "disable-canvas-noise",
+        "disable-gpu-string-spoof",
+        "fingerprint-timezone"
+      ],
+      "runtime": {
+        "surface": "navigator.hardwareConcurrency (proves a fingerprint switch was forwarded browser-process -> renderer-process by this patch's kSwitchNames array)",
+        "probe": "Launch with the stated flags PLUS --fingerprint-hardware-concurrency=3, then evaluate navigator.hardwareConcurrency in a page.",
+        "expect": "Returns exactly 3. If this switch-forwarding patch is lost, the switch never reaches the renderer and navigator.hardwareConcurrency falls back to the host's real logical-core count (e.g. 8/16), so any value != 3 means the patch is missing. (Equivalently, under --fingerprint-platform=windows navigator.platform must be 'Win32' / UA must contain 'Windows NT 10.0' even on a non-Windows build host.)"
+      }
+    },
+    "001-farble-seed-core.patch": {
+      "surface": "Deterministic per-eTLD+1 farbling seed core: mixes the global --fingerprint value with the registrable domain and exposes FingerprintNoiseEnabled() and CanvasNoiseEnabled(). Pixel noise is opt-in; --disable-fingerprint-noise overrides it.",
+      "windows_only": false,
+      "markers": [],
+      "binary_note": "The old GPU-name markers were unused constants in fingerprint_data.h and are not emitted into the binary. The seed functions have no unique stable string literal. Verify source application (Layer 1) and compare canvas readbacks across two registrable domains (Layer 3); do not substitute an unrelated switch string from patch 000.",
+      "runtime": {
+        "surface": "Canvas 2D fingerprint (HTMLCanvasElement.toDataURL) farbled by the per-eTLD+1 farble seed",
+        "probe": "Compare HTMLCanvasElement.toDataURL across two registrable domains with the same --fingerprint seed: default, with --fingerprint-pixel-noise, and with --fingerprint-pixel-noise --disable-fingerprint-noise.",
+        "expect": "Same-domain reloads are stable. Domains agree by default; enabling pixel noise makes them differ; --disable-fingerprint-noise makes them agree again. The opt-in comparison exercises the seed core, while the final comparison exercises its global noise gate. Run for macos, windows and linux personas."
+      }
+    },
+    "002-persona-profile.patch": {
+      "surface": "Seed-derived, internally-coherent Windows browser persona: one --fingerprint seed drives navigator.hardwareConcurrency/deviceMemory, screen geometry/colorDepth, WebGL vendor+renderer+getParameter table, WebGPU adapter identity/limits, speechSynthesis voices, enumerateDevices roster, and MediaCapabil Since 2026-10-04 the explicit screen switches override the seed/profile display inside the persona (switch > profile > seed), with the work area re-derived per platform (macOS: menu bar above, availTop 25; Windows: taskbar below). Since 2026-10-04 a persona on the host's own OS presents the host's GPU (webgl_real, empty strings), core count, RAM, voices, media devices, audio latency, heap limit, battery (persona.host_os) and, without explicit screen switches or a profile screen section, the host's display (persona.host_screen); an explicit switch or imported profile still overrides.",
+      "windows_only": false,
+      "markers": [
+        "fingerprint-webgpu-vendor",
+        "fingerprint-webgpu-architecture",
+        "ANGLE (Intel, Intel(R) UHD Graphics 770 (0xA780) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "Microsoft David - English (United States)",
+        "Microphone (Realtek(R) Audio)",
+        "cc-mic-"
+      ],
+      "runtime": {
+        "surface": "WebGL UNMASKED_RENDERER_WEBGL (getParameter via WEBGL_debug_renderer_info)",
+        "probe": "(()=>{const c=document.createElement('canvas');const gl=c.getContext('webgl');const e=gl.getExtension('WEBGL_debug_renderer_info');return gl.getParameter(e.UNMASKED_RENDERER_WEBGL);})()",
+        "expect": "Returns the hardcoded default persona GPU string 'ANGLE (Intel, Intel(R) UHD Graphics 770 (0xA780) Direct3D11 vs_5_0 ps_5_0, D3D11)' regardless of the build host's real GPU. A vanilla/unpatched build (or a build that lost this patch) returns the build machine's actual renderer instead (e.g. a Linux/Mesa or datacenter GPU string), so any value other than the Intel UHD 770 persona string means the persona is not being applied."
+      }
+    },
+    "010-user-agent-and-webdriver.patch": {
+      "surface": "Persona-coherent User-Agent and Client Hints (navigator.userAgent, navigator.userAgentData brands/platform/version, Sec-CH-UA) plus navigator.platform, navigator.hardwareConcurrency, and navigator.webdriver forced false (deletes the AutomationControlled->true branch), all driven by fingerprint seed/ Since 2026-10-04 the brand defaults to Chrome when --fingerprint-brand is absent. Since 2026-10-06 the UA-CH architecture is the host CPU's for every persona OS (arm on Apple Silicon).",
+      "windows_only": false,
+      "markers": [
+        " Vivaldi/",
+        " OPR/",
+        "159.0.4402.13",
+        "126.0.5748.0"
+      ],
+      "runtime": {
+        "surface": "navigator.webdriver (automation-controlled flag)",
+        "probe": "Read `navigator.webdriver` in a page in a session driven via CDP / --enable-automation (how the SDK launches it), with --fingerprint=seed --fingerprint-platform=windows.",
+        "expect": "false. Vanilla Chromium returns true whenever AutomationControlled is enabled (any CDP/automation-driven session); this patch removes the `if (RuntimeEnabledFeatures::AutomationControlledEnabled()) return true;` branch in Navigator::webdriver(), so it is always false. A build that silently lost the patch reports navigator.webdriver === true under automation. Corroborating checks under the same launch: navigator.platform === 'Win32' and navigator.userAgentData.brands contains both 'Chromium' and 'Google Chrome' (Chrome is the default brand since 2026-10-04; --fingerprint-brand=edge|opera|vivaldi adds that brand instead)."
+      }
+    },
+    "020-audio.patch": {
+      "surface": "WebAudio fingerprint spoofing: per-eTLD+1 uniform audio-sample farbling in AudioBuffer.getChannelData()/copyFromChannel(), plus Windows-persona-coherent AudioContext sampleRate / baseLatency / outputLatency (so the Linux build host's audio backend cannot leak).",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "AudioContext.sampleRate / baseLatency / outputLatency (WebAudio timing fingerprint) and per-origin audio-sample farbling",
+        "probe": "(() => { const c = new AudioContext(); const out = c.outputLatency; return { sampleRate: c.sampleRate, baseLatency: c.baseLatency, outputLatency: out, on8msGrid: Math.abs(out/0.008 - Math.round(out/0.008)) < 1e-9 }; })()",
+        "expect": "On a correctly-patched build launched with --fingerprint-platform=windows the values come from the fixed Windows-WASAPI persona, not the Linux build host's audio backend: outputLatency is a nonzero exact multiple of 0.008s (on8msGrid === true, the no-mic-permission 8ms grid the patch quantizes to), and sampleRate + baseLatency are stable persona constants identical across reloads and independent of the host (sampleRate pinned to the persona rate, typically 48000 WASAPI, rather than the host's 44100). Corroborating farbling check: render an OfflineAudioContext oscillator->DynamicsCompressor, sum abs(getChannelData(0)); the sum is deterministic/idempotent across repeated renders on one origin but shifts across different registrable domains and differs from vanilla Chrome's canonical constant. On an unpatched build baseLatency/outputLatency/sampleRate are derived from the actual host audio service and the compressor fingerprint equals the fixed vanilla value on every origin."
+      }
+    },
+    "030-hardware-concurrency.patch": {
+      "surface": "navigator.hardwareConcurrency and navigator.deviceMemory report the coherent session persona's CPU-core count and RAM bucket (correlated via the persona HW tier) instead of the real host's values, with the --fingerprint-hardware-concurrency=N / --fingerprint-device-memory=N overrides applied inside the persona (002, switch > profile > seed); deviceMemory is a power-of-two bucket within Chrome's limits (2..32 since M150).",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "navigator.hardwareConcurrency and navigator.deviceMemory",
+        "probe": "JSON.stringify([navigator.hardwareConcurrency, navigator.deviceMemory])",
+        "expect": "hardwareConcurrency is a plausible Windows core count drawn from the persona HW-tier set (an integer such as 4/8/12/16), deterministic and identical across reloads for a fixed --fingerprint seed and changing when the seed changes, and NOT equal to the build host's real physical processor count; deviceMemory is a coherent power-of-two bucket within 2..32 (typically 8 or 16; Chrome for Testing 153 on a 24 GB host reports 16), equal to --fingerprint-device-memory when that switch is set. A vanilla/unpatched build instead returns the host's real base::SysInfo::NumberOfProcessors() and ApproximatedDeviceMemory value, which tracks the physical machine and does not vary with the fingerprint seed."
+      }
+    },
+    "040-fonts.patch": {
+      "surface": "Spoofs JS-observable local font enumeration: when --fingerprint is set, pins the detectable font set to a hardcoded canonical per-persona OS list and hides every host-installed font outside it (returns null), so font-based fingerprinting sees the claimed platform's fonts, not the real machine's. Since 2026-10-06 a persona of another OS (no imported font list) also sees a seed-chosen half of the host's installed fonts (per family, session-constant), so the set is neither sparse nor the same for every profile on the machine.",
+      "windows_only": false,
+      "markers": [
+        "HoloLens MDL2 Assets",
+        "BM HANNA 11yrs old OTF",
+        "DejaVu Math TeX Gyre",
+        "Segoe Fluent Icons",
+        "Cascadia Code"
+      ],
+      "runtime": {
+        "surface": "Blink local-font resolution observed via canvas measureText width (same FontCache::GetFontPlatformData path): the detectable font set is pinned to the canonical Windows list, so a Windows font outside that list is hidden even though it is physically installed.",
+        "probe": "(() => { const has = (family) => { const ctx = document.createElement('canvas').getContext('2d'); ctx.font = '72px monospace'; const base = ctx.measureText('mmmmmmmmmmlliWi').width; ctx.font = `72px \"${family}\", monospace`; return ctx.measureText('mmmmmmmmmmlliWi').width !== base; }; return { georgia: has('Georgia'), calibriLight: has('Calibri Light') }; })()",
+        "expect": "Correctly patched (Windows persona): {georgia:true, calibriLight:false} — 'Georgia' is in the canonical Windows list so it resolves and its width differs from the monospace baseline, while 'Calibri Light' (installed on every modern Windows but NOT in the canonical list and not a basic font) is forced to null and falls back to monospace, so its width equals the baseline. Vanilla/unpatched Chrome on the same Windows host returns {georgia:true, calibriLight:true} because Calibri Light is actually installed. calibriLight:false is the patch-specific witness."
+      }
+    },
+    "050-shadow-dom.patch": {
+      "surface": "Removes the inherited client-rects noise machinery (Document::GetNoiseFactorX/Y and the four get*ClientRect*() perturbation sites), so client rects are exact; since 2026-10-04 also drops the inherited non-standard Element.fakeShadowRoot attribute, so Element.prototype has exactly Chrome's names and attachShadow({mode:'closed'}) roots are unreachable from the page, as in Chrome.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "Element.prototype shape and closed shadow roots",
+        "probe": "(() => { const el = document.createElement('div'); const sr = el.attachShadow({ mode: 'closed' }); return JSON.stringify({closed: el.shadowRoot === null, fake: 'fakeShadowRoot' in el, extras: Object.getOwnPropertyNames(Element.prototype).filter(n => /fake|ombra|ungoogled/i.test(n))}); })()",
+        "expect": "{closed:true, fake:false, extras:[]} — as stock Chrome. A build that silently kept the old 050 reports fake:true; an unpatched build also reports fake:false, so this patch's witness is the exact client rects (test_050_shadow_dom)."
+      }
+    },
+    "060-canvas.patch": {
+      "surface": "Canvas 2D fingerprint spoofing: deterministic per-eTLD+1, content-keyed sparse LSB perturbation of getImageData/toDataURL/toBlob pixel readback (FNV-1a content hash + xorshift64 keyed by the farble seed), plus optional real-GPU canvas-bridge pixel/metrics passthrough and measureText coherence (noise",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "Canvas 2D pixel readback (CanvasRenderingContext2D.getImageData / HTMLCanvasElement.toDataURL) — canvas fingerprint",
+        "probe": "(() => { const c=document.createElement('canvas'); c.width=200; c.height=200; const g=c.getContext('2d'); g.fillStyle='rgb(128,128,128)'; g.fillRect(0,0,200,200); const read=()=>Array.from(g.getImageData(0,0,200,200).data); const a=read(), b=read(); let diff=0, alphaChanged=0, maxDelta=0, stable=true; for(let i=0;i<a.length;i+=4){ const dr=Math.abs(a[i]-128),dg=Math.abs(a[i+1]-128),db=Math.abs(a[i+2]-128); if(dr||dg||db) diff++; maxDelta=Math.max(maxDelta,dr,dg,db); if(a[i+3]!==255) alphaChanged++; if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]) stable=false; } return {diff, alphaChanged, maxDelta, stable}; })()",
+        "expect": "Since 2026-10-06 pixel noise is opt-in: launched with --fingerprint=seed alone, diff === 0 (the real pixels, as the reference engine). Correctly patched AND launched with --fingerprint=seed --fingerprint-platform=windows --fingerprint-pixel-noise: diff is a small NONZERO count (order tens; ~24-70 for a 200x200 canvas per the area/600 clamp), maxDelta === 1 (only the low bit of R/G/B changes, set from a key that ignores it, so noising twice changes nothing), alphaChanged === 0 (alpha never touched), and stable === true (identical across repeated reads — deterministic content+site keyed, unlike the old base::RandDouble() impl). Vanilla / patch silently lost: diff === 0 (getImageData returns the exact drawn fill color). A stronger self-contained variant: rendering byte-identical canvas ops on two different eTLD+1 origins yields DIFFERENT toDataURL() (per-site seed) when patched, identical when unpatched."
+      }
+    },
+    "065-canvas-bridge.patch": {
+      "surface": "Real-GPU canvas/WebGL render bridge: a renderer-process singleton that forwards canvas 2D / WebGL readbacks and text metrics over an RFC6455 WebSocket to a remote real-GPU host and returns its authentic pixels, keeping the spoofed GPU persona coherent with what a page actually pixel-hashes.",
+      "windows_only": false,
+      "markers": [
+        "ombra-canvas-bridge/1",
+        "CanvasBridge",
+        "canvas-bridge: connect failed; rendering stays local"
+      ],
+      "runtime": {
+        "surface": "Outbound WebSocket connection + Hello handshake from the renderer to the --canvas-bridge-url endpoint (canvas bridge client, warmed up at blink init)",
+        "probe": "Start a TCP listener on a local port, e.g. python -c \"import socket; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('127.0.0.1',9099)); s.listen(); c,_=s.accept(); print(c.recv(65536))\" ; then launch the build with --fingerprint=seed --fingerprint-platform=windows --canvas-bridge-url=ws://127.0.0.1:9099 --no-sandbox and open any page so a renderer spawns.",
+        "expect": "Correctly patched: the renderer connects to 127.0.0.1:9099 and the listener receives an RFC6455 client handshake (GET / HTTP/1.1 ... Upgrade: websocket ... Sec-WebSocket-Key:); after a 101 reply it sends a binary frame whose payload contains the ASCII string ombra-canvas-bridge/1 (the Hello client_version). Patch lost/unpatched: no inbound connection to the port ever arrives (Get() returns nullptr, rendering stays fully local)."
+      },
+      "required_markers": [
+        "ombra-canvas-bridge/1"
+      ]
+    },
+    "070-webgl-gpu.patch": {
+      "surface": "WebGL GPU identity: UNMASKED_VENDOR/RENDERER, the getParameter table and getSupportedExtensions follow the session persona (seed pool for a persona of another OS, --fingerprint-gpu-* or an imported profile for the strings); a persona on the host's own OS (or no --fingerprint-platform) leaves the strings empty and sets webgl_real, so the real backend is reported. readPixels farbling per eTLD+1, gated only by the noise switches. The legacy per-origin GPU DB (gpu_info/gpu_fingerprint) was deleted 2026-10-04.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "WebGL WEBGL_debug_renderer_info UNMASKED_RENDERER_WEBGL / UNMASKED_VENDOR_WEBGL",
+        "probe": "(()=>{const gl=document.createElement('canvas').getContext('webgl');const e=gl.getExtension('WEBGL_debug_renderer_info');return JSON.stringify({vendor:gl.getParameter(e.UNMASKED_VENDOR_WEBGL),renderer:gl.getParameter(e.UNMASKED_RENDERER_WEBGL)});})()",
+        "expect": "With --fingerprint=<seed> --fingerprint-platform=windows on a Mac host: vendor 'Google Inc. (Intel)' and renderer 'ANGLE (Intel, Intel(R) UHD Graphics 770 ... Direct3D11 ...)' (the persona pool), identical on every origin. With --fingerprint-platform=macos or no platform switch on a Mac host: the host's real Apple/Metal strings and the real getParameter table (webgl_real). With --fingerprint-gpu-vendor/-renderer: exactly those strings. Unpatched build: the real host GPU regardless of switches."
+      }
+    },
+    "071-webgl2-extension-split.patch": {
+      "surface": "An imported profile's WebGL1 and WebGL2 extension lists are applied to their own contexts (persona.webgl2_extensions is read from the profile's webgl2.extensions) instead of one shared list, so each context advertises what that context can provide.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "getSupportedExtensions() on 'webgl' vs 'webgl2' under an imported profile",
+        "probe": "Launch with a --fingerprint-profile whose webgl.extensions and webgl2.extensions differ; compare canvas.getContext('webgl').getSupportedExtensions() with canvas.getContext('webgl2').getSupportedExtensions().",
+        "expect": "Each context returns its own profile list (the two differ exactly as the profile's lists differ)."
+      }
+    },
+    "075-webgpu-coherence.patch": {
+      "surface": "WebGPU adapter-identity coherence: navigator.gpu.requestAdapter() reports vendor/architecture/device/description and adapter limits spoofed to match the persona/WebGL GPU instead of the real host adapter. Both the adapter identity and the limits table step aside when persona.webgl_real is set (real adapter, real limits).",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "navigator.gpu.requestAdapter().info.vendor / .architecture (WebGPU GPUAdapterInfo), cross-checked against WebGL UNMASKED_VENDOR_WEBGL",
+        "probe": "(async()=>{const a=await navigator.gpu.requestAdapter();const gl=document.createElement('canvas').getContext('webgl');const d=gl.getExtension('WEBGL_debug_renderer_info');const glv=String(gl.getParameter(d.UNMASKED_VENDOR_WEBGL)).toLowerCase();return JSON.stringify({gpuVendor:a.info.vendor,arch:a.info.architecture,coheres:glv.includes(a.info.vendor)});})()",
+        "expect": "Correctly patched: info.vendor is a lowercase persona family derived from the spoofed WebGL vendor (one of nvidia|amd|intel, e.g. nvidia/ampere, amd/rdna2, intel/gen-12-lp) that is CONTAINED in the WebGL UNMASKED_VENDOR string, so coheres===true (e.g. {\"gpuVendor\":\"nvidia\",\"arch\":\"ampere\",\"coheres\":true}). Unpatched (075 lost, 000/002 still applied): info.vendor is the real host adapter's vendor, unrelated to the spoofed WebGL vendor, so coheres===false."
+      }
+    },
+    "090-timezone.patch": {
+      "surface": "Timezone spoofing: makes Blink's TimeZoneController honor a chosen IANA timezone from the --fingerprint-timezone switch (named --timezone until 2026-10-05), driving ICU/V8 so Intl timeZone and Date offsets report the fabricated zone instead of the host's.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "Intl.DateTimeFormat().resolvedOptions().timeZone and new Date().getTimezoneOffset()",
+        "probe": "Launch with --fingerprint-timezone=Asia/Tokyo added to --fingerprint=seed --fingerprint-platform=windows, then evaluate: JSON.stringify([Intl.DateTimeFormat().resolvedOptions().timeZone, new Date('2021-01-01T00:00:00Z').getTimezoneOffset()])",
+        "expect": "[\"Asia/Tokyo\",-540] on a correctly-patched build (honors --fingerprint-timezone; UTC+9 => -540 min offset). An unpatched/lost-patch build ignores --fingerprint-timezone (it is not a vanilla Chromium switch) and instead returns the host machine's real timezone id and offset."
+      }
+    },
+    "092-language-locale-coherence.patch": {
+      "surface": "Renderer ICU/Intl default locale follows the persona Accept-Language the way Chrome follows its UI locale: ChromeContentBrowserClient::GetApplicationLocale() resolves the first --accept-lang tag with l10n_util::CheckAndResolveLocale (de-DE -> de, ru-RU -> ru, en-US -> en-US) when no --lang is given; renderers receive it as --lang and set their ICU default from it (stock path), so Intl.* reports Chrome's locale form and workers/frames agree. Since 2026-10-05; the earlier renderer-side hooks are gone.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "Intl locale coherence",
+        "probe": "Launch with --lang=de-DE; assert Intl.DateTimeFormat().resolvedOptions().locale starts with 'de' AND (12345.6).toLocaleString()=='12.345,6' AND navigator.language=='de-DE' (all agree). Regression: any drift where navigator.languages!=Intl.locale.",
+        "expect": "Launch with --accept-lang=de-DE,de: Intl.DateTimeFormat().resolvedOptions().locale === 'de' (not 'de-DE'), (12345.6).toLocaleString() === '12.345,6', navigator.language === 'de-DE', and a dedicated worker reports the same Intl locale. Without --accept-lang the host's locale form stays ('ru' on a Russian macOS, as stock Chrome)."
+      }
+    },
+    "100-webrtc-leak.patch": {
+      "surface": "WebRTC IP-leak protection: restores Chrome's default mDNS-protected WebRTC policy on direct runs (no --proxy-server, no --webrtc-ip, default pref) while keeping proxied runs fail-closed; with --webrtc-ip, emits a synthetic .local host candidate with no resolved LAN IP, fabricates the ICE server-reflexive candidate at the configured proxy egress IP when STUN servers are configured, never allocates TURN relay ports, and presents remote Binding mapped addresses as the forced IP (no prflx leak). No STUN/TURN packet egresses the real interface; ICE gathering completes; an unparsable --webrtc-ip stays fail-closed.",
+      "windows_only": false,
+      "markers": [
+        "webrtc-ip"
+      ],
+      "runtime": {
+        "surface": "RTCPeerConnection ICE candidate gathering — server-reflexive (srflx) candidate IP, host-candidate suppression, relay suppression with a TURN server configured, gathering completion, peer-reflexive (prflx) candidate address in getStats() after a connectivity check against a peer the page controls",
+        "probe": "Launch additionally with --webrtc-ip=203.0.113.7 (the fingerprint flags alone do NOT trigger this patch; the SDK sets --webrtc-ip when a proxy is configured). Then in the page evaluate: (async()=>{const pc=new RTCPeerConnection({iceServers:[{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'}]});pc.createDataChannel('c');const cands=[];await new Promise(r=>{pc.onicecandidate=e=>e.candidate?cands.push(e.candidate.candidate):r();pc.createOffer().then(o=>pc.setLocalDescription(o));setTimeout(r,12000);});return {cands,state:pc.iceGatheringState,c:pc.localDescription.sdp.split('\\n').filter(l=>l.startsWith('c='))};})()",
+        "expect": "Correctly patched: synthetic .local host candidate(s) (never a real/LAN IP) plus srflx candidate(s) with connection address 203.0.113.7 when STUN/UDP-TURN servers are configured, no 'typ relay' at all even though the TURN server is reachable, c=IN IP4 203.0.113.7 and state 'complete'. With iceServers:[], only .local host candidate(s) and no srflx. With a remote description whose candidate points at a STUN-answering peer (qa: listeners.StunBindingResponder) and the microphone permission granted, non-empty getStats() local-candidate addresses (prflx included) all carry 203.0.113.7 and host entries never expose a LAN IP. Without --proxy-server and without --webrtc-ip (default pref), stock Chrome mDNS-protected WebRTC gathers normally."
+      }
+    },
+    "110-runtime-enable.patch": {
+      "surface": "Hides the CDP/automation Runtime.enable detection vector: skips Runtime binding registration, suppresses console-message reporting over CDP, and reports the V8 Runtime agent as never-enabled. Since 2026-10-05 also V8 CallSiteInfo::GetTypeName (v8/src/objects/call-site-info.cc): a receiver whose constructor is named UtilityScript (Playwright's injected helper, the receiver of every page.evaluate()) is reported as Object, so Error.stack and CallSite.getTypeName() of evaluated code read 'Object.evaluate', as on the reference engine (rebrowser sourceUrlLeak).",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "CDP Runtime.enable console-preview getter leak: when a CDP/automation client has called Runtime.enable, console.log()ing an object with a property getter normally makes V8 generate a RemoteObject preview that enumerates properties and fires the getter. This patch makes V8RuntimeAgentImpl::messageAdded a no-op (and enabled() return false), so no message/preview is ever produced.",
+        "probe": "Attach an automation/CDP client and call Runtime.enable, then in the page evaluate: (()=>{let leaked=false;const o={};Object.defineProperty(o,'a',{enumerable:true,get(){leaked=true;return 1;}});console.log(o);return leaked;})()",
+        "expect": "Correctly patched: returns false (the getter never fires because console messages are not reported to CDP and no RemoteObject preview enumerates the object). Unpatched automated Chromium with Runtime.enable active: returns true. Note: only diverges while a CDP client is attached with Runtime enabled; standalone (no debugger) both return false."
+      }
+    },
+    "120-headless.patch": {
+      "surface": "Rewrites the headless default User-Agent product token from \"HeadlessChrome\" to \"Chrome\" (kHeadlessProductName in headless_browser_impl.cc), so navigator.userAgent and the UA HTTP header no longer leak the headless tell.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "navigator.userAgent (headless default User-Agent product token)",
+        "probe": "Launch headless (e.g. --headless=new) with --fingerprint=seed --fingerprint-platform=windows and evaluate: navigator.userAgent",
+        "expect": "UA contains a normal 'Chrome/<version>' token and does NOT contain the substring 'HeadlessChrome'. A vanilla/unpatched headless build reports 'HeadlessChrome/<version>' instead; presence of 'HeadlessChrome' means the patch was lost."
+      }
+    },
+    "125-devtools-infinite-cookie-expiry.patch": {
+      "surface": "Network.Cookie.expires over CDP (Network.getCookies, Storage.getCookies) of a cookie the profile's store holds with an infinite expiry: -1 as for a session cookie, where the stock build DCHECKs and otherwise sends JSON null.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "Storage.getCookies of a cookie whose expires_utc in the profile's Cookies database is base::Time::Max()",
+        "probe": "Launch on a fresh profile, add a persistent cookie 'forever' to the default context, close the browser, set expires_utc = 9223372036854775807 for it in <profile>/Default/**/Cookies, launch on that profile and read the default context's cookies (Storage.getCookies).",
+        "expect": "The cookie 'forever' has expires -1. Unpatched: expires is null and a client that types it as a number (Playwright) fails the whole call."
+      }
+    },
+    "135-ombra-humanize.patch": {
+      "surface": "Humanized CDP input (stages Э4а–Э5): with --fingerprint-humanize=on, Input.dispatchMouseEvent (the wheel included), Input.synthesizeScrollGesture, Input.insertText and Input.dispatchKeyEvent go to content/browser/ombra_humanize: trajectories of cursory-rs (loaded at run time from the framework's Libraries/), a click's aim, pause and hold, drags, the scroll series of the persona's wheel or trackpad from the stand's table, events on the device's report grid through the input router; text typed key by key in the persona's layout and rhythm with typos fixed, a long text or one whose typing would start a key past 60 s pasted with Command+V (Chrome's own paste from a clipboard of the paste's own, the system's untouched), client keys retimed; one queue per tab; the cursor drifts at rest in the careful preset; real input is kept out of the tab while a CDP session drives it (--fingerprint-humanize-block-input). The browser-level CDP domain Ombra (getHumanizeState, setHumanize) turns it off and on, picks the preset and overrides the persona. Without the switch the stock path, unchanged.",
+      "windows_only": false,
+      "markers": [
+        "fingerprint-humanize-seed",
+        "fingerprint-humanize-preset",
+        "fingerprint-humanize-block-input",
+        "fingerprint-humanize-paste-key",
+        "Ombra.getHumanizeState"
+      ],
+      "runtime": {
+        "surface": "The --fingerprint-humanize-debug JSON lines and the mouse events of a long CDP move",
+        "probe": "Launch with --fingerprint-humanize=on --fingerprint-humanize-seed=42 --fingerprint-humanize-debug=<file>, attach a CDP session to a page, then Input.dispatchMouseEvent mouseMoved from (100,120) to (1100,450). Then Input.insertText 'Hi' into a focused <input>. Then Input.dispatchMouseEvent mouseWheel by 600 over a tall page, and Ombra.getHumanizeState over a browser session.",
+        "expect": "The file has a start record with cursory abi 1 and 2356 records and a persona record equal to crates/ombra-humanize/tests/golden/personas.jsonl for seed 42; the page sees at least 10 mousemove events before the one at (1100,450). The input gets at least two keydown events (Shift, H, i) and the file a type record. The page sees at least 3 wheel events and the file a scroll record; the state says enabled with seed \"42\". Unpatched: no file, a single mousemove, the text as one IME commit, a single wheel event and no Ombra domain."
+      }
+    },
+    "136-humanize-paste-as-person.patch": {
+      "surface": "'Paste as a person' in the interface (spec 6.5, stage Э4в, decision D45): the item of the context menu of editable fields, the browser command IDC_CONTENT_CONTEXT_PASTE_AS_PERSON and a hotkey (--fingerprint-humanize-paste-key, none by default) that type the clipboard key by key with the profile's persona through patch 135's keyboard (content::PasteAsPerson); the item is offered only while humanized input is on, and the command runs only with the tab's view focused; a real key cancels the rest and releases every key the plan pressed (the Esc that did it goes nowhere). The focus leaving the field cancels it too (D51); a clipboard too long to type is Chrome's own paste of it (D50); the hotkey is matched by the physical key, in any input source (D53).",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "The context menu of a text field and the hotkey, with a window and the terminal's Accessibility right",
+        "probe": "Launch with --fingerprint-humanize=on --fingerprint-humanize-paste-key=Ctrl+Alt+V and a window; put text on the clipboard, focus an <input> and press Ctrl+Alt+V with real keys; right-click the input and read the native menu over accessibility.",
+        "expect": "The text goes in key by key (keydown events on the page, a type record with paste true in the debug log), and the menu has 'Paste as a Person'. Unpatched: the hotkey does nothing and the menu has no such item."
+      }
+    },
+    "137-cursory-rs-credits.patch": {
+      "surface": "chrome://credits carries cursory-rs (LGPL-3.0-or-later, spec 4.3): third_party/cursory-rs/README.chromium with the library's LICENSE, COPYING and NOTICE at CURSORY_REVISION, for the credits page the build generates (generate_about_credits in config/args.mac.gn).",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "chrome://credits",
+        "probe": "Open chrome://credits and read the page's text.",
+        "expect": "The text has a 'cursory-rs' entry with the GNU Lesser General Public License, the GNU General Public License and the NOTICE naming SapiMouse and Mouse-Synthesizer. Unpatched (or with generate_about_credits off): no such entry."
+      }
+    },
+    "140-screen.patch": {
+      "surface": "Spoofs window/screen geometry (screen.width/height/color/avail*, window.outerWidth/outerHeight/screenX/screenY/devicePixelRatio, and ScreenDetailed left/top/isPrimary/isInternal/DPR/label) to a coherent per-persona single-monitor display when --fingerprint is set, so the host's real display never le Since 2026-10-05 a persona on the host OS without explicit screen switches keeps the host's screen and window geometry (persona.host_screen): the overrides step aside, as for stock Chrome.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "window.outerHeight/outerWidth vs innerHeight/innerWidth, window.screenX/screenY, and screen.availLeft/availTop (persona window-frame geometry)",
+        "probe": "JSON.stringify([window.outerHeight - window.innerHeight, window.outerWidth - window.innerWidth, window.screenX, window.screenY, screen.availLeft, screen.availTop])",
+        "expect": "On a correctly-patched build launched with --fingerprint=seed --fingerprint-platform=windows (a normal, non-maximized persona window): outerHeight-innerHeight === 88 and outerWidth-innerWidth === 16 (the fixed Chrome tab+urlbar / window-frame chrome deltas this patch adds), window.screenX >= 16 and window.screenY >= 16 (deterministic non-zero window origin derived from persona_seed: screenX=16+(seed%160), screenY=16+((seed>>16)%120)), and screen.availLeft === 0 && screen.availTop === 0. Vanilla/unpatched Chrome yields variable or zero outer-vs-inner deltas (headless returns 0) and commonly pins the window at screenX/screenY 0, so the lost-patch build fails all five assertions. (Caveat: if the window is forced fully maximized to the persona's avail size the +16/+88 deltas and non-zero origin clamp down — run the probe against a default, non-maximized window.) Since 2026-10-04 the explicit screen switches (--fingerprint-screen-width/-height, -device-pixel-ratio, -color-depth, -avail-width/-height) are applied to the persona itself, so with --fingerprint-screen-width=1440 --fingerprint-screen-height=900 screen.availWidth === 1440 and screen.availHeight <= 900 - screen.availTop, window.outerWidth <= screen.availWidth and window.outerWidth >= window.innerWidth; inside a 300x200 iframe window.outerWidth/outerHeight equal the top window's (not 316x288); a macOS persona (--fingerprint-platform=macos) reports screen.availTop === 25 (menu bar) and window.screenY >= 25."
+      }
+    },
+    "141-media-queries.patch": {
+      "surface": "CSS media-query evaluation (window.matchMedia): device-width/height, resolution/DPR, color depth, color-gamut, and pointer/hover features are forced to a coherent Windows desktop-with-mouse persona so media queries can't unmask the real display or a headless/touchless environment. Since 2026-10-05 the CSS device media follow persona.host_screen the same way: host values for a persona on the host OS without explicit screen switches.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "CSS media queries via window.matchMedia (pointer/hover/any-pointer/any-hover and device-width media features)",
+        "probe": "matchMedia('(any-pointer: fine)').matches && matchMedia('(any-hover: hover)').matches && !matchMedia('(any-pointer: coarse)').matches && matchMedia('(hover: none)').matches===false && matchMedia('(device-width: '+screen.width+'px)').matches",
+        "expect": "true on a correctly-patched build: pointer/hover are forced to fine+hover (unconditional in this patch) and the CSS device-width media feature equals the persona/spoofed screen.width. If patch 141 is silently dropped, a headless/virtual gate host reports (any-pointer: fine)=false / (hover: none)=true, and/or the device-width media feature reflects the real host display and diverges from the spoofed screen.width, so the expression returns false. Since 2026-10-04 the device-width/device-height/resolution media features follow the explicit screen switches too: with --fingerprint-screen-width=1440 --fingerprint-screen-height=900 --fingerprint-device-pixel-ratio=2 matchMedia('(device-width: 1440px)').matches, matchMedia('(device-height: 900px)').matches and matchMedia('(resolution: 2dppx)').matches are all true (they used to describe the seed's 1366x768 @1 display)."
+      }
+    },
+    "142-touch-pointer-coherence.patch": {
+      "surface": "Touch/pointer coherence: a desktop persona with maxTouchPoints>0 keeps a fine primary pointer with coarse availability (a touch laptop), a coarse primary pointer only for a genuinely mobile persona; an imported profile's max_touch_points is applied.",
+      "windows_only": false,
+      "markers": [
+        "max_touch_points"
+      ],
+      "runtime": {
+        "surface": "matchMedia pointer queries + navigator.maxTouchPoints",
+        "probe": "Windows persona with --fingerprint-max-touch-points=10: evaluate matchMedia('(pointer: fine)').matches, matchMedia('(any-pointer: coarse)').matches, navigator.maxTouchPoints.",
+        "expect": "pointer:fine true, any-pointer:coarse true, maxTouchPoints 10 (not a touch-first device)."
+      }
+    },
+    "143-mouse-screen-position.patch": {
+      "surface": "MouseEvent.screenX/Y of every mouse and wheel event (real input and CDP alike) from the persona's window of patch 140: RenderWidgetHostImpl moves PositionInScreen from the real page corner to window.screenX/Y plus the frame (half the width delta on the left, the rest of the height delta above the page).",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "screenX - clientX and screenY - clientY of mousemove against window.screenX/Y and outer-inner deltas",
+        "probe": "With a persona whose window 140 moves (e.g. macos-full flags), dispatch two CDP mouseMoved events and read e.screenX - e.clientX, e.screenY - e.clientY in the page.",
+        "expect": "Both equal window.screenX + (outerWidth-innerWidth)/2 and window.screenY + (outerHeight-innerHeight) - (outerWidth-innerWidth)/2. Unpatched: the real window's offsets, e.g. (0, 121) headless."
+      }
+    },
+    "145-storage-quota.patch": {
+      "surface": "Overrides navigator.storage.estimate().quota via --fingerprint-storage-quota=<MB> so an ephemeral/quota-capped context is not read as incognito.",
+      "windows_only": false,
+      "markers": [
+        "fingerprint-storage-quota"
+      ],
+      "runtime": {
+        "surface": "navigator.storage.estimate().quota",
+        "probe": "In a build launched additionally with --fingerprint-storage-quota=50000, run: (await navigator.storage.estimate()).quota",
+        "expect": "Exactly 52428800000 (= 50000 * 1024 * 1024), i.e. quota equals the switch MB value times 1024*1024 with no rounding. A vanilla/unpatched build ignores the switch and returns a disk-derived or quota-capped value that does not equal MB*1024*1024 exactly."
+      }
+    },
+    "146-perf-memory.patch": {
+      "surface": "window.performance.memory.jsHeapSizeLimit is reported from the fingerprint persona (a fixed, realistic, non-power-of-two heap limit, left un-quantized) instead of the host V8/RAM-derived, QuantizeMemorySize-bucketed value. Since 2026-10-05 a persona on the host OS (persona.host_os) reports the host's own quantized heap limit; the constant is for a persona of another OS.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "window.performance.memory.jsHeapSizeLimit",
+        "probe": "performance.memory.jsHeapSizeLimit",
+        "expect": "Exactly 4395630592 (bytes, ~4192 MiB — a deliberately non-round, non-power-of-two persona constant) for the default persona with no imported profile. An unpatched/vanilla build returns a host-RAM-derived value passed through QuantizeMemorySize (commonly 2172649472, or a round power-of-two-adjacent bucket that varies by machine) and never this exact figure; also verify it is NOT re-quantized (equals 4395630592 exactly, not a snapped rounder value)."
+      }
+    },
+    "147-media-capabilities.patch": {
+      "surface": "Pins navigator.mediaCapabilities decodingInfo/encodingInfo results (supported/smooth/powerEfficient) to the persona for H.264/VP8/VP9/AV1/HEVC across the GPU, EME/worker-DB, and WebRTC paths, hiding the host GPU's real HW-decode capability and the per-machine VideoDecodePerfHistory.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "navigator.mediaCapabilities.decodingInfo() -> {supported, smooth, powerEfficient}",
+        "probe": "const q=(type)=>navigator.mediaCapabilities.decodingInfo({type,video:{contentType:'video/mp4; codecs=\"avc1.42E01E\"',width:1920,height:1080,bitrate:3000000,framerate:30}}); Promise.all([q('media-source'),q('webrtc')]).then(([a,b])=>({ms:a,rtc:b,coherent:a.powerEfficient===b.powerEfficient&&a.smooth===b.smooth}))",
+        "expect": "Correctly patched: both query types return the SAME persona-pinned triple (coherent:true), and the values are deterministic per --fingerprint seed and independent of the host GPU (for a Windows persona, powerEfficient:true and smooth:true for mainstream H.264 1080p even on a software/GPU-less host). Vanilla/unpatched: powerEfficient reflects the real host GPU (false on a software-rendering or GPU-less build) and the media-source vs webrtc results are drawn from independent perf histories, so they can disagree (coherent:false)."
+      }
+    },
+    "148-media-devices.patch": {
+      "surface": "Replaces the real OS media-device list with a deterministic per-persona roster before anonymization, so navigator.mediaDevices.enumerateDevices() reports a stable set of cameras/mics/speakers instead of leaking (or, on a headless host, under-reporting) the host's actual devices. Since 2026-10-04 a persona on the host's own OS (persona.host_media) keeps the host's real devices through Chrome's own pipeline; the seed roster applies only to a persona for another OS.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "navigator.mediaDevices.enumerateDevices()",
+        "probe": "(await navigator.mediaDevices.enumerateDevices()).map(d=>d.kind).sort().join(',')",
+        "expect": "A correctly patched build returns a deterministic, non-empty persona roster whose kinds include a videoinput plus audioinput/audiooutput (e.g. 'audioinput,audiooutput,videoinput'), identical across reloads for the same --fingerprint seed and independent of the host's real hardware. On a headless/server host, vanilla (unpatched) Chromium returns [] (no devices) or a set lacking any videoinput; also, with the patch the entries have non-empty stable hashed deviceIds and empty labels before mic/camera permission is granted."
+      }
+    },
+    "150-device-sensors.patch": {
+      "surface": "Coherent Windows-desktop persona for device/sensor surfaces: forces navigator.maxTouchPoints=0 (under --fingerprint), a no-battery-on-AC BatteryManager (charging/level/times), a fixed US-QWERTY keyboard.getLayoutMap() (bypassing the platform IPC), and constant residential NetworkInformation (4g / 50 Since 2026-10-05 a persona on the host OS (persona.host_os) reports the host's real battery; the AC-desktop constants are for a persona of another OS. Since 2026-10-05 the layout map is built key by key in byte order, the way the real map arrives over mojo from the browser's sorted flat_map, so its iteration order is stock Chrome's; IntlBackslash is '§' for a macOS persona (or a Mac host without --fingerprint-platform), '\\' otherwise.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "navigator.connection (NetworkInformation API) — effectiveType / rtt / downlink / saveData",
+        "probe": "[navigator.connection.effectiveType, navigator.connection.rtt, navigator.connection.downlink, navigator.connection.saveData].join(',')",
+        "expect": "Exactly \"4g,50,10,false\" on a correctly-patched build. The patch forces these constants unconditionally (bypassing NetworkStateNotifier), so rtt is ALWAYS 50, downlink ALWAYS 10, saveData ALWAYS false regardless of the real link. An unpatched build returns host-derived values — most reliably rtt != 50 (e.g. 0 or 25 on a fast/datacenter CI link) — so a silently-lost patch yields a different tuple. Corroborating checks from the same patch: (await navigator.getBattery()) gives {charging:true, chargingTime:0, dischargingTime:Infinity, level:1}, and navigator.keyboard.getLayoutMap() resolves to a 47-entry Map with .get('KeyA')==='a' and no Numpad/Space/Intl keys."
+      }
+    },
+    "160-coherence-misc.patch": {
+      "surface": "Coherence misc: (a) exposes the Web Share API (navigator.share/canShare) on the Linux persona build, and (b) unconditionally rewrites `new URL(\"<letter>:/\")` so its protocol resolves to \"file:\" (Windows-host tell) instead of the opaque \"c:\" scheme.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "URL parsing of a Windows drive-letter path via new URL(\"C:/\").protocol",
+        "probe": "new URL(\"C:/\").protocol",
+        "expect": "Correctly-patched build returns \"file:\" (MaybeRewriteDriveLetter prepends file:/// unconditionally); a vanilla/unpatched build parses it as an opaque scheme and returns \"c:\". Assert the value is exactly \"file:\". Independent of --fingerprint-platform since the rewrite has no platform guard."
+      }
+    },
+    "170-speech-voices.patch": {
+      "surface": "speechSynthesis.getVoices() — under --fingerprint, replaces the build host's real SAPI/TTS voices (and backfills an empty list) with the deterministic persona voice set: Windows \"Microsoft …\" voices with a single en-US default, coherent with the persona locale. Since 2026-10-04 a persona on the host's own OS (persona.host_media) keeps the host's real voice list, with the default voice re-picked to the persona's primary Accept-Language so the host's system language does not show; the seed voice set applies only to a persona for another OS. Since 2026-10-05 Google Chrome's 19 remote network voices ('Google Deutsch' … 'Google 國語（臺灣）', localService false, never default) follow the platform voices while the engine presents Google Chrome (--fingerprint-brand absent or chrome) on a desktop persona (ungoogled::ChromeNetworkVoices): without them fingerprint.com reported a 'Google Chrome' UA as 'Chromium-Based Browser / Not Available'.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "window.speechSynthesis.getVoices()",
+        "probe": "(() => { const vs = speechSynthesis.getVoices(); const d = vs.find(v => v.default); return JSON.stringify({ n: vs.length, defLang: d && d.lang, allMicrosoft: vs.some(v => v.localService) && vs.filter(v => v.localService).every(v => /^Microsoft/.test(v.name)), network: vs.filter(v => !v.localService).length, langs: [...new Set(vs.map(v => v.lang))] }); })()",
+        "expect": "Correctly patched (Windows persona): getVoices() returns a NON-EMPTY list (n > 0) whose local (localService) voices are Windows SAPI-style, names all starting with 'Microsoft', followed by Google Chrome's 19 remote 'Google …' voices (network === 19), with exactly one default voice whose lang is 'en-US' (coherent en-US default, no en-GB/host-locale default). Vanilla / patch-lost build on the Linux build host returns an empty array (n === 0) or non-Windows/host voices, and does NOT synthesize the persona set — so an empty getVoices() or a non-'Microsoft', non-en-US-default list means this patch is missing."
+      }
+    },
+    "180-geolocation.patch": {
+      "surface": "Geolocation override: fabricates navigator.geolocation position from --fingerprint-location and delivers it directly, bypassing the real device location provider.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "navigator.geolocation.getCurrentPosition() coords",
+        "probe": "With geolocation permission granted and the browser launched with --fingerprint=seed --fingerprint-platform=windows --fingerprint-location=40.7128,-74.0060, run: await new Promise(res => navigator.geolocation.getCurrentPosition(p => res([p.coords.latitude, p.coords.longitude, p.coords.accuracy]), e => res(['err', e.code]), {timeout:5000}))",
+        "expect": "Resolves to exactly [40.7128, -74.006, 100] — the fabricated lat/lng echoed verbatim with accuracy exactly 100 — and does so even when the machine has no real location provider (the patch posts the position without querying the device service). A vanilla/unpatched build ignores --fingerprint-location and instead returns the real OS/network position or a POSITION_UNAVAILABLE/timeout error (['err', 2] or ['err', 3]), never these exact fabricated values with accuracy 100."
+      }
+    },
+    "200-in-browser-ai-agent.patch": {
+      "surface": "Native in-browser AI agent (--agent-llm-*, Browser.agentRunTask) whose clicks, typing and scrolls go through patch 135's humanized input (content/public/browser/humanized_input.h): with --fingerprint-humanize=on they are the persona's and real input is kept out of the tab for the task (unless --fingerprint-humanize-block-input=off), without it they are stock events and nothing is blocked; the Actor's overlay, which kept all input out of the tab, is turned off either way; auto-enables Chrome's Actor framework.",
+      "windows_only": false,
+      "markers": [
+        "agent-llm-url",
+        "agent-llm-key",
+        "agent-tool-mode",
+        "agent-log-file",
+        "agent-model",
+        "agentRunTask",
+        "Ombra Agent",
+        "[ai_agent]",
+        "autonomous web-browsing agent operating directly inside the",
+        "__cf_rip_kf"
+      ],
+      "runtime": {
+        "surface": "chrome://version Command Line — auto-enable of Actor framework (features::kGlicActor) + relaxed actor safety checks when --agent-llm-url is present (chrome_main_delegate.cc mutates ForCurrentProcess())",
+        "probe": "Launch additionally with --agent-llm-url=http://127.0.0.1:9/v1 (plus --fingerprint=seed --fingerprint-platform=windows), navigate to chrome://version, and evaluate document.getElementById('command_line').textContent",
+        "expect": "In a correctly-patched build the returned command-line string contains both 'GlicActor' (appended to --enable-features) and '--disable-actor-safety-checks', and 'GlicActorUi:glic-actor-ui-overlay/false', even though none of these was passed at launch. A build that lost the patch leaves the command line unchanged (no GlicActor, no disable-actor-safety-checks)."
+      },
+      "required_markers": [
+        "Ombra Agent"
+      ]
+    },
+    "210-tls-network-persona.patch": {
+      "surface": "Shapes the TLS ClientHello's version-variant fields (post-quantum key-share group, ALPS codepoint, ECH GREASE) to match a claimed Chrome major so JA3/JA4 matches the persona's Chrome version instead of the build's, driven by --fingerprint-tls-profile in the network-service process.",
+      "windows_only": false,
+      "markers": [
+        "fingerprint-tls-profile",
+        "match-persona"
+      ],
+      "runtime": {
+        "surface": "TLS ClientHello supported_groups / key_share extension (JA3/JA4 fingerprint)",
+        "probe": "Launch additionally with --fingerprint-tls-profile=chrome-120, then from a page hit a TLS-reflection endpoint and read the offered groups, e.g. fetch('https://tls.peet.ws/api/all').then(r=>r.json()).then(j=>j.tls) and inspect the supported_groups extension (and JA4).",
+        "expect": "With chrome-120 the offered supported_groups contains ONLY X25519 (0x001d/29), secp256r1 (0x0017/23) and secp384r1 (0x0018/24) with NO post-quantum hybrid group (no X25519MLKEM768 0x11EC/4588 and no X25519Kyber768 0x6399/25497), and the key_share offers only X25519. A build that silently lost the patch instead claims its own build major (>=131) and offers X25519MLKEM768 (0x11EC) as the first group AND includes it as a key_share."
+      }
+    },
+    "220-no-farble-switch.patch": {
+      "surface": "--cc-no-farble: a second condition on every farbling entry point (canvas, WebGL readback, offline audio, DOM rects) so a run keeps the full persona (UA/screen/GPU/TLS/metadata) while the per-site noise is off. Absent the switch, every guard evaluates exactly as before.",
+      "windows_only": false,
+      "markers": [
+        "cc-no-farble"
+      ],
+      "runtime": {
+        "surface": "canvas readback across two registrable domains",
+        "probe": "--fingerprint=seed --cc-no-farble: hash a canvas toDataURL on two different sites; repeat without --cc-no-farble.",
+        "expect": "Identical hashes with the switch; different hashes without it."
+      }
+    },
+    "230-fingerprint-locale.patch": {
+      "surface": "--fingerprint-locale=<Accept-Language list>: the manager-facing (CloakBrowser) name for stock --accept-lang. ChromeMainDelegate::BasicStartupComplete appends --accept-lang with the same value when --accept-lang is absent, so the language prefs (Accept-Language header, navigator.languages) and 092's renderer ICU locale all follow it. An explicit --accept-lang wins. A regional tag without its base language gets it appended (en-US -> en-US,en), as CloakBrowser does.",
+      "windows_only": false,
+      "markers": [
+        "fingerprint-locale"
+      ],
+      "runtime": {
+        "surface": "navigator.languages, Accept-Language request header, Intl.DateTimeFormat().resolvedOptions().locale",
+        "probe": "Launch with --fingerprint-locale=de-DE,de (no --accept-lang, no --lang); read navigator.languages and Intl.DateTimeFormat().resolvedOptions().locale, and the Accept-Language header a page request carries.",
+        "expect": "languages[0] === 'de-DE', the header starts with 'de-DE', Intl locale 'de' (092). An unpatched build ignores the switch and reports the host's language and locale. With --fingerprint-locale=en-US alone, navigator.languages starts ['en-US', 'en']."
+      }
+    },
+    "240-profile-label.patch": {
+      "surface": "--profile-label=<text>: the manager passes the profile's name; LocationIconView (the page-info chip at the left of the location bar) shows it as its label in every window, on every page, the new tab page and while typing included, in place of the security text. Over 30 characters it is cut with an ellipsis. Browser UI only: no page, header or fingerprint surface sees it. Empty or absent: stock chip.",
+      "windows_only": false,
+      "markers": [
+        "profile-label"
+      ],
+      "runtime": {
+        "surface": "Browser UI: the location bar chip (not observable from a page).",
+        "probe": "Launch headful with --profile-label=\"Профиль 3\" and open https://example.com, then the new tab page.",
+        "expect": "The chip left of the URL reads 'Профиль 3' on both pages and while typing in the omnibox. An unpatched build shows the bare page-info icon."
+      }
+    },
+    "245-mac-quit-with-last-window.patch": {
+      "surface": "macOS lifetime: Browser::OnWindowClosing releases AppController's keep-alive (app_controller_mac::AllowApplicationToTerminate) when the last browser window closes, so the process exits at once as on Windows and Linux instead of staying in the Dock; CanCloseWithInProgressDownloads then asks the stock cancel-downloads prompt on Mac too, since that exit cancels downloads. Not in headless mode. No JS-observable surface.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "Browser process lifetime on macOS (not observable from a page).",
+        "probe": "Launch headful on macOS (no --headless), open a second tab, close the window with the red button or Cmd+Shift+W.",
+        "expect": "The process exits with code 0 within a second and the Dock icon goes away. With a download running, closing the window first asks to cancel it: Continue keeps the window, Cancel downloads closes it and the process exits. An unpatched build keeps running in the Dock without windows."
+      }
+    },
+    "246-application-branding.patch": {
+      "surface": "Name and icon of the desktop application.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "Native application menus, window icons and package metadata.",
+        "probe": "Inspect the app menu and Dock on macOS, the executable's ProductName on Windows, and the ombra desktop entry on Linux.",
+        "expect": "The desktop application is named Ombra and uses its monochrome icon."
+      }
+    },
+    "900-windows-build-fixes.patch": {
+      "surface": "Windows-cross-build enabler only: makes the cross-compiled Windows chrome.exe/chrome.dll actually compile and link (routes .rc through rc/rc.py in tool_wrapper.py, sets clang_rt.builtins libname for is_win, a",
+      "windows_only": true,
+      "markers": [],
+      "runtime": {
+        "surface": "Existence and launchability of the cross-compiled Windows chrome.exe/chrome.dll build artifact (this patch is a build-fix with no JS-observable stealth surface; its effect is that the Windows build compiles and links at all).",
+        "probe": "CLI: run the produced binary on Windows, e.g. `chrome.exe --headless=new --disable-gpu --dump-dom \"data:text/html,ok\"` (or `chrome.exe --version`).",
+        "expect": "The binary starts and prints nonempty DOM/version output and exits 0 — proving resources compiled through rc.py and clang_rt.builtins linked. Without this patch the Windows cross-build fails to link (rc.exe 'Must run on Windows' error), so no chrome.exe is produced and there is nothing to release — i.e. this patch cannot be silently lost while still yielding a runnable Windows build."
+      }
+    },
+    "905-rc-invoked-guard.patch": {
+      "markers": [],
+      "runtime": {
+        "surface": "Existence/launchability of the cross-compiled Windows chrome build artifact (build-fix, no JS surface).",
+        "probe": "Cross-build chrome for Windows; the chrome_dll.res resource compile must succeed.",
+        "expect": "chrome_dll.rc resource compile succeeds; without the guard, chrome_command_ids.h's BUILDFLAG(IS_LINUX) is evaluated under RC_INVOKED (build_config.h compiled out) and rc preprocessing fails with 'BUILDFLAG_INTERNAL_IS_LINUX is not defined'."
+      },
+      "surface": "Windows-cross-build enabler: guards the Linux-only IDC_* command IDs in chrome/app/chrome_command_ids.h under #if !defined(RC_INVOKED) so the Windows resource compiler can preprocess the header.",
+      "windows_only": false
+    },
+    "951-gfx-quadf-offset.patch": {
+      "surface": "Carries QuadF::Offset() in ui/gfx/geometry. Nothing calls it since 050 removed the client-rect perturbation, and the linker drops it (no gfx::QuadF::Offset symbol in the shipped binary). Kept only so this patch set reproduces the build tree byte for byte. No behaviour.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "none (dead code)",
+        "probe": "nm -C out/Linux/chrome | grep gfx::QuadF::Offset",
+        "expect": "No match: the function is not linked into the binary."
+      }
+    },
+    "955-webgl-persona-parity.patch": {
+      "surface": "WebGL persona parity: the advertised extension set equals the gettable set in both directions (WEBGL_debug_renderer_info always exempt), MAX_ELEMENT_INDEX is served from the persona instead of the local renderer, and the default uniform-block counts match real desktop GPUs (12). A Windows persona on a non-Windows host (persona.webgl_d3d11, 2026-10-06) serves the ANGLE/D3D11 getParameter table unclamped, the D3D11-only limits (uniform block size/alignment, combined components, interpolation offset, samples [8, 4, 2]) and the D3D11 extension lists (OVR_multiview2 in, Apple ASTC/ETC/PVRTC out). A persona UNMASKED_RENDERER/VENDOR string costs the same GPU round trip as the real getter (browserscan times getParameter: > 100 calls/ms = spoofed).",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "WebGL getSupportedExtensions()/getExtension() parity and WebGL2 MAX_ELEMENT_INDEX",
+        "probe": "With --fingerprint=seed: every name in getSupportedExtensions() returns non-null from getExtension(); a name not advertised returns null (except WEBGL_debug_renderer_info); on webgl2, getParameter(gl.MAX_ELEMENT_INDEX).",
+        "expect": "Advertised == gettable; MAX_ELEMENT_INDEX == 4294967294 (persona default) even on a GPU-less host."
+      }
+    },
+    "960-mac-fix-disabling-safebrowsing.patch": {
+      "surface": "macOS build enabler only, with safe_browsing_mode=0 and the ungoogled layers: (1) chrome/test/BUILD.gn — unit_tests' generic is_mac deps name mac-only //chrome/common/safe_browsing targets that only exist when safe_browsing_mode != 0, so `gn gen` fails; (2) chrome/browser/chrome_content_browser_client.cc — the Mac-only Sandbox::kScreenAI parameter setup calls screen_ai::ScreenAIInstallState::GetInstance(), removed by the ungoogled base, so the final link fails. No JS-observable surface.",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "Existence of the macOS build (build-fix, no JS surface).",
+        "probe": "Configure macOS build with patch/config/args.mac.gn (safe_browsing_mode = 0) and compile chrome.",
+        "expect": "gn gen succeeds and Chromium Framework links; without the hunks: 'ERROR Unresolved dependencies: //chrome/test:unit_tests needs //chrome/common/safe_browsing:archive_analyzer_results' and 'undefined symbol: screen_ai::ScreenAIInstallState::GetInstance()'."
+      }
+    },
+    "962-blink-bindings-build-scheduling.patch": {
+      "surface": "Build scheduling only: use the existing single-process Blink bindings generator so each Ninja action stays within the requested parallelism instead of spawning one worker per host CPU. Generated browser interfaces remain complete.",
+      "windows_only": false,
+      "markers": [],
+      "binary_note": "This scheduling option changes no shipped string or browser API. Verify exact source replay and byte-identical generated outputs, then compile the complete browser.",
+      "runtime": {
+        "surface": "Complete Blink interface generation and the resulting browser build.",
+        "probe": "Run full Blink bindings generation in a Linux or macOS Chromium build and confirm single-process generation completes without build-graph races.",
+        "expect": "All binding types and final browser targets compile within the requested Ninja jobs; completed bindings remain byte-identical."
+      }
+    },
+    "965-profile-config-file.patch": {
+      "surface": "Local JSON settings import without copying the payload into process arguments",
+      "windows_only": false,
+      "markers": [
+        "fingerprint-profile-file",
+        "fingerprint-profile-handle"
+      ],
+      "runtime": {
+        "surface": "Configuration loading, renderer restart and local process listings",
+        "probe": "Launch with --fingerprint-profile-file=<path-to-json>, confirm the persona loads in the renderer and the inline profile JSON does not appear in child process command lines.",
+        "expect": "A valid file is read once. Invalid files fail startup. Renderers only receive a read-only handle."
+      }
+    },
+    "967-content-scrollbar-size.patch": {
+      "surface": "User-selected placement and widths of actual content scrollbars, measured in device-independent pixels",
+      "windows_only": false,
+      "markers": [
+        "ContentScrollbarSize"
+      ],
+      "runtime": {
+        "surface": "The rendered native scrollbar and the layout space it occupies",
+        "probe": "Measure overflow:scroll element offsetWidth - clientWidth and scrollbar placement under macOS, Windows, and Linux personas.",
+        "expect": "User widths apply to native controls. Overlay and author-defined CSS keep their usual layout."
+      }
+    },
+    "968-profile-http-throttling.patch": {
+      "surface": "Opt-in limits on actual HTTP transfer rates and added latency for web content",
+      "windows_only": false,
+      "markers": [
+        "OmbraHttpThrottling"
+      ],
+      "runtime": {
+        "surface": "Navigation, download and upload timing with DevTools closed",
+        "probe": "Verify per-profile HTTP throttling limits apply independently across isolated profiles.",
+        "expect": "Valid limits slow measured transfers while preserving payload integrity. Ordinary launches run at the underlying network speed."
+      }
+    },
+    "969-desktop-mobile-viewport.patch": {
+      "surface": "Desktop responsive layout in a user-selected CSS viewport with mouse-to-touch input",
+      "windows_only": false,
+      "markers": [
+        "mobile-layout-viewport"
+      ],
+      "runtime": {
+        "surface": "First page layout, CSS media queries, input and the native tab's content area",
+        "probe": "Launch with --mobile-layout-viewport=390,844 against a page with meta viewport width=device-width and verify document.documentElement.clientWidth === 390.",
+        "expect": "Valid sizes apply to normal tabs across window resizes, retain the host screen and platform, and yield to explicit client viewport metrics. Invalid sizes use desktop geometry."
+      }
+    },
+    "247-ombra-native-identity.patch": {
+      "surface": "Compiled Ombra application, helper, framework, profile and shell-registration identity, with Chromium protocol branding retained.",
+      "windows_only": false,
+      "markers": [
+        "org.ombralabs.ombra",
+        "OmbraHTM"
+      ],
+      "runtime": {
+        "surface": "Native executable/bundle identity and Browser.getVersion protocol output",
+        "probe": "Inspect the native executable/bundle identity (Ombra.app / ombra / ombra.exe, CFBundleIdentifier org.ombralabs.ombra, Windows ProgID OmbraHTM) and Browser.getVersion output.",
+        "expect": "The canonical native product is Ombra; Mac bundle/profile identities and Windows registration are independent. Web UA and DevTools product compatibility remain Chromium/Chrome."
+      }
+    },
+    "248-ombra-storage-isolation.patch": {
+      "surface": "Ombra key-store/profile identity using standard upstream OSCrypt providers and fail-closed encrypted-store initialization on macOS/Linux.",
+      "windows_only": false,
+      "markers": [],
+      "binary_note": "The protection applies to macOS/Linux; its native witness also checks the actual Ombra storage: literal in the binary/framework. There is no cross-platform marker: Windows keeps native DPAPI, verified with platform acceptance. Do not add a synthetic Windows marker for absent code.",
+      "runtime": {
+        "surface": "Encrypted cookie restart, verification/key failure and own native key identities",
+        "probe": "Verify default profile storage paths and OS keychain/storage isolation do not collide with stock Chromium/Chrome directories.",
+        "expect": "Restart preserves cookies. Missing/wrong/denied keys or damaged canaries stop before store consumers and leave cookie databases unchanged. Normal native startup accesses only Ombra-owned keys. Old native profiles remain with their original browser; unsupported profiles are refused intact."
+      }
+    },
+    "249-ombra-localized-branding.patch": {
+      "surface": "Localized product-facing Ombra strings while retaining translated service/project/legal references and stable GRIT translation IDs.",
+      "windows_only": false,
+      "markers": [],
+      "binary_note": "Localized UI strings are generated PAK/lproj resources, not stable literals in the stripped main binary. Verify generated GRIT resources and actual rendered Settings/About UI.",
+      "runtime": {
+        "surface": "Localized Settings/About product labels and native resource strings",
+        "probe": "Check localized browser UI strings (EN/RU/AR/ZH) display 'Ombra' without modifying chrome:// URLs or fingerprint surfaces.",
+        "expect": "Product labels use Ombra in the selected language; placeholders, upstream licenses and Chrome Web Store/Chrome Root Store service names retain their meaning."
+      }
+    },
+    "970-ombra-captcha.patch": {
+      "surface": "The captcha module: a per-tab detector in the browser process feeds the Rust detector of //ombra/captcha with frames, main-frame responses and read-only isolated-world probes; the Ombra domain gets getCaptchaState, setCaptchaPolicy and the captcha events (stage 1). Stage 2a: the tab's solver clicks a checkbox by the persona's hand (humanized input, also with --fingerprint-humanize=off), reports captchaSolving/Solved/Failed, answers solveCaptcha, and holds the tab's CDP Input commands while a series runs. Stage 2b: a reCAPTCHA v2 grid is played by the local model — a grid probe, the grid captured from the tab's view, the library loaded at run time from --fingerprint-captcha-grid or the app's Frameworks/OmbraGrid, tiles and buttons clicked by the same hand. Stage 2c: a person's input of the OS pauses every series for manualResumeMs and calls the module's click off before its press; a series of the policy's manualMode without a client shows the tab's indicator frame in blue; a reCAPTCHA challenge frame's /reload and /userverify bodies are copied in the browser (a URLLoaderFactory proxy in front of its default factory) for the grid's class by reCAPTCHA's MID and its type. Stage 4a: GeeTest's answers (/load, /verify; gettype.php, get.php, ajax.php, refresh.php) are copied in every frame of a tab the module watches — the proxy stands in front of every frame's default factory, the main frame's too, copies the GETs to the hosts and paths the crate names (ffi::response_wanted) and hands the body with its URL to the detector for a GeeTest v3 or v4 widget's kind and state; reCAPTCHA's are copied as before, in its subframes only. Stage 4b: the module clicks a widget drawn into the page itself — GeeTest's button — at its point in the main frame, the root view's own space (RootPoint, Near). Stage 4c: GeeTest v4's boards (match, winlinze) — the crate's board.rs in //ombra/captcha's sources, the board probe and the cells' clicks through the solver's probe and aimed clicks, a cell aimed at only while it is of the detector's board now (ffi::aim, board_serial); a click whose press did not go out (OnClicked) ends as unpressed (ffi::unpressed); solveCaptcha's error and the PDL name the board. Step 4c-2: the debug log's obs lines carry the observation's URLs without query and fragment (ffi::obs_line, made only while Captcha::logging()); the detector reads it whole. Stage 4d: GeeTest's slider, v4's and v3's — the crate's slide.rs in //ombra/captcha's sources, the slider probe and the look at its picture area through the solver's probe and look, the capture to the crate's matcher (ffi::slide_look); the drag is one humanize::CaptchaDrag from where the press landed, planned with no overshoot (MoveContext.overshoot, ombra/humanize/ffi.rs now in 970); a GeeTest answer the glue could not copy (OnResponseMissed, ffi::response_missed) and a page activation (BFCache, prerender) break the document's slider chains — a hand-off; solveCaptcha's error and the PDL name the slider. Step 4d-2: GeeTest v4's slide pictures copied as bytes to the detector (ffi::picture_wanted, ffi::picture), the slider's look through the detector (ffi::slide_look on it), the series' end told to the detector (series_ended), png 0.18 in //ombra/captcha's deps; Ombra.pdl names taskServed. Step 4d-1: GeeTest v4's word task — the grid library's ABI 2 (ombra_grid_word for a look whose request names word), the capture of the picture and the prompt strip as a grid's, the debug log's look and click lines without the characters' points; word.rs in //ombra/captcha. Step 4e-2: GeeTest v4's nine task — the grid library's ABI 3 (ombra_grid_nine for a look whose request names nine; CaptchaGrid::Entry), the capture of the nine cells and the prompt icon as a grid's, the debug log's look line without the cells and an image click's line without its cell or point; nine.rs in //ombra/captcha. Step 4e-3b: GeeTest v4's icon task — the grid library's ABI 4 (ombra_grid_icon, CaptchaGrid::Entry::kIcon, CaptchaGrid::LookBytes), the look from the task's four bodies (ffi::IconLook from Detector::icon_look) instead of a capture, the debug log's look line without points. Nothing of it runs without --fingerprint-captcha=on.",
+      "windows_only": false,
+      "markers": [
+        "getCaptchaState",
+        "fingerprint-captcha-policy",
+        "fingerprint-captcha-update",
+        "captchaHardMode",
+        "solveCaptcha",
+        "captchaSolved",
+        "fingerprint-captcha-grid",
+        "ombra_grid_select",
+        "quota_needed",
+        "license-quota-expired"
+      ],
+      "runtime": {
+        "surface": "The browser-level CDP domain Ombra: getCaptchaState, setCaptchaPolicy, solveCaptcha and the captcha events",
+        "probe": "Launch with --fingerprint-captcha=on, attach a browser session and call Ombra.getCaptchaState and Ombra.solveCaptcha on a blank tab. Launch without the flag and call the same commands.",
+        "expect": "With the flag: state {policy (timeBudgetMs 50000, maxAttempts 3), captchas, signaturesVersion, diagnosis}, and solveCaptcha fails with 'No captcha to solve'; without it both fail with 'no --fingerprint-captcha=on'."
+      }
+    },
+    "971-canvas-default-noise.patch": {
+      "surface": "Seeded Canvas 2D image exports",
+      "windows_only": false,
+      "markers": [],
+      "runtime": {
+        "surface": "HTMLCanvasElement, OffscreenCanvas and worker pixel readback",
+        "probe": "With --fingerprint=seed (no explicit pixel-noise flag), compare Canvas 2D getImageData/toDataURL across two domains and verify --disable-canvas-noise and --disable-fingerprint-noise disable perturbation.",
+        "expect": "PNG pixels match getImageData. Seed and site determine the default 2D result. Explicit opt-outs return the original pixels."
+      }
+    }
+  }
+}

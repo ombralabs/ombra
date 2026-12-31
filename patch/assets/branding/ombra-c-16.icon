@@ -1,0 +1,11 @@
+// Ombra C: supplied SVG geometry; color follows the surrounding UI.
+CANVAS_DIMENSIONS, 16,
+ROUND_RECT, 0.25, 0.625, 15.5, 14.75, 3.125,
+NEW_PATH,
+PATH_MODE_CLEAR,
+ROUND_RECT, 4.5, 4.25, 7, 8, 1.25,
+NEW_PATH,
+PATH_MODE_CLEAR,
+STROKE, 1,
+MOVE_TO, 8.25, 16.25,
+LINE_TO, 16.25, 6.125,

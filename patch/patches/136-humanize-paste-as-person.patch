@@ -1,0 +1,240 @@
+ombra: "Paste as a person" in the interface — the clipboard typed with the persona's keyboard
+
+Spec 6.5 (stage Э4в, decision D45). An item of the context menu of editable fields, offered while
+humanized input is on (content::HumanizedInputEnabled), and a browser command with a hotkey from
+--fingerprint-humanize-paste-key ("Ctrl+Alt+V"-style, with Cmd, Ctrl or Alt: Shift alone would take
+a capital from typing; none without the switch or without --fingerprint-humanize=on, decision D10:
+the person sets one) type the clipboard's text into the focused field through patch 135's keyboard
+(content::PasteAsPerson): key by key in the persona's layout and rhythm, typos fixed; a clipboard
+too long to type is Chrome's own paste of it (decision D50). A real key cancels the rest of it; the
+Esc that did so goes nowhere, another key goes on to the page. The focus leaving the field cancels
+it too: the page moving it, a click elsewhere, another tab or window (decision D51). The hotkey is
+one of the shortcuts Chrome matches by the physical key once the page has left it unhandled
+(GetDelayedShortcutsNotPresentInMainMenu), so it works in any input source: matched by character,
+Ctrl+Option+V under Russian types "µ" and was missed (decision D53); the menu item shows no
+shortcut. The string has no translations: Chrome's resource build falls back to the English source.
+The command id reuses the histogram slot of "paste and match style".
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -356,6 +356,8 @@
+ #define IDC_CONTENT_CONTEXT_REDO 50155
+ #define IDC_CONTENT_CONTEXT_SELECTALL 50156
+ #define IDC_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE 50157
++// Ombra: "Paste as a person" (humanized input, spec 6.5).
++#define IDC_CONTENT_CONTEXT_PASTE_AS_PERSON 50189
+ #define IDC_CONTENT_CONTEXT_COPYLINKTOTEXT 50158
+ #define IDC_CONTENT_CONTEXT_RESHARELINKTOTEXT 50159
+ #define IDC_CONTENT_CONTEXT_REMOVELINKTOTEXT 50160
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -976,6 +976,9 @@
+           <message name="IDS_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE" desc="The name of the 'Paste as plain text' command in the content area context menu">
+             Paste as plain text
+           </message>
++          <message name="IDS_CONTENT_CONTEXT_PASTE_AS_PERSON" desc="Ombra: the name of the 'Paste as a person' command in the content area context menu, which types the clipboard key by key with the profile's persona">
++            Paste as a person
++          </message>
+           <message name="IDS_CONTENT_CONTEXT_ADD_TO_DICTIONARY" desc="The name of the Add to dictionary command in the content area context menu">
+             &amp;Add to dictionary
+           </message>
+@@ -1304,6 +1307,9 @@
+               Paste As Plain Text
+             </message>
+           </if>
++          <message name="IDS_CONTENT_CONTEXT_PASTE_AS_PERSON" desc="Ombra/In Title Case: the name of the 'Paste as a person' command in the content area context menu, which types the clipboard key by key with the profile's persona">
++            Paste as a Person
++          </message>
+           <message name="IDS_CONTENT_CONTEXT_ADD_TO_DICTIONARY" desc="In Title Case: The name of the Add to dictionary command in the content area context menu">
+             &amp;Add to Dictionary
+           </message>
+--- a/chrome/browser/global_keyboard_shortcuts_mac.mm
++++ b/chrome/browser/global_keyboard_shortcuts_mac.mm
+@@ -13,6 +13,9 @@
+ #include "base/no_destructor.h"
+ #include "build/buildflag.h"
+ #include "chrome/app/chrome_command_ids.h"
++#include "content/public/browser/humanized_input.h"
++#include "ui/base/accelerators/accelerator.h"
++#include "ui/events/keycodes/keyboard_code_conversion_mac.h"
+ #import "chrome/browser/app_controller_mac.h"
+ #include "chrome/browser/ui/cocoa/accelerators_cocoa.h"
+ #include "chrome/browser/ui/tabs/features.h"
+@@ -80,14 +83,30 @@
+ 
+ const std::vector<KeyboardShortcutData>&
+ GetDelayedShortcutsNotPresentInMainMenu() {
+-  // clang-format off
+-  static base::NoDestructor<std::vector<KeyboardShortcutData>> keys({
+-    // cmd    shift  cntrl  option vkeycode               command
+-    // ---    -----  -----  ------ --------               -------
+-      {true,  false, false, false, kVK_LeftArrow,         IDC_BACK},
+-      {true,  false, false, false, kVK_RightArrow,        IDC_FORWARD},
+-  });
+-  // clang-format on
++  static base::NoDestructor<std::vector<KeyboardShortcutData>> keys([]() {
++    // clang-format off
++    std::vector<KeyboardShortcutData> keys({
++      // cmd    shift  cntrl  option vkeycode               command
++      // ---    -----  -----  ------ --------               -------
++        {true,  false, false, false, kVK_LeftArrow,         IDC_BACK},
++        {true,  false, false, false, kVK_RightArrow,        IDC_FORWARD},
++    });
++    // clang-format on
++
++    // Ombra: the hotkey of "Paste as a person" (--fingerprint-humanize-paste-key, decision D10):
++    // none by default. Matched by the physical key once the page left it unhandled, so it works in
++    // any input source: the main menu's matching by character misses Ctrl+Option+V under Russian,
++    // which types "µ" (decision D53).
++    if (std::optional<ui::Accelerator> paste =
++            content::HumanizedPasteAccelerator()) {
++      keys.push_back({paste->IsCmdDown(), paste->IsShiftDown(),
++                      paste->IsCtrlDown(), paste->IsAltDown(),
++                      ui::MacKeyCodeForWindowsKeyCode(paste->key_code(), 0,
++                                                      nullptr, nullptr),
++                      IDC_CONTENT_CONTEXT_PASTE_AS_PERSON});
++    }
++    return keys;
++  }());
+   return *keys;
+ }
+ 
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -241,6 +241,7 @@
+ #include "content/public/browser/child_process_security_policy.h"
+ #include "content/public/browser/download_manager.h"
+ #include "content/public/browser/navigation_controller.h"
++#include "content/public/browser/humanized_input.h"
+ #include "content/public/browser/navigation_details.h"
+ #include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/page.h"
+@@ -583,6 +584,8 @@
+        {IDC_CONTENT_CONTEXT_COPY, 39},
+        {IDC_CONTENT_CONTEXT_PASTE, 40},
+        {IDC_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE, 41},
++       // Ombra: counted with "paste and match style"; no histogram of its own.
++       {IDC_CONTENT_CONTEXT_PASTE_AS_PERSON, 41},
+        {IDC_CONTENT_CONTEXT_DELETE, 42},
+        {IDC_CONTENT_CONTEXT_SELECTALL, 43},
+        {IDC_CONTENT_CONTEXT_SEARCHWEBFOR, 44},
+@@ -3279,6 +3282,12 @@
+     menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE,
+                                     IDS_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE);
+   }
++  // Ombra: "Paste as a person" (spec 6.5) types the clipboard key by key with the profile's
++  // persona; offered only while humanized input is on (decision D45).
++  if (content::HumanizedInputEnabled()) {
++    menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_PASTE_AS_PERSON,
++                                    IDS_CONTENT_CONTEXT_PASTE_AS_PERSON);
++  }
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+   // Insert a submenu of clipboard history descriptors.
+@@ -3797,6 +3806,9 @@
+     case IDC_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE:
+       return IsPasteAndMatchStyleEnabled();
+ 
++    case IDC_CONTENT_CONTEXT_PASTE_AS_PERSON:
++      return IsPasteEnabled();
++
+     case IDC_CONTENT_CONTEXT_DELETE:
+       return !!(params_.edit_flags & ContextMenuDataEditFlags::kCanDelete);
+ 
+@@ -4421,6 +4433,10 @@
+       source_web_contents_->PasteAndMatchStyle();
+       break;
+ 
++    case IDC_CONTENT_CONTEXT_PASTE_AS_PERSON:
++      chrome::PasteAsPerson(source_web_contents_);
++      break;
++
+     case IDC_CONTENT_CONTEXT_DELETE:
+       source_web_contents_->Delete();
+       break;
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -140,6 +140,7 @@
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/render_frame_host.h"
++#include "content/public/browser/render_widget_host_view.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/browser/web_contents_observer.h"
+ #include "content/public/common/profiling.h"
+@@ -1114,6 +1115,19 @@
+                    BrowserActions::From(browser_)->root_action_item());
+       break;
+ 
++    // Ombra: "Paste as a person" by its hotkey (--fingerprint-humanize-paste-key). The key
++    // equivalent runs whichever view has the keyboard: with the omnibox or the find bar focused it
++    // would type into the page's last focused field, so only a page that has the focus gets it.
++    case IDC_CONTENT_CONTEXT_PASTE_AS_PERSON: {
++      content::WebContents* contents =
++          browser_->tab_strip_model()->GetActiveWebContents();
++      if (contents && contents->GetRenderWidgetHostView() &&
++          contents->GetRenderWidgetHostView()->HasFocus()) {
++        PasteAsPerson(contents);
++      }
++      break;
++    }
++
+     // Find-in-page
+     case IDC_FIND:
+       Find(browser_);
+@@ -1815,6 +1829,10 @@
+                                          can_reload);
+   command_updater_->UpdateCommandEnabled(IDC_RELOAD_CLEARING_CACHE, can_reload);
+ 
++  // Ombra: "Paste as a person" by its hotkey; the menu item has its own switch.
++  command_updater_->UpdateCommandEnabled(IDC_CONTENT_CONTEXT_PASTE_AS_PERSON,
++                                         true);
++
+   // Tab group commands
+   command_updater_->UpdateCommandEnabled(IDC_ADD_NEW_TAB_TO_GROUP, true);
+   command_updater_->UpdateCommandEnabled(IDC_CREATE_NEW_TAB_GROUP, true);
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -199,6 +199,7 @@
+ #include "components/zoom/zoom_controller.h"
+ #include "content/public/browser/browsing_data_remover.h"
+ #include "content/public/browser/devtools_agent_host.h"
++#include "content/public/browser/humanized_input.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/page_navigator.h"
+@@ -2511,6 +2512,22 @@
+       media_router::MediaRouterDialogActivationLocation::APP_MENU);
+ }
+ 
++void PasteAsPerson(content::WebContents* contents) {
++  if (!contents) {
++    return;
++  }
++  ui::Clipboard::GetForCurrentThread()->ReadText(
++      ui::ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
++      base::BindOnce(
++          [](base::WeakPtr<content::WebContents> contents, std::u16string text) {
++            if (contents && !text.empty()) {
++              content::PasteAsPerson(contents.get(), base::UTF16ToUTF8(text),
++                                     base::DoNothing());
++            }
++          },
++          contents->GetWeakPtr()));
++}
++
+ void Find(BrowserWindowInterface* browser) {
+   base::RecordAction(UserMetricsAction("Find"));
+   FindInPage(browser, false, true);
+--- a/chrome/browser/ui/browser_commands.h
++++ b/chrome/browser/ui/browser_commands.h
+@@ -302,6 +302,10 @@
+ // elsewhere.
+ void RouteMediaInvokedFromAppMenu(BrowserWindowInterface* browser);
+ void Find(BrowserWindowInterface* browser);
++// Ombra: "Paste as a person" (spec 6.5): the clipboard's text typed into the focused field of
++// `contents` key by key with the profile's persona (content::PasteAsPerson); a real key cancels
++// the rest. Nothing with an empty clipboard.
++void PasteAsPerson(content::WebContents* contents);
+ void FindNext(BrowserWindowInterface* browser);
+ void FindPrevious(BrowserWindowInterface* browser);
+ void FindInPage(BrowserWindowInterface* browser, bool find_next, bool forward_direction);

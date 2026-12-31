@@ -1,0 +1,75 @@
+ombra: on macOS the browser quits with its last window
+
+Release the AppController keep-alive from UnloadController::OnWindowCloseComplete
+when the last headful window closes, and keep the stock download-cancellation prompt.
+Chromium 158 moved both lifecycle hooks here from Browser. Headless keeps its lifetime.
+
+--- a/chrome/browser/ui/unload_controller.cc
++++ b/chrome/browser/ui/unload_controller.cc
+@@ -15,6 +15,7 @@
+ #include "chrome/browser/devtools/devtools_window.h"
+ #include "chrome/browser/download/download_core_service.h"
+ #include "chrome/browser/download/download_core_service_factory.h"
++#include "chrome/browser/headless/headless_mode_util.h"
+ #include "chrome/browser/lifetime/application_lifetime_desktop.h"
+ #include "chrome/browser/lifetime/browser_shutdown.h"
+ #include "chrome/browser/sessions/session_service_base.h"
+@@ -64,6 +65,10 @@
+ #include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
++#if BUILDFLAG(IS_MAC)
++#include "chrome/browser/app_controller_mac.h"
++#endif
++
+ DEFINE_USER_DATA(UnloadController);
+ 
+ namespace {
+@@ -1128,8 +1133,9 @@
+ bool UnloadController::CanCloseWithInProgressDownloads() {
+ #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
+   // On Mac and ChromeOS, non-incognito and non-Guest downloads can still
+-  // continue after window is closed.
+-  if (!browser_->GetProfile()->IsOffTheRecord()) {
++  // continue after window is closed. Ombra exits on Mac outside headless mode.
++  if (!browser_->GetProfile()->IsOffTheRecord() &&
++      (!BUILDFLAG(IS_MAC) || headless::IsHeadlessMode())) {
+     return true;
+   }
+ #endif
+@@ -1290,6 +1296,15 @@
+   // deletion.
+   browser_did_close_callback_list_.Notify(browser_);
+ 
++#if BUILDFLAG(IS_MAC)
++  // A headful profile exits with its final window; headless clients can open a new tab later.
++  if (!headless::IsHeadlessMode() &&
++      !GetLastActiveBrowserWindowInterfaceWithAnyProfile()) {
++    app_controller_mac::AllowApplicationToTerminate();
++  }
++#endif
++
++
+   // Application should shutdown on last window close if the user is
+   // explicitly trying to quit, or if there is nothing keeping the browser
+   // alive (such as AppController on the Mac, or BackgroundContentsService for
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -618,6 +618,7 @@
+       "//chrome/browser/actor",
+       "//chrome/browser/devtools",
+       "//chrome/browser/download",
++      "//chrome/browser/headless",
+       "//chrome/browser/lifetime",
+       "//chrome/browser/profiles:profile",
+       "//chrome/browser/sessions",
+@@ -637,6 +638,9 @@
+       "//content/public/browser",
+       "//extensions/buildflags",
+     ]
++    if (is_mac) {
++      deps += [ "//chrome/browser:app_controller_mac" ]
++    }
+     if (enable_extensions_core) {
+       deps += [
+         "//extensions/browser",

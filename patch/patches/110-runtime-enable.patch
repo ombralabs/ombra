@@ -1,0 +1,51 @@
+--- a/v8/src/inspector/v8-runtime-agent-impl.cc
++++ b/v8/src/inspector/v8-runtime-agent-impl.cc
+@@ -1085,6 +1085,9 @@
+   int contextGroupId = context->contextGroupId();
+   int contextId = context->contextId();
+   const String16 contextName = context->humanReadableName();
++  // adryfish fingerprint: disable Runtime.enable binding registration to
++  // hide the CDP/automation detection vector. Original body left unreachable.
++  return;
+   if (!m_enabled) return;
+
+   protocol::DictionaryValue* globalBindings =
+@@ -1242,7 +1245,7 @@
+ }
+
+ void V8RuntimeAgentImpl::messageAdded(V8ConsoleMessage* message) {
+-  if (m_enabled) reportMessage(message, true);
++  // if (m_enabled) reportMessage(message, true);
+ }
+
+ bool V8RuntimeAgentImpl::reportMessage(V8ConsoleMessage* message,
+--- a/v8/src/inspector/v8-runtime-agent-impl.h
++++ b/v8/src/inspector/v8-runtime-agent-impl.h
+@@ -160,7 +160,7 @@
+                std::unique_ptr<protocol::DictionaryValue> hints,
+                int executionContextId);
+   void messageAdded(V8ConsoleMessage*);
+-  bool enabled() const { return m_enabled; }
++  bool enabled() const { return false; }
+
+  private:
+   bool reportMessage(V8ConsoleMessage*, bool generatePreview);
+--- a/v8/src/objects/call-site-info.cc
++++ b/v8/src/objects/call-site-info.cc
+@@ -585,7 +585,15 @@
+       return class_name;
+     }
+   }
+-  return JSReceiver::GetConstructorName(isolate, receiver);
++  DirectHandle<String> name = JSReceiver::GetConstructorName(isolate, receiver);
++  // ombra: Playwright's injected helper is a class UtilityScript, and every
++  // page.evaluate() runs as its method, so an Error thrown from evaluated code
++  // carries "at UtilityScript.evaluate" in its stack (rebrowser sourceUrlLeak).
++  // Report the receiver as a plain Object, as the reference engine does.
++  if (name->IsEqualTo(std::string_view("UtilityScript"), isolate)) {
++    return isolate->factory()->Object_string();
++  }
++  return name;
+ }
+
+ #if V8_ENABLE_WEBASSEMBLY

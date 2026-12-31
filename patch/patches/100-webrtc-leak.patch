@@ -1,0 +1,327 @@
+--- a/chrome/browser/renderer_preferences_util.cc
++++ b/chrome/browser/renderer_preferences_util.cc
+@@ -9,6 +9,7 @@
+ #include <string>
+ #include <vector>
+
++#include "base/command_line.h"
+ #include "base/logging.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_util.h"
+@@ -20,6 +21,7 @@
+ #include "chrome/browser/ash/login/demo_mode/demo_session.h"
+ #endif
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/common/chrome_switches.h"
+ #include "chrome/common/pref_names.h"
+ #include "components/autofill/core/common/autofill_prefs.h"
+ #include "components/language/core/browser/language_prefs.h"
+@@ -168,8 +170,25 @@
+   prefs->enable_encrypted_media =
+       pref_service->GetBoolean(prefs::kEnableEncryptedMedia);
+
+-  prefs->webrtc_ip_handling_policy = blink::ToWebRTCIPHandlingPolicy(
+-      pref_service->GetString(prefs::kWebRTCIPHandlingPolicy));
++  // ombra: ungoogled-chromium defaults WebRTC to disable_non_proxied_udp,
++  // killing WebRTC on direct connections (distinguishable from stock Chrome).
++  // Restore Chrome's default mDNS-protected policy when neither --proxy-server
++  // nor --webrtc-ip is set and the user/profile left the pref at its default;
++  // proxied runs remain fail-closed unless --webrtc-ip mocks the proxy egress.
++  {
++    const base::CommandLine* cmd = base::CommandLine::ForCurrentProcess();
++    const PrefService::Preference* webrtc_pref =
++        pref_service->FindPreference(prefs::kWebRTCIPHandlingPolicy);
++    if (cmd && !cmd->HasSwitch(switches::kProxyServer) &&
++        !cmd->HasSwitch("webrtc-ip") && webrtc_pref &&
++        webrtc_pref->IsDefaultValue()) {
++      prefs->webrtc_ip_handling_policy =
++          blink::mojom::WebRtcIpHandlingPolicy::kDefault;
++    } else {
++      prefs->webrtc_ip_handling_policy = blink::ToWebRTCIPHandlingPolicy(
++          pref_service->GetString(prefs::kWebRTCIPHandlingPolicy));
++    }
++  }
+
+   for (const base::Value& entry :
+        pref_service->GetList(prefs::kWebRTCIPHandlingUrl)) {
+--- a/third_party/blink/renderer/modules/peerconnection/peer_connection_dependency_factory.cc
++++ b/third_party/blink/renderer/modules/peerconnection/peer_connection_dependency_factory.cc
+@@ -3,6 +3,9 @@
+ // found in the LICENSE file.
+
+ #include "third_party/blink/renderer/modules/peerconnection/peer_connection_dependency_factory.h"
++#include "base/command_line.h"
++#include "third_party/webrtc/p2p/base/port.h"
++#include "third_party/webrtc/p2p/base/port_allocator.h"
+
+ #include <stddef.h>
+
+@@ -1049,6 +1052,20 @@
+   DCHECK(web_frame);
+   EnsureInitialized();
+
++  // ombra: if --webrtc-ip=<ip> is present, mock the WebRTC server-reflexive
++  // candidate to that IP (the proxy egress IP) for this process.
++  {
++    const base::CommandLine* ombra_cmd =
++        base::CommandLine::ForCurrentProcess();
++    if (ombra_cmd->HasSwitch("webrtc-ip")) {
++      webrtc::SetForcedWebRtcSrflxIP(
++          ombra_cmd->GetSwitchValueASCII("webrtc-ip"));
++      if (!webrtc::HasForcedWebRtcSrflxIP()) {
++        LOG(WARNING) << "--webrtc-ip is not an IP literal; ignored";
++      }
++    }
++  }
++
+   // Copy the flag from Preference associated with this WebLocalFrame.
+   P2PPortAllocator::Config port_config;
+   uint16_t min_port = 0;
+@@ -1125,6 +1142,18 @@
+     }
+   }
+
++  // ombra: when mocking the WebRTC IP (--webrtc-ip), force gathering on so
++  // a server-reflexive candidate is produced (fabricated with the proxy IP in
++  // stun_port.cc). Real host and relay candidates are suppressed in port.cc, so
++  // the real LAN/public IP never leaks. Keyed on the parsed value, not on the
++  // switch: an unparsable --webrtc-ip must leave the routing policy alone,
++  // otherwise it would open non-proxied UDP with no rewriting at all.
++  const bool ombra_forced_ip = webrtc::HasForcedWebRtcSrflxIP();
++  if (ombra_forced_ip) {
++    port_config.enable_multiple_routes = true;
++    port_config.enable_nonproxied_udp = true;
++  }
++
+   std::unique_ptr<webrtc::NetworkManager> network_manager;
+   if (port_config.enable_multiple_routes) {
+     network_manager = std::make_unique<FilteringNetworkManager>(
+@@ -1137,6 +1166,17 @@
+   auto port_allocator = std::make_unique<P2PPortAllocator>(
+       std::move(network_manager), socket_factory_.get(), port_config,
+       std::make_unique<LocalNetworkAccessPermissionFactory>(this));
++  // ombra: with a forced IP never allocate TURN ports. A relay candidate
++  // would carry the public IP the TURN server saw (XOR-MAPPED-ADDRESS) as its
++  // raddr -- or as its address with reflector-style servers -- and the SDP c=
++  // line prefers relayed candidates (Candidate::type_preference). Not creating
++  // the port also means no Allocate packet and no DNS lookup of the TURN host
++  // ever leave the machine. PeerConnection ORs its own flags on top, so this
++  // survives InitializePortAllocator_n and applies to pooled sessions too.
++  if (ombra_forced_ip) {
++    port_allocator->set_flags(port_allocator->flags() |
++                              webrtc::PORTALLOCATOR_DISABLE_RELAY);
++  }
+   if (IsValidPortRange(min_port, max_port))
+     port_allocator->SetPortRange(min_port, max_port);
+
+--- a/third_party/webrtc/p2p/base/port.cc
++++ b/third_party/webrtc/p2p/base/port.cc
+@@ -9,6 +9,10 @@
+  */
+
+ #include "p2p/base/port.h"
++#include <map>
++#include <optional>
++#include "rtc_base/ip_address.h"
++#include "rtc_base/synchronization/mutex.h"
+
+ #include <cstddef>
+ #include <cstdint>
+@@ -56,6 +60,51 @@
+ #include "rtc_base/weak_ptr.h"
+
+ namespace webrtc {
++
++// ombra: WebRTC IP mock storage (process-global; one proxy per process).
++namespace {
++Mutex& OmbraForcedIpMutex() {
++  static Mutex* m = new Mutex();
++  return *m;
++}
++std::optional<IPAddress>& OmbraForcedIpStore() {
++  static std::optional<IPAddress>* ip = new std::optional<IPAddress>();
++  return *ip;
++}
++std::map<IPAddress, std::string>& OmbraMdnsHostMap() {
++  static std::map<IPAddress, std::string>* hosts =
++      new std::map<IPAddress, std::string>();
++  return *hosts;
++}
++std::string OmbraSyntheticMdnsName(const IPAddress& addr) {
++  MutexLock lock(&OmbraForcedIpMutex());
++  auto& hosts = OmbraMdnsHostMap();
++  auto it = hosts.find(addr);
++  if (it == hosts.end()) {
++    it = hosts.emplace(addr, CreateRandomUuid() + ".local").first;
++  }
++  return it->second;
++}
++}  // namespace
++
++void SetForcedWebRtcSrflxIP(absl::string_view ip) {
++  IPAddress parsed;
++  if (IPFromString(ip, &parsed)) {
++    MutexLock lock(&OmbraForcedIpMutex());
++    if (OmbraForcedIpStore() != parsed) {
++      OmbraMdnsHostMap().clear();
++    }
++    OmbraForcedIpStore() = parsed;
++  }
++}
++bool HasForcedWebRtcSrflxIP() {
++  MutexLock lock(&OmbraForcedIpMutex());
++  return OmbraForcedIpStore().has_value();
++}
++IPAddress ForcedWebRtcSrflxIP() {
++  MutexLock lock(&OmbraForcedIpMutex());
++  return OmbraForcedIpStore().value_or(IPAddress());
++}
+ namespace {
+
+ PacketInfoProtocolType ConvertProtocolTypeToPacketInfoProtocolType(
+@@ -235,6 +284,44 @@
+                       bool is_final) {
+   RTC_DCHECK_RUN_ON(thread_);
+
++  // ombra: when mocking the WebRTC IP to the proxy egress, never expose a
++  // real local host IP nor a TURN relay candidate. For UDP host candidates,
++  // emit a synthetic .local mDNS hostname with no resolved IP so WebRTC keeps
++  // stock Chrome's host/foundation shape without touching the OS mDNS
++  // responder or risking a LAN IP leak if mic/cam permissions are granted.
++  if (HasForcedWebRtcSrflxIP()) {
++    if (type == IceCandidateType::kRelay ||
++        (type == IceCandidateType::kHost && protocol != UDP_PROTOCOL_NAME)) {
++      PostAddAddress(is_final);
++      return;
++    }
++    if (type == IceCandidateType::kHost) {
++      SocketAddress mdns_addr(OmbraSyntheticMdnsName(address.ipaddr()),
++                              address.port());
++      SocketAddress forced_base(ForcedWebRtcSrflxIP(), address.port());
++      Candidate c(component_, protocol, forced_base, 0U, username_fragment(),
++                  password_, type, generation_, "", network_->id(),
++                  network_cost_);
++      c.set_relay_protocol(relay_protocol);
++      c.ComputeFoundation(forced_base, ice_tiebreaker_);
++      c.set_priority(
++          c.GetPriority(type_preference, network_->preference(),
++                        relay_preference,
++                        env().field_trials().IsEnabled(
++                            "WebRTC-IncreaseIceCandidatePriorityHostSrflx")));
++      c.set_address(mdns_addr);
++      c.set_tcptype(tcptype);
++      c.set_network_name(network_->name());
++      c.set_network_type(network_->type());
++      c.set_underlying_type_for_vpn(network_->underlying_type_for_vpn());
++      c.set_url(url);
++      c.set_related_address(SocketAddress());
++      c.set_network_slice(network_->network_slice());
++      FinishAddingAddress(c, is_final);
++      return;
++    }
++  }
++
+   // TODO(tommi): Set relay_protocol and optionally provide the base address
+   // to automatically compute the foundation in the ctor? It would be a good
+   // thing for the Candidate class to know the base address and keep it const.
+--- a/third_party/webrtc/p2p/base/stun_port.cc
++++ b/third_party/webrtc/p2p/base/stun_port.cc
+@@ -265,6 +265,28 @@
+ }
+
+ void UDPPort::MaybePrepareStunCandidate() {
++
++  // ombra: with a proxy egress IP (--webrtc-ip) set, FABRICATE the server-reflexive
++  // candidate at that IP and send NO real STUN binding request. A real STUN request would
++  // egress UDP from the host real interface -- a packet-level IP leak that no JS relabel can
++  // hide. Here no packet ever leaves the host; WebRTC still presents a coherent srflx
++  // candidate carrying the proxy IP when STUN servers are configured.
++  if (HasForcedWebRtcSrflxIP() && socket_) {
++    if (!server_addresses_.empty()) {
++      SocketAddress ombra_reflected(ForcedWebRtcSrflxIP(),
++                                        socket_->GetLocalAddress().port());
++      AddAddress(ombra_reflected, socket_->GetLocalAddress(),
++                 EmptySocketAddressWithFamily(ombra_reflected.family()),
++                 UDP_PROTOCOL_NAME, "", "", IceCandidateType::kSrflx,
++                 ICE_TYPE_PREFERENCE_SRFLX, 0, "", false);
++    }
++    // The fabricated candidate stands in for every configured STUN server's
++    // answer: without this the port waits for binding responses that were
++    // never requested and ICE gathering never reaches "complete".
++    bind_request_succeeded_servers_ = server_addresses_;
++    MaybeSetPortCompleteOrError();
++    return;
++  }
+   // Sending binding request to the STUN server if address is available to
+   // prepare STUN candidate.
+   if (!server_addresses_.empty()) {
+@@ -594,7 +616,13 @@
+     StringBuilder url;
+     url << "stun:" << stun_server_addr.hostname() << ":"
+         << stun_server_addr.port();
+-    AddAddress(stun_reflected_addr, socket_->GetLocalAddress(), related_address,
++    // ombra: rewrite the server-reflexive candidate IP to the configured
++    // proxy egress IP so WebRTC reports the same public IP as HTTP traffic.
++    SocketAddress reflected_addr = stun_reflected_addr;
++    if (HasForcedWebRtcSrflxIP()) {
++      reflected_addr.SetIP(ForcedWebRtcSrflxIP());
++    }
++    AddAddress(reflected_addr, socket_->GetLocalAddress(), related_address,
+                UDP_PROTOCOL_NAME, "", "", IceCandidateType::kSrflx,
+                ICE_TYPE_PREFERENCE_SRFLX, 0, url.str(), false);
+   }
+--- a/third_party/webrtc/p2p/base/connection.cc
++++ b/third_party/webrtc/p2p/base/connection.cc
+@@ -1782,8 +1782,20 @@
+     return;
+   }
+
++  // ombra: with a forced WebRTC IP (--webrtc-ip) the mapped address the
++  // remote peer reports is this host's real LAN/public address: connectivity
++  // checks leave the real interface. Present it as the forced IP (port kept)
++  // before it is matched against the local candidates or becomes a
++  // peer-reflexive one: local_candidate() feeds getStats(), and unlike host
++  // candidates in Port::AddAddress nothing else filters prflx. The socket is
++  // untouched, so connectivity is unaffected.
++  SocketAddress mapped_address = addr->GetAddress();
++  if (HasForcedWebRtcSrflxIP()) {
++    mapped_address.SetIP(ForcedWebRtcSrflxIP());
++  }
++
+   for (const Candidate& candidate : port_->Candidates()) {
+-    if (candidate.address() == addr->GetAddress()) {
++    if (candidate.address() == mapped_address) {
+       if (local_candidate_ != candidate) {
+         RTC_LOG(LS_INFO) << ToString()
+                          << ": Updating local candidate type to srflx.";
+@@ -1818,7 +1830,7 @@
+   local_candidate_.ComputeFoundation(local_candidate_.address(),
+                                      port_->IceTiebreaker());
+   local_candidate_.set_priority(priority);
+-  local_candidate_.set_address(addr->GetAddress());
++  local_candidate_.set_address(mapped_address);
+
+   // Change the local candidate of this Connection to the new prflx candidate.
+   RTC_LOG(LS_INFO) << ToString() << ": Updating local candidate type to prflx.";
+--- a/third_party/webrtc/p2p/base/port_interface.h
++++ b/third_party/webrtc/p2p/base/port_interface.h
+@@ -36,8 +36,19 @@
+ #include "rtc_base/socket.h"
+ #include "rtc_base/socket_address.h"
+ #include "rtc_base/span_helpers.h"
++#include "rtc_base/system/rtc_export.h"
+
+ namespace webrtc {
++
++// ombra: WebRTC IP mock. Force the server-reflexive ICE candidate IP to a
++// configured value (the proxy egress IP). Set from the renderer side at port
++// allocator creation; read on the network thread during candidate gathering.
++// No-op until SetForcedWebRtcSrflxIP() is called with a parseable IP.
++// Declared here rather than in port.h so that connection.cc (GN target
++// "connection", which "port" depends on) can read it; defined in port.cc.
++RTC_EXPORT void SetForcedWebRtcSrflxIP(absl::string_view ip);
++RTC_EXPORT bool HasForcedWebRtcSrflxIP();
++RTC_EXPORT IPAddress ForcedWebRtcSrflxIP();
+
+ class Connection;
+ class IceMessage;

@@ -1,0 +1,116 @@
+--- a/services/network/throttling/throttling_controller.cc
++++ b/services/network/throttling/throttling_controller.cc
+@@ -7,7 +7,10 @@
+ #include <algorithm>
+ #include <memory>
+ 
++#include "base/feature_list.h"
++#include "base/metrics/field_trial_params.h"
+ #include "base/no_destructor.h"
++#include "base/strings/string_number_conversions.h"
+ #include "components/url_pattern/simple_url_pattern_matcher.h"
+ #include "net/http/http_request_info.h"
+ #include "services/network/throttling/network_conditions.h"
+@@ -19,6 +22,26 @@
+ 
+ namespace network {
+ 
++namespace {
++
++BASE_FEATURE(kOmbraHttpThrottling, base::FEATURE_DISABLED_BY_DEFAULT);
++
++std::optional<int> ReadHttpLimit(const base::FieldTrialParams& params,
++                                 const char* name,
++                                 int maximum) {
++  auto it = params.find(name);
++  if (it == params.end()) {
++    return 0;
++  }
++  int value;
++  if (!base::StringToInt(it->second, &value) || value < 0 || value > maximum) {
++    return std::nullopt;
++  }
++  return value;
++}
++
++}  // namespace
++
+ ThrottlingController::ThrottlingController() = default;
+ ThrottlingController::~ThrottlingController() = default;
+ 
+@@ -38,6 +61,42 @@
+ }
+ 
+ // static
++std::optional<base::UnguessableToken>
++ThrottlingController::GetProfileForWebRequest(
++    const std::optional<base::UnguessableToken>& devtools_profile) {
++  if (!base::FeatureList::IsEnabled(kOmbraHttpThrottling)) {
++    return devtools_profile;
++  }
++  auto& controller = instance();
++  DCHECK_CALLED_ON_VALID_THREAD(controller.thread_checker_);
++  if (devtools_profile && controller.interceptors_.contains(*devtools_profile)) {
++    return devtools_profile;
++  }
++
++  // Feature parameters are fixed when this network service starts. Use a
++  // shared native scheduler so concurrent transfers share the allowed rate.
++  static const auto profile = []() -> std::optional<base::UnguessableToken> {
++    base::FieldTrialParams params;
++    base::GetFieldTrialParamsByFeature(kOmbraHttpThrottling, &params);
++    // Bounds match the native DevTools editor and preserve a nonzero tick for
++    // a 1500-byte packet in the microsecond-resolution transfer scheduler.
++    const auto down = ReadHttpLimit(params, "download_kbps", 10000000);
++    const auto up = ReadHttpLimit(params, "upload_kbps", 10000000);
++    const auto latency = ReadHttpLimit(params, "latency_ms", 1000000);
++    if (!down || !up || !latency || (!*down && !*up && !*latency)) {
++      return std::nullopt;
++    }
++    auto token = base::UnguessableToken::Create();
++    // Add only the HTTP matcher. The separate P2P controller has no role here.
++    instance().interceptors_[token].SetNetworkConditions(
++        base::UnguessableToken::Create(),
++        {{"", NetworkConditions(false, *latency, *down * 125.0, *up * 125.0)}});
++    return token;
++  }();
++  return profile ? profile : devtools_profile;
++}
++
++// static
+ ThrottlingNetworkInterceptor* ThrottlingController::GetInterceptor(
+     uint32_t net_log_source_id,
+     const GURL& url) {
+--- a/services/network/throttling/throttling_controller.h
++++ b/services/network/throttling/throttling_controller.h
+@@ -49,6 +49,11 @@
+                             const base::UnguessableToken& throttling_client_id,
+                             std::vector<MatchedNetworkConditions> conditions);
+ 
++  // Selects the startup HTTP limits for a web request without active
++  // developer-supplied rules. Other network clients retain their own routing.
++  static std::optional<base::UnguessableToken> GetProfileForWebRequest(
++      const std::optional<base::UnguessableToken>& devtools_profile);
++
+   // Returns the interceptor for the NetLog source ID and url. The |url| is
+   // matched against the patterns provided in |SetConditions|.
+   static ThrottlingNetworkInterceptor* GetInterceptor(
+--- a/services/network/url_loader.cc
++++ b/services/network/url_loader.cc
+@@ -542,8 +542,15 @@
+   }
+   SetUpUrlRequestCallbacks(shared_dictionary_manager);
+ 
++  auto throttling_profile = request.throttling_profile_id;
++  if (request.url.SchemeIsHTTPOrHTTPS() &&
++      (!factory_params_->process_id.is_browser() ||
++       request.mode == mojom::RequestMode::kNavigate)) {
++    throttling_profile =
++        ThrottlingController::GetProfileForWebRequest(throttling_profile);
++  }
+   throttling_token_ = network::ScopedThrottlingToken::MaybeCreate(
+-      url_request_->net_log().source().id, request.throttling_profile_id);
++      url_request_->net_log().source().id, throttling_profile);
+ 
+   // Route through isolated session's delayed sockets if one exists for
+   // this request's throttling profile and URL.

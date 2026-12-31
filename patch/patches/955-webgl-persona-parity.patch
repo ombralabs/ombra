@@ -1,0 +1,425 @@
+ombra r11 -- WebGL/persona parity.
+
+Advertised extension set == gettable set in both directions (WEBGL_debug_renderer_info
+always exempt), MAX_ELEMENT_INDEX served from the persona unclamped, persona uniform-block
+default 14 -> 12, and the WebGPU adapter follows --disable-gpu-fingerprint.
+
+Windows persona on a non-Windows host (persona.webgl_d3d11, 2026-10-06): the getParameter table is
+served as ANGLE/D3D11 reports it, NOT clamped to the host driver -- limits, uniform block size and
+alignment, combined uniform components, interpolation offset, per-format sample counts [8, 4, 2]
+-- with the D3D11 extension lists (no Apple ASTC/ETC/PVRTC; OVR_multiview2 served without backend
+support). A host-clamped hybrid read as a VM to fingerprint.com; CloakBrowser serves the same table.
+
+Tail patch: every file below is already touched by 002/070/071/142/170, so these hunks are
+expressed against the fully-applied stack rather than folded into those patches.
+
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -281,9 +281,13 @@
+ // clamping the persona at init, but robust across multiple contexts and
+ // GPU-process restarts, and it costs exactly the one GetIntegerv that stock
+ // Chrome already performs for this pname.
++// Exception: a webgl_d3d11 persona (Windows on another OS) serves the D3D11 table
++// as is -- a host-clamped one reads as a VM (persona_profile.h).
+ GLint ClampPersonaLimit(gpu::gles2::GLES2Interface* gl,
+                         GLenum pname,
+                         int persona_value) {
++  if (ungoogled::CurrentPersona().webgl_d3d11)  // served unclamped, see persona_profile.h
++    return persona_value;
+   GLint real = 0;
+   gl->GetIntegerv(pname, &real);
+   GLint v = static_cast<GLint>(persona_value);
+@@ -293,6 +297,8 @@
+ GLfloat ClampPersonaLimitF(gpu::gles2::GLES2Interface* gl,
+                            GLenum pname,
+                            float persona_value) {
++  if (ungoogled::CurrentPersona().webgl_d3d11)  // served unclamped, see persona_profile.h
++    return persona_value;
+   GLfloat real = 0.f;
+   gl->GetFloatv(pname, &real);
+   GLfloat v = static_cast<GLfloat>(persona_value);
+@@ -303,6 +309,8 @@
+ // it needs its own reader (passing a single GLint* would smash the stack).
+ GLint ClampPersonaViewportDim(gpu::gles2::GLES2Interface* gl,
+                               int persona_value) {
++  if (ungoogled::CurrentPersona().webgl_d3d11)  // served unclamped, see persona_profile.h
++    return persona_value;
+   GLint real[2] = {0, 0};
+   gl->GetIntegerv(GL_MAX_VIEWPORT_DIMS, real);
+   const GLint cap = real[0] < real[1] ? real[0] : real[1];
+@@ -4174,11 +4182,51 @@
+   if (tracker->Developer() &&
+       !RuntimeEnabledFeatures::WebGLDeveloperExtensionsEnabled())
+     return false;
+-  if (!tracker->Supported(this))
++  // A webgl_d3d11 persona advertises OVR_multiview2, which a Mac host's Metal backend lacks:
++  // served as CloakBrowser serves it, an extension object whose GL calls fail.
++  if (!tracker->Supported(this) &&
++      !(ungoogled::CurrentPersona().webgl_d3d11 &&
++        String(tracker->ExtensionName()) == "OVR_multiview2"))
+     return false;
+   if (disabled_extensions_.Contains(String(tracker->ExtensionName())))
+     return false;
+   return true;
++}
++
++// ombra (r11): the persona extension list for THIS context version, or nullptr when
++// the real set should be used. A profile that lists extensions this build does not implement
++// used to be replayed verbatim, so getSupportedExtensions() advertised names that
++// getExtension() then returned null for -- enumerate-then-get is a one-line detector and no
++// real browser produces a null there. The list is now intersected with what is actually
++// served, and getExtension() refuses anything the list does not advertise, so the advertised
++// set and the gettable set are the same set in both directions.
++static const std::vector<std::string>* CcPersonaExtList(bool is_webgl2) {
++  const auto& p = ungoogled::CurrentPersona();
++  if (p.webgl_real)
++    return nullptr;
++  const std::vector<std::string>& v =
++      is_webgl2 ? p.webgl2_extensions : p.webgl_extensions;
++  return v.empty() ? nullptr : &v;
++}
++
++// Whether the persona advertises `name`. True when no persona list is active, so the stock
++// behaviour is untouched.
++static bool CcPersonaAdvertises(bool is_webgl2, const String& name) {
++  const std::vector<std::string>* v = CcPersonaExtList(is_webgl2);
++  if (!v)
++    return true;
++  // WEBGL_debug_renderer_info is exempt, always. It carries no GPU capability -- it only
++  // exposes the UNMASKED vendor/renderer STRINGS, which is the very channel the persona GPU is
++  // read through. A profile that happens to omit it (hand-written, or captured by a collector
++  // that did not enumerate it) would otherwise make the spoofed GPU unreadable AND leave the
++  // context without an extension every real Chrome exposes -- strictly worse than serving it.
++  if (name == WebGLDebugRendererInfo::ExtensionName())
++    return true;
++  for (const std::string& e : *v) {
++    if (name == String::FromUtf8(e))
++      return true;
++  }
++  return false;
+ }
+
+ WebGLExtension* WebGLRenderingContextBase::EnableExtensionIfSupported(
+@@ -4218,6 +4266,15 @@
+
+   if (name == WebGLDebugRendererInfo::ExtensionName()) {
+     UseCounter::Count(context, WebFeature::kWebGLDebugRendererInfo);
++  }
++
++  // ombra (r11): never serve an extension the persona does not advertise. Gated here, on
++  // the web-facing entry point, rather than in EnableExtensionIfSupported -- internal callers
++  // must keep working regardless of what the persona claims.
++  if (!CcPersonaAdvertises(IsWebGL2(), name)) {
++    return ScriptObject(
++        script_state->GetIsolate(),
++        ToV8Traits<IDLNullable<WebGLExtension>>::ToV8(script_state, nullptr));
+   }
+
+   WebGLExtension* extension = EnableExtensionIfSupported(name, context);
+@@ -4671,8 +4728,13 @@
+           // ombra: webgl_real_strings = --disable-gpu-fingerprint OR
+           // --disable-gpu-string-spoof. Only the STRING follows it.
+           if (!ungoogled::CurrentPersona().webgl_real_strings &&
+-              !persona_renderer.empty())
++              !persona_renderer.empty()) {
++            // The GPU round trip the real getter makes, result unused: served without it the
++            // persona string answers ~400x faster (10000 calls/ms vs 25-40), and browserscan
++            // times this very call ('WebGL exception' above 100 calls/ms).
++            ContextGL()->GetString(GL_RENDERER);
+             return WebGLAny(script_state, String(persona_renderer));
++          }
+         }
+         if (base::FeatureList::IsEnabled(blink::features::kSpoofWebGLInfo))
+           return WebGLAny(script_state, String(blink::features::kSpoofWebGLRendererParam.Get()));
+@@ -4691,8 +4753,10 @@
+               ungoogled::CurrentPersona().webgl_vendor;
+           // ombra: string-only honest mode -- see the renderer case above.
+           if (!ungoogled::CurrentPersona().webgl_real_strings &&
+-              !persona_vendor.empty())
++              !persona_vendor.empty()) {
++            ContextGL()->GetString(GL_VENDOR);  // same round trip as the real getter, see renderer
+             return WebGLAny(script_state, String(persona_vendor));
++          }
+         }
+         if (base::FeatureList::IsEnabled(blink::features::kSpoofWebGLInfo))
+           return WebGLAny(script_state, String(blink::features::kSpoofWebGLVendorParam.Get()));
+@@ -5062,16 +5126,20 @@
+   // extensions that getExtension() then returns null for (trivially detectable).
+   // An empty list for this version falls through to the real set rather than
+   // borrowing the other version's.
+-  if (!ungoogled::CurrentPersona().webgl_real) {
+-    const std::vector<std::string>& persona_ext =
+-        IsWebGL2() ? ungoogled::CurrentPersona().webgl2_extensions
+-                   : ungoogled::CurrentPersona().webgl_extensions;
+-    if (!persona_ext.empty()) {
+-      Vector<String> persona;
+-      for (const std::string& e : persona_ext)
+-        persona.push_back(String::FromUtf8(e));
++  const std::vector<std::string>* persona_ext = CcPersonaExtList(IsWebGL2());
++  if (persona_ext) {
++    // Intersect with `result`: advertise only what getExtension() will actually serve.
++    // This UNDER-claims on a weak host (a software rasterizer lacks entries a real GPU has),
++    // which is a coherent smaller list rather than an incoherent larger one.
++    // In Chrome's own (registration) order whatever order the list is in: fingerprint.com
++    // hashes the list as served, and an alphabetical one is no real browser's.
++    Vector<String> persona;
++    for (const String& name : result) {
++      if (CcPersonaAdvertises(IsWebGL2(), name))
++        persona.push_back(name);
++    }
++    if (!persona.empty())
+       return persona;
+-    }
+   }
+
+   return result;
+--- a/third_party/blink/renderer/modules/webgl/webgl2_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl2_rendering_context_base.cc
+@@ -121,9 +121,13 @@
+ // clamping the persona at init, but robust across multiple contexts and
+ // GPU-process restarts, and it costs exactly the one GetIntegerv that stock
+ // Chrome already performs for this pname.
++// Exception: a webgl_d3d11 persona (Windows on another OS) serves the D3D11 table
++// as is -- a host-clamped one reads as a VM (persona_profile.h).
+ GLint ClampPersonaLimit(gpu::gles2::GLES2Interface* gl,
+                         GLenum pname,
+                         int persona_value) {
++  if (ungoogled::CurrentPersona().webgl_d3d11)  // served unclamped, see persona_profile.h
++    return persona_value;
+   GLint real = 0;
+   gl->GetIntegerv(pname, &real);
+   GLint v = static_cast<GLint>(persona_value);
+@@ -133,6 +137,8 @@
+ GLfloat ClampPersonaLimitF(gpu::gles2::GLES2Interface* gl,
+                            GLenum pname,
+                            float persona_value) {
++  if (ungoogled::CurrentPersona().webgl_d3d11)  // served unclamped, see persona_profile.h
++    return persona_value;
+   GLfloat real = 0.f;
+   gl->GetFloatv(pname, &real);
+   GLfloat v = static_cast<GLfloat>(persona_value);
+@@ -695,6 +701,13 @@
+       if (length <= 0) {
+         return WebGLAny(script_state, DOMInt32Array::Create(0));
+       }
++      // A webgl_d3d11 persona reports the D3D11 list, in line with its unclamped MAX_SAMPLES.
++      // Without 1, as ANGLE never lists it (Chrome on this Mac: [4, 2]); CloakBrowser's
++      // [8, 4, 2, 1] carries a 1 no real Chrome reports.
++      if (ungoogled::CurrentPersona().webgl_d3d11) {
++        const std::array<GLint, 3> d3d11 = {8, 4, 2};
++        return WebGLAny(script_state, DOMInt32Array::Create(base::span(d3d11)));
++      }
+       auto values = base::HeapArray<GLint>::WithSize(length);
+       ContextGL()->GetInternalformativ(target, internalformat, GL_SAMPLES,
+                                        length, values.data());
+@@ -4923,6 +4936,17 @@
+   GLint bindings;
+ };
+
++// MAX_VERTEX_UNIFORM_COMPONENTS is 4x MAX_VERTEX_UNIFORM_VECTORS, which is one fewer on NVIDIA
++// (see that case in the base class): 16380 there.
++int PersonaVertexUniformComponents() {
++  const auto& p = ungoogled::CurrentPersona();
++  return p.webgl_max_vertex_uniform_components -
++         (p.webgl_vendor.find("NVIDIA") != std::string::npos ? 4 : 0);
++}
++
++// ANGLE/D3D11 values a webgl_d3d11 persona serves where the persona table has no field.
++constexpr GLint64 kD3D11MaxUniformBlockSize = 65536;
++
+ CcUniformBlockBudget CcComputeUniformBlockBudget(gpu::gles2::GLES2Interface* gl) {
+   GLint real_combined = 0, real_bindings = 0;
+   gl->GetIntegerv(GL_MAX_COMBINED_UNIFORM_BLOCKS, &real_combined);
+@@ -5038,12 +5062,24 @@
+                       ClampPersonaLimit(ContextGL(), GL_MAX_COLOR_ATTACHMENTS,
+                                         ungoogled::CurrentPersona().webgl_max_color_attachments));
+     case GL_MAX_COMBINED_FRAGMENT_UNIFORM_COMPONENTS:
++      // D3D11: the blocks' components plus the default block's.
++      if (ungoogled::CurrentPersona().webgl_d3d11) {
++        return WebGLAny(script_state,
++                        CcComputeUniformBlockBudget(ContextGL()).fragment *
++                                kD3D11MaxUniformBlockSize / 4 +
++                            ungoogled::CurrentPersona().webgl_max_fragment_uniform_components);
++      }
+       return GetInt64Parameter(script_state, pname);
+     case GL_MAX_COMBINED_UNIFORM_BLOCKS:
+       // ombra: DERIVED from the two per-stage limits as reported (see
+       // CcComputeUniformBlockBudget) so combined >= vertex + fragment holds on every host.
+       return WebGLAny(script_state, CcComputeUniformBlockBudget(ContextGL()).combined);
+     case GL_MAX_COMBINED_VERTEX_UNIFORM_COMPONENTS:
++      if (ungoogled::CurrentPersona().webgl_d3d11) {
++        return WebGLAny(script_state, CcComputeUniformBlockBudget(ContextGL()).vertex *
++                                              kD3D11MaxUniformBlockSize / 4 +
++                                          PersonaVertexUniformComponents());
++      }
+       return GetInt64Parameter(script_state, pname);
+     case GL_MAX_DRAW_BUFFERS:
+       // ombra persona: report coherent GPU limit, not the real (SwiftShader)
+@@ -5052,7 +5088,16 @@
+                       ClampPersonaLimit(ContextGL(), GL_MAX_DRAW_BUFFERS,
+                                         ungoogled::CurrentPersona().webgl_max_draw_buffers));
+     case GL_MAX_ELEMENT_INDEX:
+-      return GetInt64Parameter(script_state, pname);
++      // ombra (r11): served from the persona, NOT clamped to the real driver. Every other
++      // limit here goes through ClampPersonaLimit because over-reporting a capability is
++      // checkable -- a page can attempt the operation and catch the lie. This one is a
++      // declarative maximum index value, not a capability a page can cheaply falsify, and the
++      // real value is a software-rasterizer giveaway: SwiftShader reports 0x3FFFFFFF where
++      // every clean Windows/D3D11 machine measured reports 0xFFFFFFFE. Clamping it would be a
++      // no-op (min(0xFFFFFFFE, 0x3FFFFFFF) == the tell).
++      return WebGLAny(
++          script_state,
++          static_cast<GLint64>(ungoogled::CurrentPersona().webgl_max_element_index));
+     case GL_MAX_ELEMENTS_INDICES:
+       return GetIntParameter(script_state, pname);
+     case GL_MAX_ELEMENTS_VERTICES:
+@@ -5088,12 +5133,16 @@
+                           ContextGL(), GL_MAX_TEXTURE_LOD_BIAS,
+                           ungoogled::CurrentPersona().webgl_max_texture_lod_bias));
+     case GL_MAX_TRANSFORM_FEEDBACK_INTERLEAVED_COMPONENTS:
++      if (ungoogled::CurrentPersona().webgl_d3d11)
++        return WebGLAny(script_state, 120);
+       return GetIntParameter(script_state, pname);
+     case GL_MAX_TRANSFORM_FEEDBACK_SEPARATE_ATTRIBS:
+       return GetIntParameter(script_state, pname);
+     case GL_MAX_TRANSFORM_FEEDBACK_SEPARATE_COMPONENTS:
+       return GetIntParameter(script_state, pname);
+     case GL_MAX_UNIFORM_BLOCK_SIZE:
++      if (ungoogled::CurrentPersona().webgl_d3d11)
++        return WebGLAny(script_state, kD3D11MaxUniformBlockSize);
+       return GetInt64Parameter(script_state, pname);
+     case GL_MAX_UNIFORM_BUFFER_BINDINGS:
+       // ombra: never fewer than the blocks a program may declare (see
+@@ -5116,7 +5165,7 @@
+       // cap -- clamped down to what the driver can actually do.
+       return WebGLAny(script_state,
+                       ClampPersonaLimit(ContextGL(), GL_MAX_VERTEX_UNIFORM_COMPONENTS,
+-                                        ungoogled::CurrentPersona().webgl_max_vertex_uniform_components));
++                                        PersonaVertexUniformComponents()));
+     case GL_MIN_PROGRAM_TEXEL_OFFSET:
+       return GetIntParameter(script_state, pname);
+     case GL_PACK_ROW_LENGTH:
+@@ -5169,6 +5218,8 @@
+     case GL_UNIFORM_BUFFER_BINDING:
+       return WebGLAny(script_state, bound_uniform_buffer_.Get());
+     case GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT:
++      if (ungoogled::CurrentPersona().webgl_d3d11)
++        return WebGLAny(script_state, 256);
+       return GetIntParameter(script_state, pname);
+     case GL_UNPACK_IMAGE_HEIGHT:
+       return GetIntParameter(script_state, pname);
+@@ -5232,6 +5283,10 @@
+       if (ExtensionEnabled(kOESShaderMultisampleInterpolationName)) {
+         if (pname == GL_FRAGMENT_INTERPOLATION_OFFSET_BITS_OES) {
+           return GetIntParameter(script_state, pname);
++        }
++        if (pname == GL_MAX_FRAGMENT_INTERPOLATION_OFFSET_OES &&
++            ungoogled::CurrentPersona().webgl_d3d11) {
++          return WebGLAny(script_state, 0.4375f);  // D3D11; Metal reports 0.5
+         }
+         return GetFloatParameter(script_state, pname);
+       }
+--- a/components/ungoogled/persona_profile.h
++++ b/components/ungoogled/persona_profile.h
+@@ -113,6 +113,12 @@
+   // limit table, extension list, precision formats and readPixels farble all keep checking
+   // webgl_real, so the string can go real without dragging the rest of the GPU surface with it.
+   bool webgl_real_strings = false;
++  // A Windows persona on a non-Windows host: the getParameter table, the per-format sample
++  // counts and the extension lists are served as ANGLE/D3D11 reports them, NOT clamped to the
++  // host driver -- the host-clamped hybrid (Metal limits under a D3D11 string) read as a VM to
++  // fingerprint.com, and CloakBrowser serves the D3D11 values too. A page that allocates up to an
++  // advertised limit the host lacks fails; accepted for the disguise. Off with webgl_real.
++  bool webgl_d3d11 = false;
+   // Canonical Win11 + ANGLE parameter limits (for future getParameter wiring).
+   int webgl_max_texture_size = 16384;
+   int webgl_max_cube_map_texture_size = 16384;
+@@ -134,11 +140,17 @@
+   int webgl_max_draw_buffers = 8;
+   int webgl_max_color_attachments = 8;
+   int webgl_max_samples = 8;
+-  int webgl_max_vertex_uniform_blocks = 14;
+-  int webgl_max_fragment_uniform_blocks = 14;
++  // ombra (r11): 12, not 14. The 14 default had looked field-attested, but every corpus
++  // capture reporting 14 turned out to be this engine's own persona measured against our audit
++  // site; after removing our own traffic the clean set is 100% 12.
++  int webgl_max_vertex_uniform_blocks = 12;
++  int webgl_max_fragment_uniform_blocks = 12;
+   int webgl_max_combined_uniform_blocks = 24;
+   int webgl_max_uniform_buffer_bindings = 24;
+   float webgl_max_texture_lod_bias = 2.0f;
++  // ombra (r11): 0xFFFFFFFE, what real D3D11 reports. Served unclamped -- see the
++  // GL_MAX_ELEMENT_INDEX case in webgl2_rendering_context_base.cc for why.
++  int64_t webgl_max_element_index = 4294967294;
+   int webgl_max_vertex_uniform_components = 16384;
+   int webgl_max_fragment_uniform_components = 4096;
+
+--- a/components/ungoogled/persona_profile.cc
++++ b/components/ungoogled/persona_profile.cc
+@@ -261,6 +261,9 @@
+       gi("MAX_VERTEX_UNIFORM_COMPONENTS", &p->webgl_max_vertex_uniform_components);
+       gi("MAX_FRAGMENT_UNIFORM_COMPONENTS", &p->webgl_max_fragment_uniform_components);
+       if (auto v = num(*pr, "MAX_TEXTURE_LOD_BIAS")) p->webgl_max_texture_lod_bias = static_cast<float>(*v);
++      // r11: a captured profile can carry its own MAX_ELEMENT_INDEX. Read as a double because
++      // the value (0xFFFFFFFE) exceeds int32; doubles hold integers exactly to 2^53.
++      if (auto v = num(*pr, "MAX_ELEMENT_INDEX")) p->webgl_max_element_index = static_cast<int64_t>(*v);
+     }
+     // ombra: the WebGL2 context has its own extension set. Previously only
+     // webgl.webgl1.extensions was parsed, into a single vector served to BOTH
+@@ -626,6 +629,40 @@
+                         host_cmd->HasSwitch(switches::kFingerprintAvailHeight) ||
+                         host_cmd->HasSwitch(switches::kFingerprintColorDepth) ||
+                         host_cmd->HasSwitch(switches::kFingerprintDevicePixelRatio));
++    } else if (asked == PersonaPlatform::kWindows) {
++      // ANGLE/D3D11 extension sets, as CloakBrowser 151 serves them for a Windows persona on a
++      // Mac (the same for Intel, NVIDIA and AMD): the host's Apple-only ASTC/ETC/PVRTC and
++      // WEBGL_render_shared_exponent are gone, OVR_multiview2 is added. An imported profile
++      // with its own lists overrides these.
++      p.webgl_d3d11 = true;
++      p.webgl_extensions = {
++          "ANGLE_instanced_arrays", "EXT_blend_minmax", "EXT_clip_control",
++          "EXT_color_buffer_half_float", "EXT_depth_clamp", "EXT_disjoint_timer_query",
++          "EXT_float_blend", "EXT_frag_depth", "EXT_polygon_offset_clamp", "EXT_sRGB",
++          "EXT_shader_texture_lod", "EXT_texture_compression_bptc",
++          "EXT_texture_compression_rgtc", "EXT_texture_filter_anisotropic",
++          "EXT_texture_mirror_clamp_to_edge", "KHR_parallel_shader_compile",
++          "OES_element_index_uint", "OES_fbo_render_mipmap", "OES_standard_derivatives",
++          "OES_texture_float", "OES_texture_float_linear", "OES_texture_half_float",
++          "OES_texture_half_float_linear", "OES_vertex_array_object", "WEBGL_blend_func_extended",
++          "WEBGL_color_buffer_float", "WEBGL_compressed_texture_s3tc",
++          "WEBGL_compressed_texture_s3tc_srgb", "WEBGL_debug_renderer_info", "WEBGL_debug_shaders",
++          "WEBGL_depth_texture", "WEBGL_draw_buffers", "WEBGL_lose_context", "WEBGL_multi_draw",
++          "WEBGL_polygon_mode"};
++      p.webgl2_extensions = {
++          "EXT_clip_control", "EXT_color_buffer_float", "EXT_color_buffer_half_float",
++          "EXT_conservative_depth", "EXT_depth_clamp", "EXT_disjoint_timer_query_webgl2",
++          "EXT_float_blend", "EXT_polygon_offset_clamp", "EXT_render_snorm",
++          "EXT_texture_compression_bptc", "EXT_texture_compression_rgtc",
++          "EXT_texture_filter_anisotropic", "EXT_texture_mirror_clamp_to_edge",
++          "EXT_texture_norm16", "KHR_parallel_shader_compile",
++          "NV_shader_noperspective_interpolation", "OES_draw_buffers_indexed",
++          "OES_sample_variables", "OES_shader_multisample_interpolation",
++          "OES_texture_float_linear", "OVR_multiview2", "WEBGL_blend_func_extended",
++          "WEBGL_clip_cull_distance", "WEBGL_compressed_texture_s3tc",
++          "WEBGL_compressed_texture_s3tc_srgb", "WEBGL_debug_renderer_info", "WEBGL_debug_shaders",
++          "WEBGL_lose_context", "WEBGL_multi_draw", "WEBGL_polygon_mode",
++          "WEBGL_provoking_vertex", "WEBGL_stencil_texturing"};
+     }
+   }
+
+@@ -845,11 +882,13 @@
+   // ombra: --disable-gpu-fingerprint presents the REAL backend. WebGL getParameter checks
+   // webgl_real and routes the GPU strings/params/extensions to the stock getters, and the
+   // readback noise is skipped -- so the reported GPU matches the rendered pixels (no spoof to
+-  // cross-check). Top precedence over seed/profile/gpu-switch; webgl_vendor stays intact so the
+-  // WebGPU identity below remains coherent.
++  // cross-check). Top precedence over seed/profile/gpu-switch. webgl_vendor stays intact for
++  // the derivation below, but as of r11 gpu_adapter.cc checks webgl_real and skips the WebGPU
++  // rewrite, so navigator.gpu goes real alongside WebGL instead of contradicting it.
+   if (cmd->HasSwitch(switches::kDisableGpuFingerprint)) {
+     p.webgl_real = true;
+     p.webgl_real_strings = true;  // full honest mode implies honest strings
++    p.webgl_d3d11 = false;
+   }
+   // ombra: --disable-gpu-string-spoof is the GPU-STRING half of --disable-gpu-fingerprint
+   // on its own -- UNMASKED_VENDOR/RENDERER go real while the persona keeps the getParameter

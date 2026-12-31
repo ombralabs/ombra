@@ -1,0 +1,10 @@
+--- a/third_party/blink/renderer/bindings/BUILD.gn
++++ b/third_party/blink/renderer/bindings/BUILD.gn
+@@ -155,6 +155,7 @@
+     outputs = invoker.outputs
+
+     args = [
++      "--single_process",
+       "--web_idl_database",
+       rebase_path(web_idl_database, root_build_dir),
+       "--root_src_dir",

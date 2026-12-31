@@ -1,0 +1,22 @@
+[package]
+name = "cursory"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+license = "LGPL-3.0-or-later"
+description = "Rust port of Cursory: human mouse trajectories replayed from recorded movements"
+include = ["/src/**", "/data/trajectories.json.gz", "/include/cursory.h", "/LICENSE", "/COPYING", "/NOTICE", "/LICENSES/**", "/README.md", "/UPSTREAM"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flate2 = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+sha2 = "0.10"
+
+[profile.release]
+panic = "unwind" # capi.rs catches panics at the C boundary; abort would make that a crash

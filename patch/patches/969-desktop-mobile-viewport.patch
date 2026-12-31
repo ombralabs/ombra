@@ -1,0 +1,628 @@
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -458,6 +458,7 @@
+ #include "third_party/blink/public/common/navigation/navigation_policy.h"
+ #include "third_party/blink/public/common/permissions/permission_utils.h"
+ #include "third_party/blink/public/common/switches.h"
++#include "third_party/blink/public/common/widget/mobile_layout_viewport.h"
+ #include "third_party/blink/public/mojom/navigation/navigation_params.mojom-forward.h"
+ #include "third_party/blink/public/mojom/navigation/navigation_params.mojom.h"
+ #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.h"
+@@ -3172,6 +3173,11 @@
+ #endif
+ 
+   if (process_type == switches::kRendererProcess) {
++    if (!blink::MobileLayoutViewport().IsEmpty()) {
++      command_line->AppendSwitchASCII(blink::kMobileLayoutViewportSwitch,
++                                      browser_command_line.GetSwitchValueASCII(
++                                          blink::kMobileLayoutViewportSwitch));
++    }
+     content::RenderProcessHost* process =
+         content::RenderProcessHost::FromID(child_process_id);
+     if (process) {
+--- a/chrome/browser/ui/views/frame/contents_container_view.cc
++++ b/chrome/browser/ui/views/frame/contents_container_view.cc
+@@ -8,6 +8,7 @@
+ #include <optional>
+ #include <utility>
+ 
++#include "base/functional/bind.h"
+ #include "base/i18n/rtl.h"
+ #include "chrome/browser/actor/ui/actor_overlay_web_view.h"
+ #include "chrome/browser/devtools/devtools_contents_resizing_strategy.h"
+@@ -34,6 +35,8 @@
+ #include "chrome/common/chrome_features.h"
+ #include "components/search/ntp_features.h"
+ #include "content/public/browser/web_contents.h"
++#include "content/public/browser/mobile_layout_viewport.h"
++#include "third_party/blink/public/common/widget/mobile_layout_viewport.h"
+ #include "ui/accessibility/accessibility_features.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/compositor/layer.h"
+@@ -84,6 +87,14 @@
+ 
+   contents_view_ = AddChildView(
+       std::make_unique<ContentsWebView>(browser_view->GetProfile()));
++  mobile_layout_subscription_ =
++      content::ObserveMobileLayoutViewports(base::BindRepeating(
++          [](ContentsContainerView* view, content::WebContents* contents) {
++            if (view->contents_view_->web_contents() == contents) {
++              view->InvalidateLayout();
++            }
++          },
++          base::Unretained(this)));
+   contents_view_->SetID(VIEW_ID_TAB_CONTAINER);
+ 
+   if (base::FeatureList::IsEnabled(ntp_features::kNtpFooter)) {
+@@ -522,6 +533,15 @@
+                                        footer_rect);
+   }
+ 
++  const gfx::Size mobile_size =
++      content::MobileLayoutViewportForTab(contents_view_->web_contents());
++  if (!mobile_size.IsEmpty() && !contents_view_bounds.IsEmpty()) {
++    const float scale = blink::MobileLayoutViewportScale(
++        mobile_size, contents_view_bounds.size());
++    contents_view_bounds.ClampToCenteredSize(
++        gfx::ScaleToCeiledSize(mobile_size, scale));
++  }
++
+   const auto& contents_rect = GetMirroredRect(contents_view_bounds);
+   layouts.child_layouts.emplace_back(
+       contents_view_.get(), contents_view_->GetVisible(), contents_rect);
+--- a/chrome/browser/ui/views/frame/contents_container_view.h
++++ b/chrome/browser/ui/views/frame/contents_container_view.h
+@@ -8,6 +8,7 @@
+ #include <memory>
+ #include <optional>
+ 
++#include "base/callback_list.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/scoped_observation.h"
+ #include "chrome/browser/devtools/devtools_contents_resizing_strategy.h"
+@@ -175,6 +176,7 @@
+   raw_ptr<views::View> toast_anchor_view_ = nullptr;
+ 
+   raw_ptr<ContentsWebView> contents_view_ = nullptr;
++  base::CallbackListSubscription mobile_layout_subscription_;
+ 
+   TabModalDialogHost web_contents_modal_dialog_host_;
+ 
+--- a/content/browser/devtools/protocol/emulation_handler.cc
++++ b/content/browser/devtools/protocol/emulation_handler.cc
+@@ -30,6 +30,7 @@
+ #include "content/browser/renderer_host/render_widget_host_impl.h"
+ #include "content/browser/screen_orientation/screen_orientation_provider.h"
+ #include "content/browser/web_contents/web_contents_impl.h"
++#include "content/public/browser/mobile_layout_viewport.h"
+ #include "content/public/browser/devtools_agent_host_client.h"
+ #include "content/public/common/content_client.h"
+ #include "content/public/common/url_constants.h"
+@@ -1174,6 +1175,7 @@
+           UpdateDeviceEmulationStateForHost(host->GetRenderWidgetHost(),
+                                             cache_behavior);
+       });
++  NotifyMobileLayoutViewportChanged(GetWebContents());
+ }
+ 
+ void EmulationHandler::UpdateDeviceEmulationStateForHost(
+--- a/content/browser/devtools/protocol/input_handler.cc
++++ b/content/browser/devtools/protocol/input_handler.cc
+@@ -51,7 +51,9 @@
+ #include "content/public/common/content_features.h"
+ #include "content/public/common/url_constants.h"
+ #include "third_party/blink/public/common/dom/dom_node_id.h"
++#include "content/public/browser/mobile_layout_viewport.h"
+ #include "third_party/blink/public/common/input/web_input_event.h"
++#include "third_party/blink/public/common/widget/mobile_layout_viewport.h"
+ #include "third_party/blink/public/common/page/page_zoom.h"
+ #include "ui/base/clipboard/clipboard_constants.h"
+ #include "ui/base/dragdrop/mojom/drag_drop_types.mojom-shared.h"
+@@ -773,10 +775,14 @@
+     // This may destroy the injector if the events get discarded.
+     base::WeakPtr<InputHandler::InputInjector> weak_this =
+         weak_ptr_factory_.GetWeakPtr();
++    if (!blink::MobileLayoutViewport().IsEmpty()) {
++      forwarding_mouse_type_ = mouse_event.GetType();
++    }
+     widget_host_->ForwardMouseEvent(mouse_event);
+     if (!weak_this) {
+       return;
+     }
++    forwarding_mouse_type_.reset();
+     if (!input_queued_) {
+       pending_mouse_callbacks_.back()->sendSuccess();
+       pending_mouse_callbacks_.pop_back();
+@@ -848,7 +854,11 @@
+   void OnInputEvent(const RenderWidgetHost& widget,
+                     const blink::WebInputEvent& event,
+                     InputEventSource source) override {
+-    input_queued_ = true;
++    // A mouse-to-touch conversion consumes the mouse in the browser. Only
++    // a forwarded mouse event can produce the mouse ACK awaited by this call.
++    if (!forwarding_mouse_type_ || event.GetType() == *forwarding_mouse_type_) {
++      input_queued_ = true;
++    }
+   }
+ 
+   void OnInputEventAck(const RenderWidgetHost& widget,
+@@ -901,6 +911,7 @@
+   // Callbacks for calls to Input.dispatchKey/MouseEvent that have been sent to
+   // the renderer, but that we haven't yet received an ack for.
+   bool input_queued_ = false;
++  std::optional<blink::WebInputEvent::Type> forwarding_mouse_type_;
+   base::circular_deque<std::unique_ptr<DispatchKeyEventCallback>>
+       pending_key_callbacks_;
+   base::circular_deque<std::unique_ptr<DispatchMouseEventCallback>>
+@@ -1899,6 +1910,13 @@
+   // TODO(crbug.com/400860567): Investigate if this should also be
+   // host_->GetPage() when `host_` is available.
+   scale_factor *= web_contents_->GetPrimaryPage().GetPageScaleFactor();
++  const gfx::Size layout = MobileLayoutViewportForTab(web_contents_);
++  if (!layout.IsEmpty()) {
++    if (auto* root = GetRootView()) {
++      scale_factor *= blink::MobileLayoutViewportScale(
++          layout, root->GetViewBounds().size());
++    }
++  }
+ 
+   return scale_factor;
+ }
+--- a/content/browser/web_contents/web_contents_impl.cc
++++ b/content/browser/web_contents/web_contents_impl.cc
+@@ -76,6 +76,8 @@
+ #include "content/browser/compositor/surface_utils.h"
+ #include "content/browser/declarative_performance_observer/declarative_performance_observer_coordinator.h"
+ #include "content/browser/device_posture/device_posture_provider_impl.h"
++#include "content/public/browser/mobile_layout_viewport.h"
++#include "content/browser/devtools/protocol/emulation_handler.h"
+ #include "content/browser/devtools/protocol/page_handler.h"
+ #include "content/browser/devtools/render_frame_devtools_agent_host.h"
+ #include "content/browser/display_cutout/display_cutout_host_impl.h"
+@@ -210,6 +212,7 @@
+ #include "third_party/blink/public/common/switches.h"
+ #include "third_party/blink/public/common/web_preferences/web_preferences.h"
+ #include "third_party/blink/public/common/widget/constants.h"
++#include "third_party/blink/public/common/widget/mobile_layout_viewport.h"
+ #include "third_party/blink/public/mojom/frame/deferred_fetch_policy.mojom-shared.h"
+ #include "third_party/blink/public/mojom/frame/frame.mojom.h"
+ #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
+@@ -11661,10 +11664,74 @@
+   is_swapping_render_frame_hosts_ = false;
+ }
+ 
++namespace {
++
++base::RepeatingCallbackList<void(WebContents*)>&
++MobileLayoutViewportObservers() {
++  static base::NoDestructor<base::RepeatingCallbackList<void(WebContents*)>>
++      observers;
++  return *observers;
++}
++
++bool CanUseMobileLayoutViewport(const SecurityPrincipal& site) {
++  return !blink::MobileLayoutViewport().IsEmpty() && !site.IsWebUI() &&
++         !site.IsGuest() && !site.SchemeIs("chrome-extension");
++}
++
++}  // namespace
++
++gfx::Size MobileLayoutViewportForTab(WebContents* contents) {
++  if (!contents || blink::MobileLayoutViewport().IsEmpty()) {
++    return {};
++  }
++  auto* frame = static_cast<WebContentsImpl*>(contents)->GetPrimaryMainFrame();
++  if (!frame || !CanUseMobileLayoutViewport(
++                    frame->GetSiteInstance()->GetSecurityPrincipal())) {
++    return {};
++  }
++  if (auto* host = RenderFrameDevToolsAgentHost::GetFor(frame)) {
++    for (auto* handler : protocol::EmulationHandler::ForAgentHost(host)) {
++      if (handler->device_emulation_enabled()) {
++        return {};
++      }
++    }
++  }
++  return blink::MobileLayoutViewport();
++}
++
++base::CallbackListSubscription ObserveMobileLayoutViewports(
++    base::RepeatingCallback<void(WebContents*)> callback) {
++  if (blink::MobileLayoutViewport().IsEmpty()) {
++    return {};
++  }
++  return MobileLayoutViewportObservers().Add(std::move(callback));
++}
++
++void NotifyMobileLayoutViewportChanged(WebContents* contents) {
++  if (!blink::MobileLayoutViewport().IsEmpty()) {
++    MobileLayoutViewportObservers().Notify(contents);
++  }
++}
++
+ void WebContentsImpl::PrimaryMainFrameCommitted(
+     RenderFrameHostImpl* new_frame) {
+   CHECK(new_frame->GetView() == GetRenderWidgetHostView());
+   SetPrimaryMainFrameViewVisibility(GetVisibility());
++  if (!blink::MobileLayoutViewport().IsEmpty() && rwh_input_event_router_) {
++    const auto& principal =
++        new_frame->GetSiteInstance()->GetSecurityPrincipal();
++    const bool enabled = CanUseMobileLayoutViewport(principal);
++    if (auto* emulator = new_frame->GetRenderWidgetHost()->GetTouchEmulator(
++            /*create_if_necessary=*/enabled)) {
++      if (enabled) {
++        emulator->Enable(input::TouchEmulator::Mode::kEmulatingTouchFromMouse,
++                         ui::GestureProviderConfigType::GENERIC_MOBILE);
++      } else {
++        emulator->Disable();
++      }
++    }
++    NotifyMobileLayoutViewportChanged(this);
++  }
+ }
+ 
+ void WebContentsImpl::NotifySwappedFromRenderManagerWithoutFallbackContent(
+--- a/content/public/browser/BUILD.gn
++++ b/content/public/browser/BUILD.gn
+@@ -263,6 +263,7 @@
+     "media_session_service.h",
+     "media_stream_request.cc",
+     "media_stream_request.h",
++    "mobile_layout_viewport.h",
+     "message_port_provider.h",
+     "mhtml_extra_parts.h",
+     "mojo_binder_policy_map.h",
+--- /dev/null
++++ b/content/public/browser/mobile_layout_viewport.h
+@@ -0,0 +1,24 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CONTENT_PUBLIC_BROWSER_MOBILE_LAYOUT_VIEWPORT_H_
++#define CONTENT_PUBLIC_BROWSER_MOBILE_LAYOUT_VIEWPORT_H_
++
++#include "base/callback_list.h"
++#include "content/common/content_export.h"
++#include "ui/gfx/geometry/size.h"
++
++namespace content {
++
++class WebContents;
++
++// Empty when the page is outside the mode or another client owns the viewport.
++CONTENT_EXPORT gfx::Size MobileLayoutViewportForTab(WebContents* contents);
++CONTENT_EXPORT base::CallbackListSubscription ObserveMobileLayoutViewports(
++    base::RepeatingCallback<void(WebContents*)> callback);
++void NotifyMobileLayoutViewportChanged(WebContents* contents);
++
++}  // namespace content
++
++#endif  // CONTENT_PUBLIC_BROWSER_MOBILE_LAYOUT_VIEWPORT_H_
+--- a/third_party/blink/public/common/BUILD.gn
++++ b/third_party/blink/public/common/BUILD.gn
+@@ -312,6 +312,7 @@
+     "webrtc/rtc_logging_utils.h",
+     "widget/constants.h",
+     "widget/device_emulation_params.h",
++    "widget/mobile_layout_viewport.h",
+     "widget/visual_properties.h",
+   ]
+ 
+--- /dev/null
++++ b/third_party/blink/public/common/widget/mobile_layout_viewport.h
+@@ -0,0 +1,70 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_PUBLIC_COMMON_WIDGET_MOBILE_LAYOUT_VIEWPORT_H_
++#define THIRD_PARTY_BLINK_PUBLIC_COMMON_WIDGET_MOBILE_LAYOUT_VIEWPORT_H_
++
++#include <algorithm>
++
++#include "base/command_line.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_split.h"
++#include "base/strings/string_util.h"
++#include "build/build_config.h"
++#include "ui/gfx/geometry/size.h"
++
++namespace blink {
++
++inline constexpr char kMobileLayoutViewportSwitch[] = "mobile-layout-viewport";
++
++inline float MobileLayoutViewportScale(gfx::Size viewport,
++                                       gfx::Size available) {
++  if (viewport.IsEmpty() || available.IsEmpty()) {
++    return 1.f;
++  }
++  return std::min({1.f,
++                   static_cast<float>(available.width()) / viewport.width(),
++                   static_cast<float>(available.height()) / viewport.height()});
++}
++
++// A width and height in CSS pixels for testing responsive pages on their
++// native desktop OS. An empty size leaves the tab under ordinary window sizing.
++inline gfx::Size MobileLayoutViewport() {
++  static const gfx::Size viewport = []() -> gfx::Size {
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
++    const auto& command_line = *base::CommandLine::ForCurrentProcess();
++    if (!command_line.HasSwitch(kMobileLayoutViewportSwitch))
++      return {};
++
++    if (command_line.HasSwitch("fingerprint-platform")) {
++#if BUILDFLAG(IS_MAC)
++      constexpr char host[] = "macos";
++#elif BUILDFLAG(IS_WIN)
++      constexpr char host[] = "windows";
++#else
++      constexpr char host[] = "linux";
++#endif
++      if (command_line.GetSwitchValueASCII("fingerprint-platform") != host)
++        return {};
++    }
++
++    const std::string value =
++        command_line.GetSwitchValueASCII(kMobileLayoutViewportSwitch);
++    const auto pair = base::SplitStringOnce(value, ',');
++    int width, height;
++    if (pair && base::ContainsOnlyChars(pair->first, "0123456789") &&
++        base::ContainsOnlyChars(pair->second, "0123456789") &&
++        base::StringToInt(pair->first, &width) &&
++        base::StringToInt(pair->second, &height) && width >= 1 &&
++        width <= 10000 && height >= 1 && height <= 10000)
++      return gfx::Size(width, height);
++#endif
++    return {};
++  }();
++  return viewport;
++}
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_PUBLIC_COMMON_WIDGET_MOBILE_LAYOUT_VIEWPORT_H_
+--- a/third_party/blink/renderer/core/exported/web_view_impl.cc
++++ b/third_party/blink/renderer/core/exported/web_view_impl.cc
+@@ -126,6 +126,7 @@
+ #include "third_party/blink/renderer/core/frame/remote_frame.h"
+ #include "third_party/blink/renderer/core/frame/resize_viewport_anchor.h"
+ #include "third_party/blink/renderer/core/frame/rotation_viewport_anchor.h"
++#include "third_party/blink/renderer/core/frame/screen_metrics_emulator.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
+ #include "third_party/blink/renderer/core/frame/viewport_data.h"
+ #include "third_party/blink/renderer/core/frame/visual_viewport.h"
+@@ -4043,6 +4044,12 @@
+ 
+   ApplyWebPreferences(web_preferences_, this);
+   ApplyCommandLineToSettings(SettingsImpl());
++  if (auto* frame = MainFrameImpl(); frame && frame->FrameWidgetImpl()) {
++    auto* emulator = frame->FrameWidgetImpl()->DeviceEmulator();
++    if (emulator && emulator->IsMobileLayoutViewport()) {
++      emulator->ApplyMobileLayoutPreferences(*this);
++    }
++  }
+ }
+ 
+ void WebViewImpl::AddObserver(WebViewObserver* observer) {
+--- a/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
++++ b/third_party/blink/renderer/core/frame/screen_metrics_emulator.cc
+@@ -5,7 +5,10 @@
+ #include "third_party/blink/renderer/core/frame/screen_metrics_emulator.h"
+ 
+ #include "base/numerics/safe_conversions.h"
++#include "third_party/blink/public/common/widget/mobile_layout_viewport.h"
+ #include "third_party/blink/public/common/widget/visual_properties.h"
++#include "third_party/blink/public/web/web_settings.h"
++#include "third_party/blink/renderer/core/exported/web_view_impl.h"
+ #include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
+ #include "ui/display/screen_info.h"
+ 
+@@ -46,6 +49,45 @@
+   Apply(cache_behavior);
+ }
+ 
++void ScreenMetricsEmulator::SetMobileLayoutViewport(WebViewImpl& view,
++                                                    gfx::Size size) {
++  if (mobile_layout_size_ != size) {
++    mobile_layout_size_ = size;
++    ApplyMobileLayoutPreferences(view);
++  }
++  if (!size.IsEmpty()) {
++    emulation_params_ = DeviceEmulationParams();
++    emulation_params_.view_size = size;
++    Apply(mojom::blink::DeviceEmulationCacheBehavior::kKeepCache);
++  }
++}
++
++void ScreenMetricsEmulator::ApplyMobileLayoutPreferences(
++    WebViewImpl& view) const {
++  const bool enabled = IsMobileLayoutViewport();
++  const auto& prefs = view.GetWebPreferences();
++  auto* settings = view.GetSettings();
++  settings->SetViewportEnabled(enabled || prefs.viewport_enabled);
++  settings->SetViewportMetaEnabled(enabled || prefs.viewport_meta_enabled);
++  settings->SetPrimaryPointerType(
++      enabled ? mojom::blink::PointerType::kPointerCoarseType
++              : prefs.primary_pointer_type);
++  settings->SetAvailablePointerTypes(
++      enabled
++          ? (prefs.available_pointer_types |
++             static_cast<int>(mojom::blink::PointerType::kPointerCoarseType))
++          : prefs.available_pointer_types);
++  settings->SetPrimaryHoverType(enabled ? mojom::blink::HoverType::kHoverNone
++                                        : prefs.primary_hover_type);
++  settings->SetViewportStyle(enabled ? mojom::blink::ViewportStyle::kMobile
++                                     : prefs.viewport_style);
++  settings->SetShrinksViewportContentToFit(
++      enabled || prefs.shrinks_viewport_contents_to_fit);
++  view.SetDefaultPageScaleLimits(
++      enabled ? 0.25f : prefs.default_minimum_page_scale_factor,
++      enabled ? 5.f : prefs.default_maximum_page_scale_factor);
++}
++
+ gfx::Point ScreenMetricsEmulator::ViewRectOrigin() {
+   gfx::Point widget_pos = original_view_rect().origin();
+   if (emulation_params_.view_position)
+@@ -57,6 +99,23 @@
+ 
+ void ScreenMetricsEmulator::Apply(
+     const mojom::blink::DeviceEmulationCacheBehavior& cache_behavior) {
++  if (IsMobileLayoutViewport()) {
++    const auto& size = mobile_layout_size_;
++    emulation_params_.scale =
++        MobileLayoutViewportScale(size, original_widget_size_dips_);
++    DeviceEmulationParams transform = emulation_params_;
++    transform.device_scale_factor =
++        original_screen_infos_.current().device_scale_factor;
++    frame_widget_->SetScreenMetricsEmulationParameters(
++        true, transform,
++        mojom::blink::DeviceEmulationCacheBehavior::kKeepCache);
++    frame_widget_->SetScreenRects(original_view_screen_rect_,
++                                  original_window_screen_rect_);
++    frame_widget_->SetViewportSegments({gfx::Rect(size)});
++    frame_widget_->SetScreenInfoAndSize(original_screen_infos_, size, size);
++    return;
++  }
++
+   // The WidgetScreenRect gets derived from the widget size of the main frame
+   // widget, not from the original WidgetScreenRect.
+   gfx::Size widget_size = original_widget_size_dips_;
+--- a/third_party/blink/renderer/core/frame/screen_metrics_emulator.h
++++ b/third_party/blink/renderer/core/frame/screen_metrics_emulator.h
+@@ -23,6 +23,7 @@
+ 
+ struct VisualProperties;
+ class WebFrameWidgetImpl;
++class WebViewImpl;
+ 
+ // ScreenMetricsEmulator class manages screen emulation inside a
+ // WebFrameWidgetImpl. This includes resizing, placing view on the screen at
+@@ -72,6 +73,12 @@
+       const mojom::blink::DeviceEmulationCacheBehavior& cache_behavior =
+           mojom::blink::DeviceEmulationCacheBehavior::kClearCache);
+ 
++  // Use the real window and display; fit the selected logical viewport inside
++  // the widget. An empty size returns control to the ordinary DevTools path.
++  void SetMobileLayoutViewport(WebViewImpl& view, gfx::Size size);
++  bool IsMobileLayoutViewport() const { return !mobile_layout_size_.IsEmpty(); }
++  void ApplyMobileLayoutPreferences(WebViewImpl& view) const;
++
+   void UpdateVisualProperties(const VisualProperties& visual_properties);
+ 
+   void OnUpdateScreenRects(const gfx::Rect& view_screen_rect,
+@@ -93,6 +100,7 @@
+ 
+   // Parameters as passed by `WebFrameWidgetImpl::EnableDeviceEmulation()`
+   DeviceEmulationParams emulation_params_;
++  gfx::Size mobile_layout_size_;
+ 
+   // Original values to restore back after emulation ends.
+   display::ScreenInfos original_screen_infos_;
+--- a/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
++++ b/third_party/blink/renderer/core/frame/web_frame_widget_impl.cc
+@@ -62,6 +62,7 @@
+ #include "third_party/blink/public/common/page/page_zoom.h"
+ #include "third_party/blink/public/common/thread_safe_browser_interface_broker_proxy.h"
+ #include "third_party/blink/public/common/widget/constants.h"
++#include "third_party/blink/public/common/widget/mobile_layout_viewport.h"
+ #include "third_party/blink/public/mojom/frame/intrinsic_sizing_info.mojom-blink.h"
+ #include "third_party/blink/public/mojom/frame_sinks/embedded_frame_sink.mojom-blink.h"
+ #include "third_party/blink/public/mojom/input/input_handler.mojom-blink.h"
+@@ -206,6 +207,33 @@
+ 
+ namespace {
+ 
++gfx::Size MobileLayoutForDocument(WebFrameWidgetImpl& widget) {
++  const gfx::Size size = MobileLayoutViewport();
++  if (size.IsEmpty() || !widget.ForTopMostMainFrame() ||
++      !widget.LocalRootImpl() || !widget.LocalRootImpl()->GetFrame() ||
++      widget.AutoResizeMode()) {
++    return {};
++  }
++  const Document* document = widget.LocalRootImpl()->GetFrame()->GetDocument();
++  if (!document) {
++    return {};
++  }
++  const KURL& url = document->Url();
++  if (url.ProtocolIsInHttpFamily() || url.IsLocalFile() ||
++      url.ProtocolIsData() || url.ProtocolIs("blob") || url.IsAboutBlankUrl()) {
++    return size;
++  }
++  return {};
++}
++
++ScreenMetricsEmulator* CreateScreenMetricsEmulator(WebFrameWidgetImpl& widget,
++                                                   WidgetBase& base) {
++  return MakeGarbageCollected<ScreenMetricsEmulator>(
++      &widget, base.screen_infos(), base.BlinkSpaceToFlooredDIPs(widget.Size()),
++      base.VisibleViewportSize(), base.WidgetScreenRect(),
++      base.WindowScreenRect());
++}
++
+ Element* GetElementFromDOMNodeId(DOMNodeIdType target_dom_node_id) {
+   if (target_dom_node_id.is_null()) {
+     return nullptr;
+@@ -2206,6 +2234,10 @@
+       View()->CancelPagePopup();
+     }
+ 
++    if (!DeviceEmulator() && !MobileLayoutForDocument(*this).IsEmpty()) {
++      DisableDeviceEmulation();
++    }
++
+     if (DeviceEmulator() && widget_base_ && !widget_base_->WillBeDestroyed()) {
+       DeviceEmulator()->UpdateVisualProperties(visual_properties);
+       return;
+@@ -2566,19 +2598,30 @@
+     return;
+   }
+   if (!device_emulator_) {
+-    gfx::Size size_in_dips = widget_base_->BlinkSpaceToFlooredDIPs(Size());
+-
+-    device_emulator_ = MakeGarbageCollected<ScreenMetricsEmulator>(
+-        this, widget_base_->screen_infos(), size_in_dips,
+-        widget_base_->VisibleViewportSize(), widget_base_->WidgetScreenRect(),
+-        widget_base_->WindowScreenRect());
++    device_emulator_ = CreateScreenMetricsEmulator(*this, *widget_base_);
++  }
++  if (device_emulator_->IsMobileLayoutViewport()) {
++    device_emulator_->SetMobileLayoutViewport(*View(), {});
+   }
+   device_emulator_->ChangeEmulationParams(parameters, cache_behavior);
+ }
+ 
+ void WebFrameWidgetImpl::DisableDeviceEmulation() {
+-  if (device_emulator_ && widget_base_ && !widget_base_->WillBeDestroyed()) {
+-    device_emulator_->DisableAndApply();
++  if (widget_base_ && !widget_base_->WillBeDestroyed()) {
++    const gfx::Size size = MobileLayoutForDocument(*this);
++    if (!size.IsEmpty()) {
++      if (!device_emulator_) {
++        device_emulator_ = CreateScreenMetricsEmulator(*this, *widget_base_);
++      }
++      device_emulator_->SetMobileLayoutViewport(*View(), size);
++      return;
++    }
++    if (device_emulator_) {
++      if (device_emulator_->IsMobileLayoutViewport()) {
++        device_emulator_->SetMobileLayoutViewport(*View(), {});
++      }
++      device_emulator_->DisableAndApply();
++    }
+   }
+   device_emulator_ = nullptr;
+ }
+@@ -4822,6 +4865,12 @@
+ }
+ 
+ void WebFrameWidgetImpl::DidNavigate() {
++  // The committed document is known now, before its own scripts run. A WebUI
++  // and a regular page can share a tab's cached WebPreferences.
++  if (!MobileLayoutViewport().IsEmpty() &&
++      (!DeviceEmulator() || DeviceEmulator()->IsMobileLayoutViewport())) {
++    DisableDeviceEmulation();
++  }
+   // The input handler wants to know about navigation so that it can
+   // suppress input until the newly navigated page has a committed frame.
+   // It also resets the state for UMA reporting of input arrival with respect
