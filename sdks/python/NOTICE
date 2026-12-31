@@ -1,27 +1,50 @@
 Ombra SDK and Ombra Chromium Engine
-Copyright 2026 Ombra Labs
-Required Notice: Copyright 2026 Ombra Labs (https://ombrabrowser.dev)
+Copyright 2026 Ombra Labs (https://ombrabrowser.dev)
 
 This product includes software developed at Ombra Labs
 (https://github.com/ombralabs).
 
-The "Ombra" name, the Ombra logo, and related marks are trademarks of
-Ombra Labs. The Apache License 2.0 does not grant permission to use the
-trade names, trademarks, service marks, or product names of Ombra Labs,
-except as required for reasonable and customary use in describing the
-origin of the Work and reproducing the content of this NOTICE file.
-
-Split Licensing:
-- SDK source code (sdks/), examples, documentation, and repository tooling
-  are licensed under the Apache License 2.0 (see LICENSE).
-- The Ombra Chromium browser engine (compiled builds published via GitHub
-  Releases) is NOT licensed under the Apache License 2.0. It is licensed
-  under the PolyForm Noncommercial License 1.0.0 (see LICENSE-NONCOMMERCIAL)
-  for personal and noncommercial use only. Any commercial use requires a
-  separate commercial license from Ombra Labs (admin@ombrabrowser.dev).
-- Ombra Desktop has moved to a separate repository
+License:
+- Ombra SDKs (sdks/), examples, documentation, repository tooling, and the
+  Ombra Chromium browser engine builds distributed via GitHub Releases are
+  licensed under the GNU Affero General Public License v3.0 only
+  (AGPL-3.0-only; see LICENSE).
+- A separate commercial license for closed-source, proprietary, SaaS, or OEM
+  use without AGPL-3.0 copyleft obligations is available from Ombra Labs
+  (admin@ombrabrowser.dev; see COMMERCIAL-LICENSE.md).
+- Ombra Desktop is developed in a separate repository
   (https://github.com/ombralabs/manager) under the GNU General Public License
   v3.0 only (GPL-3.0-only).
+
+Trademarks:
+The "Ombra" name, the Ombra logo, and related marks are trademarks of
+Ombra Labs. The GNU Affero General Public License v3.0 does not grant
+permission to use the trade names, trademarks, service marks, or product
+names of Ombra Labs, except as required for reasonable and customary use in
+describing the origin of the Work and reproducing the content of this NOTICE
+file.
+
+Chromium and Chrome are trademarks of Google LLC. Ombra is an independent
+Chromium-based project and is not affiliated with, sponsored by, or endorsed
+by Google LLC.
+
+Upstream and Third-Party Components:
+The Ombra Chromium engine incorporates or derives from the following
+open-source projects, each retaining its original copyright notices and
+license terms:
+- Chromium (https://www.chromium.org/) — BSD-3-Clause
+- ungoogled-chromium (https://github.com/ungoogled-software/ungoogled-chromium)
+  — BSD-3-Clause
+- fingerprint-chromium (https://github.com/adryfish/fingerprint-chromium)
+  — BSD-3-Clause
+- chromiumfish (https://github.com/arman-bd/chromiumfish) — MIT
+- cursory-rs (derived from Cursory by Vinyzu and cursory-js by JWriter20;
+  includes trajectory dataset attributions to SapiMouse and Mouse-Synthesizer,
+  and portions derived from NumPy [BSD-3-Clause / MIT] and CPython)
+  — LGPL-3.0-or-later
+
+Full third-party license notices for the Ombra Chromium engine are also
+included on chrome://credits inside the browser.
 
 Third-party dependencies added to the SDKs remain under their respective
 licenses. Their notices are recorded in the package manifest of the SDK

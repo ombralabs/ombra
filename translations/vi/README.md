@@ -949,7 +949,7 @@ Không. SDK kết nối client Playwright (hoặc Puppeteer) chính thức tới
 
 ### Ombra có miễn phí không và tôi có cần khóa bản quyền không?
 
-Mã nguồn SDK trong kho lưu trữ này là mã nguồn mở theo Giấy phép Apache 2.0. Các bản dựng engine hiện tại và trình quản lý hồ sơ cục bộ Ombra Desktop chạy hoàn toàn miễn phí và độc lập — không cần tài khoản, khóa bản quyền, mã phần cứng hay giới hạn số lượng hồ sơ. `license_key` và `OMBRA_LICENSE_KEY` chỉ cần dùng cho các bản dựng cấp phép đời cũ.
+Có. Ombra — bao gồm các SDK (`sdks/`), ví dụ, tài liệu, công cụ và các bản dựng biên dịch của engine Ombra Chromium — là mã nguồn mở theo [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`), không cần tài khoản, khóa bản quyền, mã phần cứng hay giới hạn số phiên hoặc hồ sơ. Đối với sản phẩm độc quyền, SaaS mã nguồn đóng hoặc phân phối thương mại không kèm nghĩa vụ copyleft của AGPL-3.0, Ombra Labs cung cấp [Giấy phép Thương mại](../../COMMERCIAL-LICENSE.md) riêng (`admin@ombrabrowser.dev`). Ombra Desktop là mã nguồn mở theo `GPL-3.0-only` tại [`ombralabs/manager`](https://github.com/ombralabs/manager). `license_key` và `OMBRA_LICENSE_KEY` chỉ cần dùng cho các bản dựng cấp phép đời cũ.
 
 ### Tôi có cần cài đặt Ombra Desktop để sử dụng SDK không?
 
@@ -985,7 +985,13 @@ Hướng dẫn đóng góp nằm trong [CONTRIBUTING.md](../../CONTRIBUTING.md),
 
 ## Giấy phép
 
-Mã nguồn SDK trong kho lưu trữ này được cấp phép theo [Giấy phép Apache 2.0](../../LICENSE). Ombra Desktop được phát triển riêng tại [`ombralabs/manager`](https://github.com/ombralabs/manager) theo giấy phép `GPL-3.0-only`. Giấy phép Apache 2.0 không cấp quyền đối với nhãn hiệu Ombra hay engine Ombra Chromium — xem [NOTICE](../../NOTICE) để biết thêm điều khoản về nhãn hiệu và các thành phần bên thứ ba.
+Ombra áp dụng cấp phép kép (dual-licensed):
+
+- **Mã nguồn mở (`AGPL-3.0-only`)**: các SDK (`sdks/`), ví dụ, tài liệu, công cụ và bản dựng biên dịch của engine Ombra Chromium được cấp phép theo [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`).
+- **Giấy phép Thương mại**: đối với sản phẩm độc quyền, SaaS/API mã nguồn đóng hoặc nhúng OEM không kèm nghĩa vụ copyleft của AGPL-3.0, hãy đăng ký giấy phép thương mại riêng từ Ombra Labs (`admin@ombrabrowser.dev`) — xem [COMMERCIAL-LICENSE.md](../../COMMERCIAL-LICENSE.md).
+- **Ombra Desktop**: được phát triển riêng tại [`ombralabs/manager`](https://github.com/ombralabs/manager) theo GNU General Public License v3.0 only (`GPL-3.0-only`).
+
+Xem [NOTICE](../../NOTICE) để biết thông báo về nhãn hiệu và thành phần bên thứ ba, và [CLA.md](../../CLA.md) cho thỏa thuận cộng tác viên.
 
 ## Liên kết
 

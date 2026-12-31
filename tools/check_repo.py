@@ -25,7 +25,8 @@ REQUIRED_ROOT_FILES = [
     "README.md",
     "translations/ru/README.md",
     "LICENSE",
-    "LICENSE-NONCOMMERCIAL",
+    "COMMERCIAL-LICENSE.md",
+    "CLA.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
     "CODE_OF_CONDUCT.md",
@@ -107,14 +108,31 @@ def check_root_files() -> None:
         if not (ROOT / name).exists():
             error("missing required file: %s" % name)
 
-    license_text = (ROOT / "LICENSE").read_text(encoding="utf-8") if (ROOT / "LICENSE").exists() else ""
-    if "Apache License" not in license_text:
-        error("LICENSE does not look like the Apache License, Version 2.0")
+    if (ROOT / "LICENSE-NONCOMMERCIAL").exists():
+        error("legacy LICENSE-NONCOMMERCIAL must be removed; the repository is licensed under AGPL-3.0-only")
 
-    nc_path = ROOT / "LICENSE-NONCOMMERCIAL"
-    nc_text = nc_path.read_text(encoding="utf-8") if nc_path.exists() else ""
-    if "PolyForm Noncommercial License 1.0.0" not in nc_text:
-        error("LICENSE-NONCOMMERCIAL does not look like the PolyForm Noncommercial License 1.0.0")
+    license_path = ROOT / "LICENSE"
+    license_text = license_path.read_text(encoding="utf-8") if license_path.exists() else ""
+    if (
+        "GNU AFFERO GENERAL PUBLIC LICENSE" not in license_text
+        or "Version 3, 19 November 2007" not in license_text
+    ):
+        error("LICENSE does not look like the GNU Affero General Public License v3.0 (AGPL-3.0-only)")
+
+    notice_path = ROOT / "NOTICE"
+    notice_text = notice_path.read_text(encoding="utf-8") if notice_path.exists() else ""
+    for sdk_dir in ("sdks/python", "sdks/node", "sdks/dotnet"):
+        sdk_license = ROOT / sdk_dir / "LICENSE"
+        if not sdk_license.exists():
+            error("missing required file: %s/LICENSE" % sdk_dir)
+        elif license_text and sdk_license.read_text(encoding="utf-8") != license_text:
+            error("%s/LICENSE differs from root LICENSE" % sdk_dir)
+
+        sdk_notice = ROOT / sdk_dir / "NOTICE"
+        if not sdk_notice.exists():
+            error("missing required file: %s/NOTICE" % sdk_dir)
+        elif notice_text and sdk_notice.read_text(encoding="utf-8") != notice_text:
+            error("%s/NOTICE differs from root NOTICE" % sdk_dir)
 
 
 def check_manifest(manifest: Dict) -> None:

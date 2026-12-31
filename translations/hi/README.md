@@ -948,7 +948,7 @@ for _ in range(15):
 
 ### क्या Ombra मुफ़्त है, और क्या मुझे लाइसेंस कुंजी की आवश्यकता है?
 
-इस रिपॉज़िटरी में SDK का सोर्स कोड Apache License 2.0 के अंतर्गत ओपन सोर्स है। वर्तमान इंजन बिल्ड तथा लोकल Ombra Desktop प्रोफ़ाइल मैनेजर मुफ़्त और स्वायत्त रूप से चलते हैं — बिना किसी खाते, लाइसेंस कुंजी, हार्डवेयर ID या प्रोफ़ाइल संख्या सीमा के। `license_key` और `OMBRA_LICENSE_KEY` की आवश्यकता केवल पुराने लाइसेंस वाले बिल्ड के लिए होती है।
+हाँ। Ombra — जिसमें SDK (`sdks/`), उदाहरण, दस्तावेज़, टूलिंग और Ombra Chromium इंजन के कंपाइल्ड बिल्ड शामिल हैं — [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`) के अंतर्गत ओपन सोर्स है, बिना किसी खाते, लाइसेंस कुंजी, हार्डवेयर ID या सेशन/प्रोफ़ाइल संख्या सीमा के। AGPL-3.0 की copyleft शर्तों के बिना प्रोप्राइटरी उत्पादों, क्लोज़्ड-सोर्स SaaS या कमर्शियल वितरण के लिए Ombra Labs से अलग [कमर्शियल लाइसेंस](../../COMMERCIAL-LICENSE.md) उपलब्ध है (`admin@ombrabrowser.dev`)। Ombra Desktop [`ombralabs/manager`](https://github.com/ombralabs/manager) में `GPL-3.0-only` के अंतर्गत ओपन सोर्स है। `license_key` और `OMBRA_LICENSE_KEY` की आवश्यकता केवल पुराने लाइसेंस वाले बिल्ड के लिए होती है।
 
 ### क्या SDK का उपयोग करने के लिए Ombra Desktop इंस्टॉल करना ज़रूरी है?
 
@@ -984,7 +984,13 @@ Ombra अधिकृत ऑटोमेशन, QA परीक्षण, मॉ
 
 ## लाइसेंस
 
-इस रिपॉज़िटरी में SDK का सोर्स कोड [Apache License 2.0](../../LICENSE) के अंतर्गत लाइसेंस प्राप्त है। Ombra Desktop को [`ombralabs/manager`](https://github.com/ombralabs/manager) में `GPL-3.0-only` के अंतर्गत अलग से विकसित किया जाता है। Apache License 2.0 Ombra ट्रेडमार्क या Ombra Chromium इंजन पर कोई अधिकार नहीं देता — ट्रेडमार्क और थर्ड-पार्टी शर्तों के लिए [NOTICE](../../NOTICE) देखें।
+Ombra ड्यूल-लाइसेंस के अंतर्गत उपलब्ध है:
+
+- **ओपन सोर्स (`AGPL-3.0-only`)**: SDK (`sdks/`), उदाहरण, दस्तावेज़, टूलिंग और कंपाइल्ड Ombra Chromium इंजन बिल्ड [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`) के अंतर्गत लाइसेंस प्राप्त हैं।
+- **कमर्शियल लाइसेंस**: AGPL-3.0 copyleft दायित्वों के बिना प्रोप्राइटरी उत्पादों, क्लोज़्ड-सोर्स SaaS/API या OEM एम्बेडिंग के लिए Ombra Labs (`admin@ombrabrowser.dev`) से अलग कमर्शियल लाइसेंस प्राप्त करें — देखें [COMMERCIAL-LICENSE.md](../../COMMERCIAL-LICENSE.md)।
+- **Ombra Desktop**: [`ombralabs/manager`](https://github.com/ombralabs/manager) में GNU General Public License v3.0 only (`GPL-3.0-only`) के अंतर्गत अलग से विकसित किया जाता है।
+
+ट्रेडमार्क और थर्ड-पार्टी विवरण के लिए [NOTICE](../../NOTICE) तथा योगदानकर्ता अनुबंध के लिए [CLA.md](../../CLA.md) देखें।
 
 ## लिंक
 

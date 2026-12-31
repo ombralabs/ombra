@@ -950,7 +950,7 @@ for _ in range(15):
 
 ### Бесплатен ли Ombra и нужен ли лицензионный ключ?
 
-Исходный код SDK в этом репозитории (`sdks/`) открыт под лицензией [Apache 2.0](../../LICENSE). Скомпилированные сборки движка Ombra Chromium бесплатны для личного и некоммерческого использования по лицензии [PolyForm Noncommercial License 1.0.0](../../LICENSE-NONCOMMERCIAL) — без аккаунта, аппаратного ID и лимита на число профилей; для коммерческого использования движка требуется отдельная коммерческая лицензия Ombra Labs (`admin@ombrabrowser.dev`). Ombra Desktop открыт под лицензией `GPL-3.0-only` в [`ombralabs/manager`](https://github.com/ombralabs/manager). Параметр `license_key` и `OMBRA_LICENSE_KEY` нужны только для старых лицензируемых сборок.
+Да. Ombra — включая SDK (`sdks/`), примеры, документацию, инструменты и скомпилированные сборки движка Ombra Chromium — распространяется с открытым исходным кодом под лицензией [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`) без аккаунта, лицензионного ключа, аппаратного ID и лимитов на число сессий или профилей. Для закрытых коммерческих продуктов, проприетарного SaaS/API или OEM-встраивания без copyleft-обязательств AGPL-3.0 доступна отдельная [коммерческая лицензия](../../COMMERCIAL-LICENSE.md) Ombra Labs (`admin@ombrabrowser.dev`). Ombra Desktop открыт под лицензией `GPL-3.0-only` в [`ombralabs/manager`](https://github.com/ombralabs/manager). Параметр `license_key` и `OMBRA_LICENSE_KEY` нужны только для старых лицензируемых сборок.
 
 ### Нужно ли устанавливать Ombra Desktop для работы с SDK?
 
@@ -978,7 +978,7 @@ Ombra предназначен для авторизованной автома�
 
 ## Участие
 
-Порядок внесения изменений описан в [CONTRIBUTING.md](../../CONTRIBUTING.md), правила сообщества — в [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md), а инструкции по SDK — в [sdks/README.md](../../sdks/README.md).
+Порядок внесения изменений описан в [CONTRIBUTING.md](../../CONTRIBUTING.md), соглашение контрибьютора — в [CLA.md](../../CLA.md), правила сообщества — в [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md), а инструкции по SDK — в [sdks/README.md](../../sdks/README.md).
 
 - Перед добавлением нового параметра запуска обновите [контракт SDK](../../docs/sdk-contract.md) и [схемы](../../AGENTS.md#sdk-launch-options-and-binary-info-schemas).
 - При изменении поведения SDK обновите реализацию, тесты и общие кейсы в [conformance](../../AGENTS.md#sdk-conformance-and-stealth-invariants).
@@ -986,13 +986,13 @@ Ombra предназначен для авторизованной автома�
 
 ## Лицензия
 
-В этом репозитории используется раздельное лицензирование:
+В Ombra используется двойное лицензирование:
 
-- **SDK (`sdks/`), документация, примеры и инструменты**: [Apache License 2.0](../../LICENSE).
-- **Бинарные сборки движка Ombra Chromium**: [PolyForm Noncommercial License 1.0.0](../../LICENSE-NONCOMMERCIAL) — бесплатно только для личного и некоммерческого использования. Коммерческое использование требует отдельной коммерческой лицензии Ombra Labs (`admin@ombrabrowser.dev`).
+- **Open Source (`AGPL-3.0-only`)**: SDK (`sdks/`), документация, примеры, инструменты и скомпилированные сборки движка Ombra Chromium лицензированы под [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`).
+- **Коммерческая лицензия**: для закрытых продуктов, проприетарного SaaS/API или OEM-встраивания без copyleft-обязательств AGPL-3.0 доступна отдельная коммерческая лицензия Ombra Labs (`admin@ombrabrowser.dev`) — см. [COMMERCIAL-LICENSE.md](../../COMMERCIAL-LICENSE.md).
 - **Ombra Desktop**: развивается отдельно в [`ombralabs/manager`](https://github.com/ombralabs/manager) под лицензией GNU General Public License v3.0 only (`GPL-3.0-only`).
 
-Подробности о товарных знаках и сторонних компонентах приведены в [NOTICE](../../NOTICE).
+Подробности о товарных знаках и сторонних upstream-компонентах приведены в [NOTICE](../../NOTICE), а условия участия контрибьюторов — в [CLA.md](../../CLA.md).
 
 ## Ссылки
 

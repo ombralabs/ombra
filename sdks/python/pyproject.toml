@@ -7,7 +7,7 @@ name = "ombrabrowser"
 dynamic = ["version"]
 description = "Python SDK for Ombra stealth Chromium — drop-in Playwright launcher over CDP."
 readme = "README.md"
-license = "Apache-2.0"
+license = "AGPL-3.0-only"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.10"
 authors = [

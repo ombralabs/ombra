@@ -88,4 +88,6 @@ Use the pull request template. Keep the diff focused; do not reformat unrelated 
 
 ## License
 
-Contributions to the SDKs, docs, examples, and tooling in this repository are licensed under the [Apache License 2.0](LICENSE), without a separate contributor license agreement. Ombra Desktop has moved to [`ombralabs/manager`](https://github.com/ombralabs/manager) under `GPL-3.0-only`. See [NOTICE](NOTICE). You retain copyright to your work.
+This repository is dual-licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`) and a separate [Commercial License](COMMERCIAL-LICENSE.md).
+
+Because Ombra Labs offers both `AGPL-3.0-only` and commercial licenses, contributors must accept the [Ombra Labs Contributor License Agreement (CLA)](CLA.md) before a pull request can be merged. You retain full copyright ownership of your work. Ombra Desktop has moved to [`ombralabs/manager`](https://github.com/ombralabs/manager) under `GPL-3.0-only`. See [NOTICE](NOTICE) for trademark and third-party attributions.

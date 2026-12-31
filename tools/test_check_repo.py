@@ -75,6 +75,36 @@ class MarkdownAnchorTests(unittest.TestCase):
                 ],
             )
 
+    def test_root_license_checks_agpl_and_sdk_parity(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            check_repo.ROOT = root
+            for rel_path in check_repo.REQUIRED_ROOT_FILES:
+                target = root / rel_path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("placeholder\n", encoding="utf-8")
+
+            agpl = "GNU AFFERO GENERAL PUBLIC LICENSE\nVersion 3, 19 November 2007\n"
+            notice = "Ombra NOTICE\n"
+            (root / "LICENSE").write_text(agpl, encoding="utf-8")
+            (root / "NOTICE").write_text(notice, encoding="utf-8")
+            for sdk_dir in ("sdks/python", "sdks/node", "sdks/dotnet"):
+                (root / sdk_dir).mkdir(parents=True, exist_ok=True)
+                (root / sdk_dir / "LICENSE").write_text(agpl, encoding="utf-8")
+                (root / sdk_dir / "NOTICE").write_text(notice, encoding="utf-8")
+
+            check_repo.check_root_files()
+            self.assertEqual(check_repo.errors, [])
+
+            (root / "LICENSE-NONCOMMERCIAL").write_text("PolyForm\n", encoding="utf-8")
+            (root / "sdks/node/LICENSE").write_text("Apache License\n", encoding="utf-8")
+            check_repo.check_root_files()
+            self.assertIn(
+                "legacy LICENSE-NONCOMMERCIAL must be removed; the repository is licensed under AGPL-3.0-only",
+                check_repo.errors,
+            )
+            self.assertIn("sdks/node/LICENSE differs from root LICENSE", check_repo.errors)
+
 
 if __name__ == "__main__":
     unittest.main()

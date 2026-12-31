@@ -949,7 +949,7 @@ for _ in range(15):
 
 ### តើ Ombra ឥតគិតថ្លៃដែរឬទេ ហើយតើខ្ញុំត្រូវការកូនសោអាជ្ញាបណ្ណឬ?
 
-កូដប្រភព SDK នៅក្នុងឃ្លាំងកូដនេះគឺជាប្រភពបើកចំហក្រោម Apache License 2.0។ កំណែស្ថាបនាម៉ាស៊ីនបច្ចុប្បន្ន និងកម្មវិធីគ្រប់គ្រងប្រវត្តិរូបក្នុងម៉ាស៊ីន Ombra Desktop ដំណើរការដោយឥតគិតថ្លៃ និងឯករាជ្យ — ដោយគ្មានគណនី កូនសោអាជ្ញាបណ្ណ លេខសម្គាល់ផ្នែករឹង ឬដែនកំណត់ចំនួនប្រវត្តិរូបឡើយ។ `license_key` និង `OMBRA_LICENSE_KEY` ត្រូវការតែសម្រាប់កំណែស្ថាបនាចាស់ៗដែលមានអាជ្ញាបណ្ណប៉ុណ្ណោះ។
+បាទ/ចាស។ Ombra — រួមទាំង SDK (`sdks/`), ឧទាហរណ៍, ឯកសារ, ឧបករណ៍ និងកំណែស្ថាបនាម៉ាស៊ីន Ombra Chromium ដែលបានចងក្រង — គឺជាប្រភពបើកចំហក្រោម [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`) ដោយគ្មានគណនី កូនសោអាជ្ញាបណ្ណ លេខសម្គាល់ផ្នែករឹង ឬដែនកំណត់ចំនួនវគ្គ/ប្រវត្តិរូបឡើយ។ សម្រាប់ផលិតផលកម្មសិទ្ធិ SaaS កូដបិទ ឬការចែកចាយពាណិជ្ជកម្មដោយគ្មានកាតព្វកិច្ច copyleft របស់ AGPL-3.0 មាន [អាជ្ញាបណ្ណពាណិជ្ជកម្ម](../../COMMERCIAL-LICENSE.md) ដាច់ដោយឡែកពី Ombra Labs (`admin@ombrabrowser.dev`)។ Ombra Desktop គឺជាប្រភពបើកចំហក្រោម `GPL-3.0-only` នៅក្នុង [`ombralabs/manager`](https://github.com/ombralabs/manager)។ `license_key` និង `OMBRA_LICENSE_KEY` ត្រូវការតែសម្រាប់កំណែស្ថាបនាចាស់ៗដែលមានអាជ្ញាបណ្ណប៉ុណ្ណោះ។
 
 ### តើខ្ញុំត្រូវដំឡើង Ombra Desktop ដើម្បីប្រើ SDK ដែរឬទេ?
 
@@ -985,7 +985,13 @@ Ombra ត្រូវបានបង្កើតឡើងសម្រាប់�
 
 ## អាជ្ញាបណ្ណ
 
-កូដប្រភព SDK នៅក្នុងឃ្លាំងកូដនេះត្រូវបានផ្តល់អាជ្ញាបណ្ណក្រោម [Apache License 2.0](../../LICENSE)។ Ombra Desktop ត្រូវបានអភិវឌ្ឍដាច់ដោយឡែកក្នុង [`ombralabs/manager`](https://github.com/ombralabs/manager) ក្រោម `GPL-3.0-only`។ Apache License 2.0 មិនផ្តល់សិទ្ធិលើពាណិជ្ជសញ្ញារបស់ Ombra ឬម៉ាស៊ីន Ombra Chromium ទេ — សូមមើល [NOTICE](../../NOTICE) សម្រាប់លក្ខខណ្ឌពាណិជ្ជសញ្ញា និងភាគីទីបី។
+Ombra ប្រើប្រាស់អាជ្ញាបណ្ណទ្វេ (dual-licensed)៖
+
+- **ប្រភពបើកចំហ (`AGPL-3.0-only`)**៖ SDK (`sdks/`), ឧទាហរណ៍, ឯកសារ, ឧបករណ៍ និងកំណែស្ថាបនាម៉ាស៊ីន Ombra Chromium ត្រូវបានផ្តល់អាជ្ញាបណ្ណក្រោម [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`)។
+- **អាជ្ញាបណ្ណពាណិជ្ជកម្ម**៖ សម្រាប់ផលិតផលកម្មសិទ្ធិ SaaS/API កូដបិទ ឬការបញ្ចូល OEM ដោយគ្មានកាតព្វកិច្ច copyleft របស់ AGPL-3.0 សូមទទួលយកអាជ្ញាបណ្ណពាណិជ្ជកម្មដាច់ដោយឡែកពី Ombra Labs (`admin@ombrabrowser.dev`) — សូមមើល [COMMERCIAL-LICENSE.md](../../COMMERCIAL-LICENSE.md)។
+- **Ombra Desktop**៖ ត្រូវបានអភិវឌ្ឍដាច់ដោយឡែកក្នុង [`ombralabs/manager`](https://github.com/ombralabs/manager) ក្រោម GNU General Public License v3.0 only (`GPL-3.0-only`)។
+
+សូមមើល [NOTICE](../../NOTICE) សម្រាប់លក្ខខណ្ឌពាណិជ្ជសញ្ញា និងភាគីទីបី និង [CLA.md](../../CLA.md) សម្រាប់កិច្ចព្រមព្រៀងអ្នករួមចំណែក។
 
 ## តំណភ្ជាប់
 
