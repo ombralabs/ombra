@@ -164,13 +164,13 @@ Jalankan secara lokal: `node checks/benchmark/run.mjs --headless --runs 5` (tamb
 |---|:---:|:---:|:---:|:---:|:---:|
 | **Mesin** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
 | **Patch kode C++** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
-| **100% open source** | ✅ `AGPL-3.0` | ❌ Tertutup | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **100% open source** | ✅ AGPL | ❌ Tertutup | ✅ MPL | ✅ Apache | ✅ MIT |
 | **Tanpa kunci / batas** | ✅ | ❌ | ✅ | ✅ | ✅ |
-| **Playwright & Puppeteer resmi** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
-| **`seed` konsisten** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **`humanize` bawaan** | ✅ Native | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
-| **Relay proxy berautentikasi** | ✅ | ⚠️ Sebagian | ❌ | ❌ | ❌ |
-| **Manajer GUI offline** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
+| **Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Seed konsisten** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Humanize bawaan** | ✅ Native | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Relay proxy auth** | ✅ | ⚠️ Sebagian | ❌ | ❌ | ❌ |
+| **Manajer GUI profil** | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ## SDK dan ekosistem
 

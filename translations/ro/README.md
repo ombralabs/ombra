@@ -163,14 +163,14 @@ Rulare locală: `node checks/benchmark/run.mjs --headless --runs 5` (adaugă `--
 | | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
 |---|:---:|:---:|:---:|:---:|:---:|
 | **Motor** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
-| **Patch-uri sursă C++** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
-| **100% open source** | ✅ `AGPL-3.0` | ❌ Închis | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **Patch-uri C++** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% open source** | ✅ AGPL | ❌ Închis | ✅ MPL | ✅ Apache | ✅ MIT |
 | **Fără chei sau limite** | ✅ | ❌ | ✅ | ✅ | ✅ |
-| **Playwright și Puppeteer oficiale** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
-| **`seed` coerent** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **`humanize` nativ** | ✅ Integrat | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
-| **Releu proxy cu auth** | ✅ | ⚠️ Parțial | ❌ | ❌ | ❌ |
-| **Manager GUI offline** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
+| **Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Seed coerent** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Humanize nativ** | ✅ Integrat | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Releu proxy auth** | ✅ | ⚠️ Parțial | ❌ | ❌ | ❌ |
+| **Manager GUI profiluri** | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ## SDK-uri și ecosistem
 

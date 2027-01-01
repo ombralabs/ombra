@@ -164,13 +164,13 @@ Executar localmente: `node checks/benchmark/run.mjs --headless --runs 5` (adicio
 |---|:---:|:---:|:---:|:---:|:---:|
 | **Motor** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
 | **Patches em C++** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
-| **100% código aberto** | ✅ `AGPL-3.0` | ❌ Fechado | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **100% código aberto** | ✅ AGPL | ❌ Fechado | ✅ MPL | ✅ Apache | ✅ MIT |
 | **Sem chaves ou limites** | ✅ | ❌ | ✅ | ✅ | ✅ |
-| **Playwright e Puppeteer oficiais** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
-| **`seed` coerente** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **`humanize` nativo** | ✅ No motor | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
-| **Relay de proxy com auth** | ✅ | ⚠️ Parcial | ❌ | ❌ | ❌ |
-| **Gerenciador GUI offline** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
+| **Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Seed coerente** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Humanize nativo** | ✅ No motor | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Relay de proxy auth** | ✅ | ⚠️ Parcial | ❌ | ❌ | ❌ |
+| **Gerenciador GUI** | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ## SDKs e ecossistema
 

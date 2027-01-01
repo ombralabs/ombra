@@ -164,13 +164,13 @@ Patakbuhin nang lokal: `node checks/benchmark/run.mjs --headless --runs 5` (idag
 |---|:---:|:---:|:---:|:---:|:---:|
 | **Engine** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
 | **Mga patch sa C++** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
-| **100% open source** | ✅ `AGPL-3.0` | ❌ Sarado | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
-| **Walang susi o limit** | ✅ | ❌ | ✅ | ✅ | ✅ |
-| **Opisyal na Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
-| **Magkatugmang `seed`** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **In-browser `humanize`** | ✅ Native | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **100% open source** | ✅ AGPL | ❌ Sarado | ✅ MPL | ✅ Apache | ✅ MIT |
+| **Walang susi / limit** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Magkatugmang seed** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **In-browser humanize** | ✅ Native | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
 | **Proxy auth relay** | ✅ | ⚠️ Bahagya | ❌ | ❌ | ❌ |
-| **Offline GUI manager** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
+| **GUI profile manager** | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ## Mga SDK at ecosystem
 

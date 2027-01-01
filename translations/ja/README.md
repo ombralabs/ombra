@@ -163,14 +163,14 @@ Ombra には、トランスポート（`L0`）、アイデンティティ（`L1`
 | | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
 |---|:---:|:---:|:---:|:---:|:---:|
 | **エンジン** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
-| **C++ ソースパッチ** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
-| **100% オープンソース** | ✅ `AGPL-3.0` | ❌ 非公開バイナリ | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
-| **キー・回数制限なし** | ✅ | ❌ | ✅ | ✅ | ✅ |
-| **公式 Playwright / Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ フォーク | ⚠️ Playwright |
-| **一貫した `seed`** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **ブラウザ内蔵 `humanize`** | ✅ ネイティブ | ⚠️ ラッパー | ⚠️ ヘルパー | ❌ | ❌ |
+| **C++ パッチ** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% OSS** | ✅ AGPL | ❌ 非公開 | ✅ MPL | ✅ Apache | ✅ MIT |
+| **キー・制限なし** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **Playwright / Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ フォーク | ⚠️ Playwright |
+| **一貫した seed** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **内蔵 humanize** | ✅ ネイティブ | ⚠️ ラッパー | ⚠️ ヘルパー | ❌ | ❌ |
 | **認証プロキシ中継** | ✅ | ⚠️ 一部 | ❌ | ❌ | ❌ |
-| **オフライン GUI マネージャー** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
+| **GUI プロファイル管理** | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ## SDK とエコシステム
 

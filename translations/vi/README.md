@@ -164,13 +164,13 @@ Chạy cục bộ: `node checks/benchmark/run.mjs --headless --runs 5` (thêm `-
 |---|:---:|:---:|:---:|:---:|:---:|
 | **Nhân trình duyệt** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
 | **Vá mã nguồn C++** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
-| **100% mã nguồn mở** | ✅ `AGPL-3.0` | ❌ Đóng | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **100% mã nguồn mở** | ✅ AGPL | ❌ Đóng | ✅ MPL | ✅ Apache | ✅ MIT |
 | **Không khóa / giới hạn** | ✅ | ❌ | ✅ | ✅ | ✅ |
-| **Playwright & Puppeteer chính thức** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
-| **`seed` nhất quán** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **`humanize` trong trình duyệt** | ✅ Tích hợp | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
-| **Relay proxy có xác thực** | ✅ | ⚠️ Một phần | ❌ | ❌ | ❌ |
-| **Trình quản lý GUI ngoại tuyến** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
+| **Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Seed nhất quán** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Humanize tích hợp** | ✅ Tích hợp | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Relay proxy auth** | ✅ | ⚠️ Một phần | ❌ | ❌ | ❌ |
+| **Trình quản lý GUI** | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ## SDK và hệ sinh thái
 

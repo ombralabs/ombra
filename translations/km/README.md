@@ -164,13 +164,13 @@ Ombra ភ្ជាប់មកជាមួយឈុតផ្ទៀងផ្ទ�
 |---|:---:|:---:|:---:|:---:|:---:|
 | **ម៉ាស៊ីន** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
 | **កែប្រែកូដ C++** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
-| **កូដបើកចំហ 100%** | ✅ `AGPL-3.0` | ❌ បិទជិត | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **កូដបើកចំហ 100%** | ✅ AGPL | ❌ បិទជិត | ✅ MPL | ✅ Apache | ✅ MIT |
 | **គ្មានសោ ឬដែនកំណត់** | ✅ | ❌ | ✅ | ✅ | ✅ |
-| **Playwright & Puppeteer ផ្លូវការ** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
-| **`seed` ស្របគ្នា** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **`humanize` ក្នុងកម្មវិធីរុករក** | ✅ ដើម | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Seed ស្របគ្នា** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Humanize ក្នុងកម្មវិធីរុករក** | ✅ ដើម | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
 | **Proxy auth relay** | ✅ | ⚠️ ខ្លះៗ | ❌ | ❌ | ❌ |
-| **កម្មវិធីគ្រប់គ្រង GUI ក្រៅបណ្តាញ** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
+| **កម្មវិធីគ្រប់គ្រង GUI** | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ## SDK និងប្រព័ន្ធអេកូឡូស៊ី
 

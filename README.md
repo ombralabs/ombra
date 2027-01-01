@@ -164,13 +164,13 @@ Run locally: `node checks/benchmark/run.mjs --headless --runs 5` (add `--externa
 |---|:---:|:---:|:---:|:---:|:---:|
 | **Engine** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
 | **C++ source patches** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
-| **100% open source** | ✅ `AGPL-3.0` | ❌ Closed binary | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **100% open source** | ✅ AGPL | ❌ Closed | ✅ MPL | ✅ Apache | ✅ MIT |
 | **No keys or limits** | ✅ | ❌ | ✅ | ✅ | ✅ |
-| **Official Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
-| **Coherent `seed`** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **In-browser `humanize`** | ✅ Native | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Coherent seed** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **In-browser humanize** | ✅ Native | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
 | **Proxy auth relay** | ✅ | ⚠️ Partial | ❌ | ❌ | ❌ |
-| **Offline GUI manager** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
+| **GUI profile manager** | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ## SDKs and ecosystem
 

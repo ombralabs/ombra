@@ -163,14 +163,14 @@ Yerel olarak çalıştırın: `node checks/benchmark/run.mjs --headless --runs 5
 | | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
 |---|:---:|:---:|:---:|:---:|:---:|
 | **Motor** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
-| **C++ kaynak yamaları** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
-| **%100 açık kaynak** | ✅ `AGPL-3.0` | ❌ Kapalı | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **C++ yamaları** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **%100 açık kaynak** | ✅ AGPL | ❌ Kapalı | ✅ MPL | ✅ Apache | ✅ MIT |
 | **Anahtar / limit yok** | ✅ | ❌ | ✅ | ✅ | ✅ |
-| **Resmi Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
-| **Tutarlı `seed`** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **Tarayıcı içi `humanize`** | ✅ Yerel | ⚠️ Wrapper | ⚠️ Yardımcı | ❌ | ❌ |
+| **Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Tutarlı seed** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Yerel humanize** | ✅ Yerel | ⚠️ Wrapper | ⚠️ Yardımcı | ❌ | ❌ |
 | **Proxy kimlik rölesi** | ✅ | ⚠️ Kısmi | ❌ | ❌ | ❌ |
-| **Çevrimdışı GUI yöneticisi** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
+| **GUI profil yöneticisi** | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ## SDK ve ekosistem
 

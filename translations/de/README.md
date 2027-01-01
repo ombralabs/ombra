@@ -163,14 +163,14 @@ Lokal ausführen: `node checks/benchmark/run.mjs --headless --runs 5` (mit `--ex
 | | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
 |---|:---:|:---:|:---:|:---:|:---:|
 | **Engine** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
-| **C++-Quellcode-Patches** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
-| **100 % Open Source** | ✅ `AGPL-3.0` | ❌ Geschlossen | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **C++-Patches** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100 % Open Source** | ✅ AGPL | ❌ Geschlossen | ✅ MPL | ✅ Apache | ✅ MIT |
 | **Ohne Schlüssel / Limits** | ✅ | ❌ | ✅ | ✅ | ✅ |
-| **Offizielles Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
-| **Kohärenter `seed`** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **Natives `humanize`** | ✅ Im Browser | ⚠️ Wrapper | ⚠️ Helfer | ❌ | ❌ |
+| **Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Kohärenter Seed** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Natives Humanize** | ✅ Im Browser | ⚠️ Wrapper | ⚠️ Helfer | ❌ | ❌ |
 | **Proxy-Auth-Relay** | ✅ | ⚠️ Teilweise | ❌ | ❌ | ❌ |
-| **Offline-GUI-Manager** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
+| **GUI-Profilmanager** | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ## SDKs und Ökosystem
 

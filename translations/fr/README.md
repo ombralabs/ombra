@@ -163,14 +163,14 @@ Exécution locale : `node checks/benchmark/run.mjs --headless --runs 5` (ajoutez
 | | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
 |---|:---:|:---:|:---:|:---:|:---:|
 | **Moteur** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
-| **Patchs C++ source** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
-| **100 % open source** | ✅ `AGPL-3.0` | ❌ Fermé | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **Patchs C++** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100 % open source** | ✅ AGPL | ❌ Fermé | ✅ MPL | ✅ Apache | ✅ MIT |
 | **Sans clé ni limite** | ✅ | ❌ | ✅ | ✅ | ✅ |
-| **Playwright & Puppeteer officiels** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
-| **`seed` cohérent** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **`humanize` natif** | ✅ Intégré | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
-| **Relais proxy authentifié** | ✅ | ⚠️ Partiel | ❌ | ❌ | ❌ |
-| **Gestionnaire GUI hors ligne** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
+| **Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Seed cohérent** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Humanize natif** | ✅ Intégré | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Relais proxy auth** | ✅ | ⚠️ Partiel | ❌ | ❌ | ❌ |
+| **Gestionnaire GUI** | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ## SDK et écosystème
 

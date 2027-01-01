@@ -163,14 +163,14 @@ Ombra는 전송(`L0`), 신원(`L1`), 핑거프린트 탐지기(`L2`: CreepJS, Fi
 | | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
 |---|:---:|:---:|:---:|:---:|:---:|
 | **엔진** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
-| **C++ 소스 패치** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
-| **100% 오픈소스** | ✅ `AGPL-3.0` | ❌ 비공개 바이너리 | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
-| **키 / 세션 제한 없음** | ✅ | ❌ | ✅ | ✅ | ✅ |
-| **공식 Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ 포크 | ⚠️ Playwright |
-| **일관된 `seed`** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **브라우저 내장 `humanize`** | ✅ 네이티브 | ⚠️ 래퍼 | ⚠️ 헬퍼 | ❌ | ❌ |
+| **C++ 패치** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% 오픈소스** | ✅ AGPL | ❌ 비공개 | ✅ MPL | ✅ Apache | ✅ MIT |
+| **키 / 제한 없음** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ 포크 | ⚠️ Playwright |
+| **일관된 seed** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **내장 humanize** | ✅ 네이티브 | ⚠️ 래퍼 | ⚠️ 헬퍼 | ❌ | ❌ |
 | **인증 프록시 릴레이** | ✅ | ⚠️ 부분 | ❌ | ❌ | ❌ |
-| **오프라인 GUI 관리자** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
+| **GUI 프로필 관리자** | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ## SDK 및 생태계
 
