@@ -36,6 +36,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 - The contract requires SHA-256 verification before launch, a loopback-only CDP port, and no proxy credentials or license keys in the process command line.
 
+## [SDKs 0.3.0] — 2027-01-01
+
+Python `ombrabrowser`, Node.js `@ombralabs/sdk`, and .NET `Ombra` target
+contract `0.2.0` (`>=0.2,<0.3`) and engine range `>=151.0.7922.108` with no
+upper major cap. The default Chromium family is `159.0.8154.58`; the current
+verified engine release is `159.0.8154.58-3`.
+
+### Added
+
+- Open-sourced the complete Chromium `159.0.8154.58` stealth patch series (`patch/`), Rust humanize and CDP captcha-event crates (`patch/crates/`), branding assets, GN configs, patch verification tooling (`patch/scripts/verify_patches.py`), and `cursory-rs/` (`LGPL-3.0-or-later`) in this repository.
+
+### Changed
+
+- Relicensed all SDK packages (`ombrabrowser`, `@ombralabs/sdk`, `Ombra`), repository sources, and Ombra Chromium engine builds to **GNU Affero General Public License v3.0 only (`AGPL-3.0-only`)** with an optional commercial license (`COMMERCIAL-LICENSE.md`) and contributor license agreement (`CLA.md`).
+
+### Fixed
+
+- Unified SOCKS5 credential length and proxy host validation across Python, Node.js, and .NET SDKs.
+- Fixed Windows CI skip guard on the POSIX fake-engine launch test in `sdks/dotnet/tests/Ombra.Tests`.
+
 ## [SDKs 0.2.3] — 2026-12-12
 
 Python `ombrabrowser`, Node.js `@ombralabs/sdk`, and .NET `Ombra` target
