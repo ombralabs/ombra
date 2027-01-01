@@ -59,6 +59,10 @@
 Nu este o colecție de flag-uri de lansare și nici o injecție JavaScript aplicată peste pagină. Este un browser Chromium real, complet open-source (<code>AGPL-3.0-only</code>), cu patch-uri de amprentă compilate în codul sursă C++ și intrare umanizată care rulează în interiorul procesului browserului. Înlocuitor direct de lansare pentru Playwright și Puppeteer oficial prin CDP local — fără chei de licență, fără conturi, fără limite de sesiuni.
 </td></tr></table>
 
+<p align="center">
+<img src="../../assets/demo.gif" width="820" alt="Ombra — live Playwright drop-in with native humanized input and L0-L5 stealth verification">
+</p>
+
 - **Complet open source (`AGPL-3.0-only`)** — codul sursă al motorului, simularea nativă a intrării și SDK-urile sunt complet deschise, fără înregistrare, chei de licență sau limite de sesiuni ([licență comercială](../../COMMERCIAL-LICENSE.md) opțională pentru produse cu cod închis).
 - **Patch-uri Chromium la nivel de cod sursă** — canvas, WebGL, WebGPU, audio, fonturi, GPU, ecran, interogări media CSS, WebRTC fără scurgeri STUN, TLS ClientHello, fus orar, localizare și eliminarea semnalelor de automatizare (`navigator.webdriver`, `Runtime.enable`, markeri headless).
 - **Intrare umanizată nativă (`humanize=True`)** — traiectoriile cursorului, clicurile țintite, ritmul de tastare cu autocorectare și fizica derulării rulează în interiorul Chromium. SDK-ul returnează un `Browser` nativ simplu, fără wrapper-e proxy.

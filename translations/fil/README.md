@@ -59,6 +59,10 @@
 Hindi ito koleksyon ng mga launch flag at hindi rin JavaScript injection sa ibabaw ng pahina. Isa itong totoong, ganap na open-source na browser na Chromium (<code>AGPL-3.0-only</code>) na may mga patch sa fingerprint na naka-compile mismo sa C++ source code at mala-taong input na tumatakbo sa loob ng proseso ng browser. Direktang pamalit sa pag-launch para sa opisyal na Playwright at Puppeteer sa pamamagitan ng lokal na CDP — walang license key, walang account, at walang limitasyon sa session.
 </td></tr></table>
 
+<p align="center">
+<img src="../../assets/demo.gif" width="820" alt="Ombra — live Playwright drop-in with native humanized input and L0-L5 stealth verification">
+</p>
+
 - **Ganap na open source (`AGPL-3.0-only`)** — ganap na bukas ang source code ng engine, native na simulasyon ng input, at mga SDK nang walang sign-up, license key, o limitasyon sa session (may opsyonal na [Commercial License](../../COMMERCIAL-LICENSE.md) para sa mga closed-source na produkto).
 - **Mga patch sa antas ng source code ng Chromium** — canvas, WebGL, WebGPU, audio, mga font, GPU, screen, mga CSS media query, WebRTC nang walang STUN leak, TLS ClientHello, timezone, locale, at pag-alis ng mga palatandaan ng automation (`navigator.webdriver`, `Runtime.enable`, mga marker ng headless).
 - **Native na mala-taong input (`humanize=True`)** — mga trajectory ng pointer, nakatutok na pag-click, ritmo ng pag-type na may kusang pagwawasto ng typo, at pisika ng pag-scroll na tumatakbo sa loob mismo ng Chromium. Nagbabalik ang SDK ng purong native na `Browser` nang walang mga proxy wrapper.

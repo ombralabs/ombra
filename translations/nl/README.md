@@ -59,6 +59,10 @@
 Geen bundel startvlaggen en geen JavaScript-injectie boven op de pagina. Een echte, volledig open-source Chromium-browser (<code>AGPL-3.0-only</code>) met fingerprintpatches gecompileerd in de C++-broncode en vermenselijkte invoer die in het browserproces zelf draait. Drop-in startvervanging voor officiële Playwright en Puppeteer via lokale CDP — zonder licentiesleutels, zonder accounts en zonder sessielimieten.
 </td></tr></table>
 
+<p align="center">
+<img src="../../assets/demo.gif" width="820" alt="Ombra — live Playwright drop-in with native humanized input and L0-L5 stealth verification">
+</p>
+
 - **Volledig open source (`AGPL-3.0-only`)** — de broncode van de engine, native invoersimulatie en SDK's zijn volledig open zonder registratie, licentiesleutels of sessielimieten (optionele [commerciële licentie](../../COMMERCIAL-LICENSE.md) voor closed-source producten).
 - **Chromium-patches op broncodeniveau** — canvas, WebGL, WebGPU, audio, lettertypen, GPU, scherm, CSS-mediaqueries, WebRTC zonder STUN-lekken, TLS ClientHello, tijdzone, locale en verwijdering van automatiseringssignalen (`navigator.webdriver`, `Runtime.enable`, headless-markeringen).
 - **Native vermenselijkte invoer (`humanize=True`)** — aanwijzertrajecten, gerichte klikken, typritme met zelfcorrectie en scrollfysica draaien binnen Chromium. De SDK retourneert een gewone native `Browser` zonder proxywrappers.

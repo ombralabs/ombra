@@ -59,6 +59,10 @@
 To nie zestaw flag uruchomieniowych ani wstrzykiwanie kodu JavaScript na stronę. To prawdziwa, w pełni otwarta przeglądarka Chromium (<code>AGPL-3.0-only</code>) z łatkami fingerprintu skompilowanymi bezpośrednio w kodzie źródłowym C++ oraz humanizacją interakcji działającą wewnątrz procesu przeglądarki. Bezpośredni zamiennik uruchamiania dla oficjalnych Playwright i Puppeteer przez lokalny CDP — bez kluczy licencyjnych, kont i limitów sesji.
 </td></tr></table>
 
+<p align="center">
+<img src="../../assets/demo.gif" width="820" alt="Ombra — live Playwright drop-in with native humanized input and L0-L5 stealth verification">
+</p>
+
 - **W pełni otwarty kod (`AGPL-3.0-only`)** — kod źródłowy silnika, natywna symulacja interakcji i SDK są w pełni otwarte bez rejestracji, kluczy licencyjnych ani limitów sesji (dla produktów zamkniętych dostępna jest opcjonalna [licencja komercyjna](../../COMMERCIAL-LICENSE.md)).
 - **Łatki Chromium na poziomie kodu źródłowego** — canvas, WebGL, WebGPU, audio, czcionki, GPU, ekran, zapytania medialne CSS, WebRTC bez wycieków STUN, TLS ClientHello, strefa czasowa, ustawienia regionalne (locale) oraz usuwanie sygnałów automatyzacji (`navigator.webdriver`, `Runtime.enable`, znaczniki trybu headless).
 - **Natywna humanizacja interakcji (`humanize=True`)** — trajektorie kursora, celowane kliknięcia, rytm pisania z samokorektą oraz fizyka przewijania działają bezpośrednio wewnątrz Chromium. SDK zwraca zwykły, natywny obiekt `Browser` bez klas pośredniczących (proxy wrapperów).

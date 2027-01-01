@@ -59,6 +59,10 @@
 실행 플래그 묶음이나 페이지 위에 덮어씌우는 JavaScript 인젝션이 아닙니다. C++ 소스 코드에 핑거프린트 패치를 컴파일하고 브라우저 프로세스 내부에서 자연스러운 입력을 실행하는 완전 오픈 소스 Chromium 브라우저(<code>AGPL-3.0-only</code>)입니다. 로컬 CDP를 통해 공식 Playwright 및 Puppeteer의 실행부를 바로 대체할 수 있으며, 라이선스 키, 계정, 세션 제한이 전혀 없습니다.
 </td></tr></table>
 
+<p align="center">
+<img src="../../assets/demo.gif" width="820" alt="Ombra — live Playwright drop-in with native humanized input and L0-L5 stealth verification">
+</p>
+
 - **완전 오픈 소스 (`AGPL-3.0-only`)** — 엔진 소스, 네이티브 입력 시뮬레이션, SDK가 모두 완전 공개되어 있으며 회원 가입, 라이선스 키, 세션 제한이 없습니다(클로즈드 소스 제품용 [상용 라이선스](../../COMMERCIAL-LICENSE.md) 선택 가능).
 - **소스 수준 Chromium 패치** — 캔버스, WebGL, WebGPU, 오디오, 폰트, GPU, 화면, CSS 미디어 쿼리, STUN 유출 없는 WebRTC, TLS ClientHello, 시간대, 로케일 및 자동화 신호 제거(`navigator.webdriver`, `Runtime.enable`, 헤드리스 마커).
 - **네이티브 자연스러운 입력 (`humanize=True`)** — 포인터 궤적, 조준 클릭, 오타 자체 수정이 포함된 타이핑 리듬, 스크롤 물리가 Chromium 내부에서 실행됩니다. SDK는 프록시 래퍼 없이 순수한 네이티브 `Browser`를 반환합니다.

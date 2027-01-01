@@ -59,6 +59,10 @@
 Não é um conjunto de flags de inicialização nem injeção de JavaScript sobre a página. É um navegador Chromium real e totalmente open source (<code>AGPL-3.0-only</code>) com patches de fingerprint compilados no código-fonte C++ e entrada humanizada executada dentro do processo do navegador. Substituto direto de inicialização para o Playwright e Puppeteer oficiais via CDP local — sem chaves de licença, sem contas e sem limites de sessão.
 </td></tr></table>
 
+<p align="center">
+<img src="../../assets/demo.gif" width="820" alt="Ombra — live Playwright drop-in with native humanized input and L0-L5 stealth verification">
+</p>
+
 - **Totalmente open source (`AGPL-3.0-only`)** — código-fonte do motor, simulação nativa de entrada e SDKs são completamente abertos, sem cadastro, chaves de licença ou limites de sessão ([Licença Comercial](../../COMMERCIAL-LICENSE.md) opcional para produtos de código fechado).
 - **Patches de Chromium no nível do código-fonte** — canvas, WebGL, WebGPU, áudio, fontes, GPU, tela, media queries CSS, WebRTC sem vazamentos STUN, TLS ClientHello, fuso horário, locale e remoção de sinais de automação (`navigator.webdriver`, `Runtime.enable`, marcadores headless).
 - **Entrada humanizada nativa (`humanize=True`)** — trajetórias de ponteiro, cliques mirados, cadência de digitação com autocorreção e física de rolagem executados dentro do Chromium. O SDK retorna um `Browser` nativo comum, sem wrappers de proxy.

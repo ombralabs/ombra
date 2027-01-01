@@ -59,6 +59,10 @@
 既不是启动参数的简单堆砌，也不是在页面之上注入 JavaScript。这是一个真正的完全开源 Chromium 浏览器（<code>AGPL-3.0-only</code>）：指纹补丁直接编译进 C++ 源码，拟人化输入运行在浏览器进程内部。通过本地 CDP 直接替换官方 Playwright 和 Puppeteer 的启动流程——无需许可证密钥，无需账号，无会话限制。
 </td></tr></table>
 
+<p align="center">
+<img src="../../assets/demo.gif" width="820" alt="Ombra — live Playwright drop-in with native humanized input and L0-L5 stealth verification">
+</p>
+
 - **完全开源（`AGPL-3.0-only`）** —— 引擎源码、原生输入模拟与各语言 SDK 均完全开源，无需注册账号、许可证密钥或受会话数量限制（闭源产品可选[商业许可证](../../COMMERCIAL-LICENSE.md)）。
 - **源码级 Chromium 补丁** —— 涵盖 Canvas、WebGL、WebGPU、音频、字体、GPU、屏幕、CSS 媒体查询、无 STUN 泄漏的 WebRTC、TLS ClientHello、时区、语言区域，以及自动化特征移除（`navigator.webdriver`、`Runtime.enable`、无头模式标记）。
 - **原生拟人化输入（`humanize=True`）** —— 指针轨迹、瞄准点击、带误输入自动纠正的打字节奏以及滚动物理特性均在 Chromium 内部运行。SDK 返回纯粹的原生 `Browser` 对象，不加任何代理包装器。

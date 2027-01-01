@@ -59,6 +59,10 @@
 Không phải tập hợp cờ khởi chạy và cũng không phải chèn JavaScript lên trên trang web. Đây là một trình duyệt Chromium mã nguồn mở hoàn toàn (<code>AGPL-3.0-only</code>) với các bản vá fingerprint được biên dịch trực tiếp vào mã nguồn C++ và bộ mô phỏng thao tác chạy bên trong tiến trình trình duyệt. Thay thế trực tiếp lệnh khởi chạy cho Playwright và Puppeteer chính thức qua CDP cục bộ — không cần khóa bản quyền, không cần tài khoản, không giới hạn phiên chạy.
 </td></tr></table>
 
+<p align="center">
+<img src="../../assets/demo.gif" width="820" alt="Ombra — live Playwright drop-in with native humanized input and L0-L5 stealth verification">
+</p>
+
 - **Mã nguồn mở hoàn toàn (`AGPL-3.0-only`)** — mã nguồn engine, bộ mô phỏng thao tác gốc và các SDK đều mở hoàn toàn, không yêu cầu đăng ký, khóa bản quyền hay giới hạn phiên (có tùy chọn [Giấy phép Thương mại](../../COMMERCIAL-LICENSE.md) cho sản phẩm mã nguồn đóng).
 - **Bản vá Chromium cấp mã nguồn** — kiểm soát canvas, WebGL, WebGPU, âm thanh, phông chữ, GPU, màn hình, truy vấn phương tiện CSS, WebRTC không rò rỉ STUN, TLS ClientHello, múi giờ, ngôn ngữ vùng và loại bỏ các dấu hiệu tự động hóa (`navigator.webdriver`, `Runtime.enable`, dấu hiệu headless).
 - **Mô phỏng thao tác người dùng gốc (`humanize=True`)** — quỹ đạo con trỏ, cú nhấp có căn điểm, nhịp gõ phím kèm tự sửa lỗi chính tả và vật lý cuộn trang chạy trực tiếp trong Chromium. SDK trả về đối tượng `Browser` gốc thuần túy, không qua lớp bọc proxy.
