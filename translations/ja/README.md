@@ -59,6 +59,10 @@
 単なる起動フラグの寄せ集めでも、ページ上への JavaScript インジェクションでもありません。フィンガープリントパッチを C++ ソースコードにコンパイルし、ブラウザプロセス内部で人間らしい入力を実行する本物の完全オープンソース Chromium ブラウザ（<code>AGPL-3.0-only</code>）です。ローカル CDP 経由で公式 Playwright や Puppeteer の起動処理をそのまま置き換えられ、ライセンスキー、アカウント、セッション上限は一切不要です。
 </td></tr></table>
 
+<p align="center">
+<img src="../../assets/demo.gif" width="820" alt="Ombra — live Playwright drop-in with native humanized input and L0-L5 stealth verification">
+</p>
+
 - **完全オープンソース（`AGPL-3.0-only`）** — エンジンソース、ネイティブ入力シミュレーション、各 SDK はすべてオープンに公開されており、登録・ライセンスキー・セッション上限はありません（クローズドソース製品向けにはオプションの[商用ライセンス](../../COMMERCIAL-LICENSE.md)を用意しています）。
 - **ソースレベルの Chromium パッチ** — canvas、WebGL、WebGPU、オーディオ、フォント、GPU、画面、CSS メディアクエリ、STUN リークなしの WebRTC、TLS ClientHello、タイムゾーン、ロケール、および自動化シグナルの除去（`navigator.webdriver`、`Runtime.enable`、ヘッドレスマーカー）に対応しています。
 - **ネイティブな人間らしい入力（`humanize=True`）** — ポインター軌道、照準を伴うクリック、タイプミスの自己修正を含むタイピングリズム、スクロール物理挙動を Chromium 内部で実行します。SDK はプロキシラッパーを挟まない標準のネイティブ `Browser` を返します。

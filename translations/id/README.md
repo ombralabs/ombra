@@ -59,6 +59,10 @@
 Bukan sekadar kumpulan flag peluncuran dan bukan pula injeksi JavaScript di atas halaman. Ini adalah browser Chromium asli yang sepenuhnya open source (<code>AGPL-3.0-only</code>) dengan patch fingerprint yang dikompilasi ke dalam kode sumber C++ serta simulasi input seperti manusia yang berjalan di dalam proses browser. Pengganti peluncuran langsung (drop-in) untuk Playwright dan Puppeteer resmi melalui CDP lokal — tanpa kunci lisensi, tanpa akun, dan tanpa batas sesi.
 </td></tr></table>
 
+<p align="center">
+<img src="../../assets/demo.gif" width="820" alt="Ombra — live Playwright drop-in with native humanized input and L0-L5 stealth verification">
+</p>
+
 - **Sepenuhnya open source (`AGPL-3.0-only`)** — kode sumber mesin, simulasi input native, dan SDK sepenuhnya terbuka tanpa pendaftaran, kunci lisensi, atau batas sesi (tersedia [Lisensi Komersial](../../COMMERCIAL-LICENSE.md) opsional untuk produk closed-source).
 - **Patch Chromium tingkat kode sumber** — canvas, WebGL, WebGPU, audio, font, GPU, layar, media query CSS, WebRTC tanpa kebocoran STUN, TLS ClientHello, zona waktu, locale, serta penghapusan sinyal otomatisasi (`navigator.webdriver`, `Runtime.enable`, penanda headless).
 - **Input seperti manusia bawaan (`humanize=True`)** — lintasan kursor, klik terarah, irama pengetikan dengan koreksi otomatis salah ketik, dan fisika pengguliran (scroll) berjalan di dalam Chromium. SDK mengembalikan objek `Browser` native biasa tanpa pembungkus proxy.

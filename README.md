@@ -59,6 +59,10 @@
 Not a bundle of launch flags and not JavaScript injection on top of the page. A real, fully open-source Chromium browser (<code>AGPL-3.0-only</code>) with fingerprint patches compiled into C++ source and humanized input running inside the browser process. Drop-in launch replacement for official Playwright and Puppeteer over local CDP — no license keys, no accounts, no session limits.
 </td></tr></table>
 
+<p align="center">
+<img src="assets/demo.gif" width="820" alt="Ombra — live Playwright drop-in with native humanized input and L0-L5 stealth verification">
+</p>
+
 - **Fully open source (`AGPL-3.0-only`)** — engine source, native input simulation, and SDKs are completely open with no sign-up, license keys, or session limits (optional [Commercial License](COMMERCIAL-LICENSE.md) for closed-source products).
 - **Source-level Chromium patches** — canvas, WebGL, WebGPU, audio, fonts, GPU, screen, CSS media queries, WebRTC without STUN leaks, TLS ClientHello, timezone, locale, and automation signal removal (`navigator.webdriver`, `Runtime.enable`, headless markers).
 - **Native humanized input (`humanize=True`)** — pointer trajectories, aimed clicks, typing cadence with self-correction, and scroll physics run inside Chromium. The SDK returns a plain native `Browser` with no proxy wrappers.

@@ -59,6 +59,10 @@
 Bir başlatma bayrağı yığını ya da sayfa üzerine yapılan bir JavaScript enjeksiyonu değil. Parmak izi yamaları doğrudan C++ kaynak koduna derlenmiş ve doğal girdi simülasyonu tarayıcı sürecinin içinde çalışan gerçek, tamamen açık kaynaklı (<code>AGPL-3.0-only</code>) bir Chromium tarayıcısıdır. Yerel CDP üzerinden resmi Playwright ve Puppeteer için doğrudan yerine geçen başlatıcı — lisans anahtarı yok, hesap yok, oturum sınırı yok.
 </td></tr></table>
 
+<p align="center">
+<img src="../../assets/demo.gif" width="820" alt="Ombra — live Playwright drop-in with native humanized input and L0-L5 stealth verification">
+</p>
+
 - **Tamamen açık kaynaklı (`AGPL-3.0-only`)** — motor kaynak kodu, yerleşik girdi simülasyonu ve SDK'lar kayıt, lisans anahtarı veya oturum sınırı olmadan tamamen açıktır (kapalı kaynaklı ürünler için isteğe bağlı [Ticari Lisans](../../COMMERCIAL-LICENSE.md)).
 - **Kaynak düzeyinde Chromium yamaları** — canvas, WebGL, WebGPU, ses, yazı tipleri, GPU, ekran, CSS medya sorguları, STUN sızıntısı olmadan WebRTC, TLS ClientHello, saat dilimi, yerel ayar ve otomasyon sinyallerinin kaldırılması (`navigator.webdriver`, `Runtime.enable`, headless işaretçileri).
 - **Yerleşik doğal girdi simülasyonu (`humanize=True`)** — işaretçi yörüngeleri, hedefli tıklamalar, kendi kendini düzelten yazma ritmi ve kaydırma fiziği doğrudan Chromium içinde çalışır. SDK, proxy sarmalayıcıları olmadan düz ve doğal bir `Browser` nesnesi döndürür.
