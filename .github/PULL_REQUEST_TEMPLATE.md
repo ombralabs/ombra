@@ -43,3 +43,4 @@ python3 tools/check_repo.py
 - [ ] The Russian mirror is updated when user-facing English text changed
 - [ ] No secrets, real IPs, customer data, or generated artifacts
 - [ ] The changelog has an entry when the change is notable
+- [ ] I have read and agree to the [CLA](../CLA.md)

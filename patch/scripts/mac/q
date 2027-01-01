@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# quilt over the Chromium tree with this repository's patches/ and diff format (see quiltrc).
+# pop and push keep the build's mtime on every file they leave byte-identical (mtimes.py):
+# otherwise a round trip across 951 costs about two hours of build.
+set -euo pipefail
+source "$(dirname "$0")/env.sh"
+require_gnu_patch
+export QUILTRC="$OMBRA_REPO/scripts/mac/quiltrc"
+export QUILT_PATCHES="$OMBRA_REPO/patches"
+cd "$SRC"
+case "${1:-}" in
+  pop|push) ;;
+  *) exec quilt "$@" ;;
+esac
+record="$OMBRA_WORK/q-mtimes.json"
+mtimes() { "$PY" "$OMBRA_REPO/scripts/mac/mtimes.py" "$@"; }
+if [ "$1" != push ] && quilt top >/dev/null 2>&1; then
+  mtimes save "$record" "$SRC" $(quilt files -a)
+fi
+status=0
+quilt "$@" || status=$?
+if quilt unapplied >/dev/null 2>&1; then
+  mtimes restore "$record" "$SRC"
+else
+  mtimes restore "$record" "$SRC" complete
+fi
+exit "$status"

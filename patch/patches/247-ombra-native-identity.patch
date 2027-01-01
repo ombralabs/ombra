@@ -1,0 +1,687 @@
+Compile independent Ombra application, process, profile and shell identities.
+Keep upstream copyright and engine wire identities intact.
+
+--- a/chrome/app/theme/chromium/BRANDING
++++ b/chrome/app/theme/chromium/BRANDING
+@@ -1,10 +1,10 @@
+-COMPANY_FULLNAME=The Chromium Authors
+-COMPANY_SHORTNAME=The Chromium Authors
+-PRODUCT_FULLNAME=Chromium
++COMPANY_FULLNAME=Ombra Labs
++COMPANY_SHORTNAME=Ombra Labs
++PRODUCT_FULLNAME=Ombra
+ PRODUCT_SHORTNAME=Ombra
+ PRODUCT_INSTALLER_FULLNAME=Ombra Installer
+ PRODUCT_INSTALLER_SHORTNAME=Ombra Installer
+ COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Chromium Authors. All rights reserved.
+-MAC_BUNDLE_ID=org.chromium.Chromium
+-MAC_CREATOR_CODE=Cr24
++MAC_BUNDLE_ID=org.ombralabs.ombra
++MAC_CREATOR_CODE=Ombr
+ MAC_TEAM_ID=
+--- a/chrome/BUILD.gn
++++ b/chrome/BUILD.gn
+@@ -116,6 +116,9 @@
+   }
+ 
+   _chrome_output_name = "chrome"
++  if (is_win || is_linux) {
++    _chrome_output_name = "ombra"
++  }
+ 
+   executable("chrome_initial") {
+     configs -= [ "//build/config/compiler:thinlto_optimize_default" ]
+@@ -1677,11 +1680,16 @@
+   }
+ }
+ 
++copy("ombra_visual_elements_manifest") {
++  sources = [ "app/visual_elements_resources/chrome.VisualElementsManifest.xml" ]
++  outputs = [ "$root_out_dir/ombra.VisualElementsManifest.xml" ]
++}
++
+ copy("visual_elements_resources") {
++  deps = [ ":ombra_visual_elements_manifest" ]
+   sources = [
+     "//chrome/app/theme/$branding_path_component/win/tiles/Logo.png",
+     "//chrome/app/theme/$branding_path_component/win/tiles/SmallLogo.png",
+-    "app/visual_elements_resources/chrome.VisualElementsManifest.xml",
+   ]
+ 
+   if (is_chrome_branded) {
+@@ -1863,7 +1871,7 @@
+     }
+ 
+     extract_symbols("chrome_symbols") {
+-      binary = "$root_out_dir/chrome"
++      binary = "$root_out_dir/$_chrome_output_name"
+ 
+       if (current_cpu == "x86") {
+         # GYP used "ia32" so keep that naming for back-compat.
+--- a/chrome/app/app-Info.plist
++++ b/chrome/app/app-Info.plist
+@@ -2,6 +2,8 @@
+ <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+ <plist version="1.0">
+ <dict>
++	<key>CrProductDirName</key>
++	<string>Ombra</string>
+ 	<key>CFBundleDevelopmentRegion</key>
+ 	<string>en</string>
+ 	<key>CFBundleDisplayName</key>
+@@ -234,7 +236,7 @@
+ 				<string>public.content</string>
+ 			</array>
+ 			<key>UTTypeDescription</key>
+-			<string>Chromium Extension</string>
++			<string>Ombra Extension</string>
+ 			<key>UTTypeIcons</key>
+ 			<dict>
+ 				<key>UTTypeIconBadgeName</key>
+@@ -262,7 +264,7 @@
+ 				<string>com.apple.web-internet-location</string>
+ 			</array>
+ 			<key>UTTypeDescription</key>
+-			<string>Chromium Shortcut</string>
++			<string>Ombra Shortcut</string>
+ 			<key>UTTypeIcons</key>
+ 			<dict>
+ 				<key>UTTypeIconBadgeName</key>
+--- a/chrome/tools/build/mac/infoplist_strings_util.cc
++++ b/chrome/tools/build/mac/infoplist_strings_util.cc
+@@ -195,7 +195,7 @@
+         {"NSMicrophoneUsageDescription", permission_reason},
+         {"NSWebBrowserPublicKeyCredentialUsageDescription", permission_reason},
+ 
+-        {"\"Chromium Shortcut\"", chromium_shortcut_description},
++        {"\"Ombra Shortcut\"", chromium_shortcut_description},
+     };
+     std::string strings_file_contents_string;
+     for (const auto& kv : infoplist_strings) {
+--- a/chrome/app/helper-Info.plist
++++ b/chrome/app/helper-Info.plist
+@@ -5,7 +5,7 @@
+ 	<key>CFBundleDevelopmentRegion</key>
+ 	<string>en</string>
+ 	<key>CFBundleDisplayName</key>
+-	<string>${EXECUTABLE_NAME}</string>
++	<string>${CHROMIUM_SHORT_NAME} Helper${CHROMIUM_HELPER_SUFFIX}</string>
+ 	<key>CFBundleExecutable</key>
+ 	<string>${EXECUTABLE_NAME}</string>
+ 	<key>CFBundleIdentifier</key>
+--- a/chrome/common/chrome_paths_mac.mm
++++ b/chrome/common/chrome_paths_mac.mm
+@@ -37,7 +37,7 @@
+ #elif BUILDFLAG(GOOGLE_CHROME_BRANDING)
+       product_dir_name = "Google/Chrome";
+ #else
+-      product_dir_name = "Chromium";
++      product_dir_name = "Ombra";
+ #endif
+     }
+ 
+--- a/chrome/common/chrome_paths_linux.cc
++++ b/chrome/common/chrome_paths_linux.cc
+@@ -96,7 +96,7 @@
+ #elif BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   std::string data_dir_basename = "google-chrome";
+ #else
+-  std::string data_dir_basename = "chromium";
++  std::string data_dir_basename = "ombra";
+ #endif
+   // LINT.ThenChange(//chrome/installer/linux/snap/build.py:ConfigDirName)
+   *result = config_dir.Append(data_dir_basename + GetChannelSuffixForDataDir());
+--- a/base/version_info/nix/version_extra_utils.cc
++++ b/base/version_info/nix/version_extra_utils.cc
+@@ -40,7 +40,7 @@
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   static constexpr std::string_view kAppName = "com.google.Chrome";
+ #else
+-  static constexpr std::string_view kAppName = "org.chromium.Chromium";
++  static constexpr std::string_view kAppName = "org.ombralabs.ombra";
+ #endif
+ 
+   std::string_view suffix;
+@@ -65,7 +65,7 @@
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   static constexpr std::string_view kSessionNamePrefix = "chrome";
+ #else
+-  static constexpr std::string_view kSessionNamePrefix = "chromium";
++  static constexpr std::string_view kSessionNamePrefix = "ombra";
+ #endif
+ 
+   std::string_view suffix;
+--- a/base/version_info/nix/version_extra_utils_unittest.cc
++++ b/base/version_info/nix/version_extra_utils_unittest.cc
+@@ -96,7 +96,7 @@
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   const std::string kExpectedPrefix = "com.google.Chrome";
+ #else
+-  const std::string kExpectedPrefix = "org.chromium.Chromium";
++  const std::string kExpectedPrefix = "org.ombralabs.ombra";
+ #endif
+ 
+   EXPECT_CALL(env, GetVar(StrEq(kChromeVersionExtra)))
+@@ -133,7 +133,7 @@
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   const std::string kExpectedPrefix = "chrome";
+ #else
+-  const std::string kExpectedPrefix = "chromium";
++  const std::string kExpectedPrefix = "ombra";
+ #endif
+ 
+   EXPECT_CALL(env, GetVar(StrEq(kChromeVersionExtra)))
+--- a/chrome/browser/mac/initial_prefs.mm
++++ b/chrome/browser/mac/initial_prefs.mm
+@@ -28,9 +28,9 @@
+     "Google Chrome Master Preferences";
+ #else
+ const NSSearchPathDirectory kSearchPath = NSApplicationSupportDirectory;
+-const char kInitialPreferencesDirectory[] = "Chromium";
+-const char kInitialPreferencesFileName[] = "Chromium Initial Preferences";
+-const char kLegacyInitialPreferencesFileName[] = "Chromium Master Preferences";
++const char kInitialPreferencesDirectory[] = "Ombra";
++const char kInitialPreferencesFileName[] = "Ombra Initial Preferences";
++const char kLegacyInitialPreferencesFileName[] = "Ombra Master Preferences";
+ #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+ 
+ }  // namespace
+@@ -47,8 +47,8 @@
+ 
+   // On official builds, try
+   //~/Library/Application Support/Google/Chrome/Google Chrome Master Preferences
+-  // On chromium builds, try
+-  //~/Library/Application Support/Chromium/Chromium Master Preferences
++  // On Ombra builds, try
++  //~/Library/Application Support/Ombra/Ombra Master Preferences
+   // This intentionally doesn't use eventual --user-data-dir overrides.
+   base::FilePath user_application_support_path;
+   if (chrome::GetDefaultUserDataDirectory(&user_application_support_path)) {
+@@ -64,8 +64,8 @@
+   }
+ 
+   // On official builds, try /Library/Google/Google Chrome Master Preferences
+-  // On chromium builds, try
+-  // /Library/Application Support/Chromium/Chromium Master Preferences
++  // On Ombra builds, try
++  // /Library/Application Support/Ombra/Ombra Master Preferences
+   base::FilePath search_path;
+   if (!base::apple::GetLocalDirectory(kSearchPath, &search_path)) {
+     return base::FilePath();
+--- a/chrome/browser/profile_resetter/triggered_profile_resetter_win.cc
++++ b/chrome/browser/profile_resetter/triggered_profile_resetter_win.cc
+@@ -17,7 +17,7 @@
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+ #define PRODUCT_NAME L"Google\\Chrome"
+ #elif BUILDFLAG(CHROMIUM_BRANDING)
+-#define PRODUCT_NAME L"Chromium"
++#define PRODUCT_NAME L"Ombra"
+ #else
+ #error Unknown branding
+ #endif
+--- a/chrome/browser/shell_integration_linux.cc
++++ b/chrome/browser/shell_integration_linux.cc
+@@ -587,7 +587,7 @@
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   return "google-chrome";
+ #else  // BUILDFLAG(CHROMIUM_BRANDING)
+-  return "chromium-browser";
++  return "ombra";
+ #endif
+ }
+ 
+--- a/components/tracing/common/etw_stack_sampling_win.cc
++++ b/components/tracing/common/etw_stack_sampling_win.cc
+@@ -29,7 +29,7 @@
+ // Images whose functions should be symbolized in ETW call stacks, and the
+ // directory where each is expected to be.
+ constexpr std::pair<const wchar_t*, int> kImagesOfInterest[] = {
+-    {L"chrome.exe", base::DIR_EXE},        {L"chrome.dll", base::DIR_MODULE},
++    {L"ombra.exe", base::DIR_EXE},        {L"chrome.dll", base::DIR_MODULE},
+     {L"dxcompiler.dll", base::DIR_MODULE}, {L"dxil.dll", base::DIR_MODULE},
+     {L"libEGL.dll", base::DIR_MODULE},     {L"libGLESv2.dll", base::DIR_MODULE},
+     {L"vulkan-1.dll", base::DIR_MODULE},   {L"advapi32.dll", base::DIR_SYSTEM},
+--- a/content/browser/media/capture/desktop_capture_util_mac.mm
++++ b/content/browser/media/capture/desktop_capture_util_mac.mm
+@@ -75,7 +75,7 @@
+ std::optional<std::string> MaybeGetTruncatedChromiumBundleId(
+     std::string_view bundle_id) {
+   constexpr std::string_view kBrowserPrefixes[] = {
+-      "com.google.Chrome", "org.chromium.Chromium", "com.microsoft.edgemac",
++      "org.ombralabs.ombra", "com.google.Chrome", "org.chromium.Chromium", "com.microsoft.edgemac",
+       "com.operasoftware.Opera"};
+   for (std::string_view prefix : kBrowserPrefixes) {
+     if (base::StartsWith(bundle_id, prefix, base::CompareCase::SENSITIVE)) {
+--- a/content/browser/media/capture/desktop_capture_util_mac_unittest.mm
++++ b/content/browser/media/capture/desktop_capture_util_mac_unittest.mm
+@@ -253,6 +253,7 @@
+     DesktopCaptureUtilBrowserTest,
+     testing::Values(
+         // Standard browsers
++        BundleIdTestParams{@"org.ombralabs.ombra", "org.ombralabs.ombra"},
+         BundleIdTestParams{@"com.google.Chrome", "com.google.Chrome"},
+         BundleIdTestParams{@"org.chromium.Chromium", "org.chromium.Chromium"},
+         BundleIdTestParams{@"com.microsoft.edgemac", "com.microsoft.edgemac"},
+@@ -311,6 +312,8 @@
+     All,
+     DesktopCaptureUtilPwaTest,
+     testing::Values(
++        PwaTestParams{@"org.ombralabs.ombra.app.a1b2c3",
++                      @"org.ombralabs.ombra", "org.ombralabs.ombra"},
+         PwaTestParams{@"org.chromium.Chromium.app.a1b2c3",
+                       @"org.chromium.Chromium", "org.chromium.Chromium"},
+         PwaTestParams{@"com.google.Chrome.beta.app.d4e5f6",
+--- a/chrome/common/chrome_constants.cc
++++ b/chrome/common/chrome_constants.cc
+@@ -32,9 +32,9 @@
+ 
+ #if BUILDFLAG(IS_WIN)
+ const base::FilePath::CharType kBrowserProcessExecutableName[] =
+-    FPL("chrome.exe");
++    FPL("ombra.exe");
+ const base::FilePath::CharType kHelperProcessExecutableName[] =
+-    FPL("chrome.exe");
++    FPL("ombra.exe");
+ #elif BUILDFLAG(IS_MAC)
+ const base::FilePath::CharType kBrowserProcessExecutableName[] =
+     FPL(PRODUCT_FULLNAME_STRING);
+@@ -45,6 +45,9 @@
+ const base::FilePath::CharType kBrowserProcessExecutableName[] = FPL("chrome");
+ const base::FilePath::CharType kHelperProcessExecutableName[] =
+     FPL("sandboxed_process");
++#elif BUILDFLAG(IS_LINUX)
++const base::FilePath::CharType kBrowserProcessExecutableName[] = FPL("ombra");
++const base::FilePath::CharType kHelperProcessExecutableName[] = FPL("exe");
+ #elif BUILDFLAG(IS_POSIX)
+ const base::FilePath::CharType kBrowserProcessExecutableName[] = FPL("chrome");
+ // Helper processes end up with a name of "exe" due to execing via
+@@ -54,9 +57,9 @@
+ 
+ #if BUILDFLAG(IS_WIN)
+ const base::FilePath::CharType kBrowserProcessExecutablePath[] =
+-    FPL("chrome.exe");
++    FPL("ombra.exe");
+ const base::FilePath::CharType kHelperProcessExecutablePath[] =
+-    FPL("chrome.exe");
++    FPL("ombra.exe");
+ #elif BUILDFLAG(IS_MAC)
+ const base::FilePath::CharType kBrowserProcessExecutablePath[] =
+     FPL(PRODUCT_FULLNAME_STRING ".app/Contents/MacOS/" PRODUCT_FULLNAME_STRING);
+@@ -74,6 +77,9 @@
+ #elif BUILDFLAG(IS_ANDROID)
+ const base::FilePath::CharType kBrowserProcessExecutablePath[] = FPL("chrome");
+ const base::FilePath::CharType kHelperProcessExecutablePath[] = FPL("chrome");
++#elif BUILDFLAG(IS_LINUX)
++const base::FilePath::CharType kBrowserProcessExecutablePath[] = FPL("ombra");
++const base::FilePath::CharType kHelperProcessExecutablePath[] = FPL("ombra");
+ #elif BUILDFLAG(IS_POSIX)
+ const base::FilePath::CharType kBrowserProcessExecutablePath[] = FPL("chrome");
+ const base::FilePath::CharType kHelperProcessExecutablePath[] = FPL("chrome");
+--- a/chrome/app/chrome_exe.ver
++++ b/chrome/app/chrome_exe.ver
+@@ -1,2 +1,2 @@
+-INTERNAL_NAME=chrome_exe
+-ORIGINAL_FILENAME=chrome.exe
++INTERNAL_NAME=ombra_exe
++ORIGINAL_FILENAME=ombra.exe
+--- a/chrome/chrome_proxy/BUILD.gn
++++ b/chrome/chrome_proxy/BUILD.gn
+@@ -12,6 +12,7 @@
+ }
+ 
+ executable("chrome_proxy") {
++  output_name = "ombra_proxy"
+   deps = [
+     ":chrome_proxy_version",
+     "//base",
+--- a/chrome/chrome_proxy/chrome_proxy.ver
++++ b/chrome/chrome_proxy/chrome_proxy.ver
+@@ -1,2 +1,2 @@
+-INTERNAL_NAME=chrome_proxy
+-ORIGINAL_FILENAME=chrome_proxy.exe
++INTERNAL_NAME=ombra_proxy
++ORIGINAL_FILENAME=ombra_proxy.exe
+--- a/chrome/chrome_proxy/chrome_proxy_main_win.cc
++++ b/chrome/chrome_proxy/chrome_proxy_main_win.cc
+@@ -15,10 +15,10 @@
+ namespace {
+ 
+ constexpr base::FilePath::CharType kChromeExecutable[] =
+-    FILE_PATH_LITERAL("chrome.exe");
++    FILE_PATH_LITERAL("ombra.exe");
+ 
+ constexpr base::FilePath::CharType kChromeProxyExecutable[] =
+-    FILE_PATH_LITERAL("chrome_proxy.exe");
++    FILE_PATH_LITERAL("ombra_proxy.exe");
+ 
+ }  // namespace
+ 
+--- a/chrome/browser/shortcuts/platform_util_win.cc
++++ b/chrome/browser/shortcuts/platform_util_win.cc
+@@ -13,7 +13,7 @@
+ namespace {
+ 
+ constexpr base::FilePath::CharType kChromeProxyExecutable[] =
+-    FILE_PATH_LITERAL("chrome_proxy.exe");
++    FILE_PATH_LITERAL("ombra_proxy.exe");
+ 
+ }  // namespace
+ 
+--- a/chrome/browser/shortcuts/platform_util_win.h
++++ b/chrome/browser/shortcuts/platform_util_win.h
+@@ -11,7 +11,7 @@
+ 
+ namespace shortcuts {
+ 
+-// Path of chrome_proxy.exe, whose shortcuts are used to launch PWAs and open
++// Path of ombra_proxy.exe, whose shortcuts are used to launch PWAs and open
+ // non-app urls.
+ base::FilePath GetChromeProxyPath();
+ 
+--- a/chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_shortcut_win.cc
++++ b/chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_shortcut_win.cc
+@@ -42,7 +42,7 @@
+   if (!base::PathService::Get(base::DIR_EXE, &chrome_dir)) {
+     return base::FilePath();
+   }
+-  return chrome_dir.Append(FILE_PATH_LITERAL("chrome_proxy.exe"));
++  return chrome_dir.Append(FILE_PATH_LITERAL("ombra_proxy.exe"));
+ }
+ 
+ int GetDisplayNameMessageId() {
+--- a/chrome/installer/util/util_constants.h
++++ b/chrome/installer/util/util_constants.h
+@@ -393,12 +393,12 @@
+ // Active Setup.
+ inline constexpr wchar_t kActiveSetupExe[] = L"chrmstp.exe";
+ inline constexpr wchar_t kChromeDll[] = L"chrome.dll";
+-inline constexpr wchar_t kChromeExe[] = L"chrome.exe";
+-inline constexpr wchar_t kChromeNewExe[] = L"new_chrome.exe";
+-inline constexpr wchar_t kChromeOldExe[] = L"old_chrome.exe";
+-inline constexpr wchar_t kChromeProxyExe[] = L"chrome_proxy.exe";
+-inline constexpr wchar_t kChromeProxyNewExe[] = L"new_chrome_proxy.exe";
+-inline constexpr wchar_t kChromeProxyOldExe[] = L"old_chrome_proxy.exe";
++inline constexpr wchar_t kChromeExe[] = L"ombra.exe";
++inline constexpr wchar_t kChromeNewExe[] = L"new_ombra.exe";
++inline constexpr wchar_t kChromeOldExe[] = L"old_ombra.exe";
++inline constexpr wchar_t kChromeProxyExe[] = L"ombra_proxy.exe";
++inline constexpr wchar_t kChromeProxyNewExe[] = L"new_ombra_proxy.exe";
++inline constexpr wchar_t kChromeProxyOldExe[] = L"old_ombra_proxy.exe";
+ inline constexpr wchar_t kCmdRenameChromeExe[] = L"cmd";
+ inline constexpr wchar_t kCmdOnOsUpgrade[] = L"on-os-upgrade";
+ inline constexpr wchar_t kCmdRotateDeviceTrustKey[] = L"rotate-dtkey";
+--- a/chrome/installer/launcher_support/chrome_launcher_support.cc
++++ b/chrome/installer/launcher_support/chrome_launcher_support.cc
+@@ -28,11 +28,11 @@
+ const wchar_t kBrowserAppGuid[] = L"{8A69D345-D564-463c-AFF1-A69D9E530F96}";
+ const wchar_t kSxSBrowserAppGuid[] = L"{4ea16ac7-fd5a-47c3-875b-dbf4a2008c20}";
+ #else
+-const wchar_t kInstallationRegKey[] = L"Software\\Chromium";
++const wchar_t kInstallationRegKey[] = L"Software\\Ombra";
+ #endif
+ 
+ // Copied from util_constants.cc.
+-const wchar_t kChromeExe[] = L"chrome.exe";
++const wchar_t kChromeExe[] = L"ombra.exe";
+ const wchar_t kUninstallStringField[] = L"UninstallString";
+ const wchar_t kVersionStringField[] = L"pv";
+ 
+--- a/chrome/install_static/chromium_install_modes.h
++++ b/chrome/install_static/chromium_install_modes.h
+@@ -21,7 +21,7 @@
+ 
+ // The brand-specific product name to be included as a component of the install
+ // and user data directory paths.
+-inline constexpr wchar_t kProductPathName[] = L"Chromium";
++inline constexpr wchar_t kProductPathName[] = L"Ombra";
+ 
+ // The brand-specific safe browsing client name.
+ inline constexpr char kSafeBrowsingName[] = "chromium";
+@@ -54,28 +54,20 @@
+         .logo_suffix = L"",  // No logo suffix for the primary install mode.
+         .app_guid =
+             L"",  // Empty app_guid since no integration with Google Update.
+-        .base_app_name = L"Chromium",              // A distinct base_app_name.
+-        .base_app_id = L"Chromium",                // A distinct base_app_id.
+-        .browser_prog_id_prefix = L"ChromiumHTM",  // Browser ProgID prefix.
++        .base_app_name = L"Ombra",              // A distinct base_app_name.
++        .base_app_id = L"Ombra",                // A distinct base_app_id.
++        .browser_prog_id_prefix = L"OmbraHTM",  // Browser ProgID prefix.
+         .browser_prog_id_description =
+-            L"Chromium HTML Document",  // Browser ProgID description.
+-        .direct_launch_url_scheme = "chromium",
+-        .pdf_prog_id_prefix = L"ChromiumPDF",  // PDF ProgID prefix.
++            L"Ombra HTML Document",  // Browser ProgID description.
++        .direct_launch_url_scheme = "ombra",
++        .pdf_prog_id_prefix = L"OmbraPDF",  // PDF ProgID prefix.
+         .pdf_prog_id_description =
+-            L"Chromium PDF Document",  // PDF ProgID description.
++            L"Ombra PDF Document",  // PDF ProgID description.
+         .active_setup_guid =
+-            L"{7D2B3E1D-D096-4594-9D8F-A6667F12E0AC}",  // Active Setup
++            L"{FBCA8FEF-FE44-5C1A-88DB-6395466AB0C9}",  // Active Setup
+                                                         // GUID.
+-        .toast_activator_clsid = {0x635EFA6F,
+-                                  0x08D6,
+-                                  0x4EC9,
+-                                  {0xBD, 0x14, 0x8A, 0x0F, 0xDE, 0x97, 0x51,
+-                                   0x59}},  // Toast Activator CLSID.
+-        .elevator_clsid = {0xD133B120,
+-                           0x6DB4,
+-                           0x4D6B,
+-                           {0x8B, 0xFE, 0x83, 0xBF, 0x8C, 0xA1, 0xB1,
+-                            0xB0}},  // Elevator CLSID.
++        .toast_activator_clsid = {0x1ad2373e, 0x2a4d, 0x54fc, {0xb6, 0xfb, 0xce, 0x83, 0x01, 0x32, 0xff, 0x45}},  // Toast Activator CLSID.
++        .elevator_clsid = {0xd119eadd, 0x29a8, 0x586e, {0xbc, 0x09, 0xd3, 0x34, 0xf7, 0x82, 0xa2, 0x0e}},  // Elevator CLSID.
+         .elevator_iid = {0xbb19a0e5,
+                          0xc6,
+                          0x4966,
+@@ -83,11 +75,7 @@
+                           0x3a}},  // IElevator IID and TypeLib
+         // {BB19A0E5-00C6-4966-94B2-5AFEC6FED93A}.
+         .old_elevator_iids = {},
+-        .tracing_service_clsid = {0x83f69367,
+-                                  0x442d,
+-                                  0x447f,
+-                                  {0x8b, 0xcc, 0x0e, 0x3f, 0x97, 0xbe, 0x9c,
+-                                   0xf2}},  // SystemTraceSession CLSID.
++        .tracing_service_clsid = {0x92054965, 0x263c, 0x54b4, {0x99, 0xff, 0xbe, 0x9a, 0x9c, 0x6e, 0x8e, 0x32}},  // SystemTraceSession CLSID.
+         .tracing_service_iid = {0xe0b03e2d,
+                                 0x7682,
+                                 0x4d83,
+@@ -109,9 +97,8 @@
+         .pdf_doc_icon_resource_index =
+             icon_resources::kPDFDocIndex,  // PDF doc icon resource index.
+         .sandbox_sid_prefix =
+-            L"S-1-15-2-3251537155-1984446955-2931258699-841473695-"
+-            L"1938553385-"
+-            L"924012148-",  // App container sid prefix for sandbox.
++            L"S-1-15-2-1837104925-3530506092-2510899954-"
++            L"3046503074-1830474767-3893242122-",  // App container sid prefix for sandbox.
+     },
+ });
+ 
+--- a/base/version_info/version_info.h
++++ b/base/version_info/version_info.h
+@@ -25,6 +25,15 @@
+   return PRODUCT_NAME;
+ }
+ 
++// Keep the engine wire identity independent of the native application brand.
++constexpr std::string_view GetProductNameForProtocol() {
++#if BUILDFLAG(CHROMIUM_BRANDING)
++  return "Chromium";
++#else
++  return GetProductName();
++#endif
++}
++
+ // Returns the version number, e.g. "6.0.490.1".
+ #if BUILDFLAG(IS_ANDROID)
+ std::string_view GetVersionNumber();
+--- a/chrome/browser/media/router/discovery/dial/dial_service_impl.cc
++++ b/chrome/browser/media/router/discovery/dial/dial_service_impl.cc
+@@ -121,7 +121,7 @@
+       "USER-AGENT: %s/%s %s\r\n"
+       "\r\n",
+       kDialRequestAddress, kDialRequestPort, kDialMaxResponseDelaySecs,
+-      kDialSearchType, version_info::GetProductName().data(),
++      kDialSearchType, version_info::GetProductNameForProtocol().data(),
+       version_info::GetVersionNumber().data(),
+       version_info::GetOSType().data()));
+   // 1500 is a good MTU value for most Ethernet LANs.
+--- a/chrome/browser/media/router/discovery/dial/dial_url_fetcher.cc
++++ b/chrome/browser/media/router/discovery/dial/dial_url_fetcher.cc
+@@ -78,7 +78,7 @@
+ 
+ std::string GetFakeOriginForDialLaunch() {
+   // Syntax: package:Google-Chrome.87.Mac-OS-X
+-  std::string product_name(version_info::GetProductName());
++  std::string product_name(version_info::GetProductNameForProtocol());
+   base::ReplaceChars(product_name, " ", "-", &product_name);
+   std::string os_type(version_info::GetOSType());
+   base::ReplaceChars(os_type, " ", "-", &os_type);
+--- a/chrome/browser/search_engines/ui_thread_search_terms_data.cc
++++ b/chrome/browser/search_engines/ui_thread_search_terms_data.cc
+@@ -104,7 +104,7 @@
+   // Do not distinguish extended from regular stable in image search queries.
+   const std::string channel_name =
+       chrome::GetChannelName(chrome::WithExtendedStable(false));
+-  return base::StrCat({version_info::GetProductName(), " ",
++  return base::StrCat({version_info::GetProductNameForProtocol(), " ",
+                        version_info::GetVersionNumber(),
+                        version_info::IsOfficialBuild() ? " (Official) " : " ",
+                        version_info::GetOSType(),
+--- a/chrome/browser/policy/device_management_service_configuration.cc
++++ b/chrome/browser/policy/device_management_service_configuration.cc
+@@ -45,7 +45,7 @@
+ }
+ 
+ std::string DeviceManagementServiceConfiguration::GetAgentParameter() const {
+-  return base::StrCat({version_info::GetProductName(), " ",
++  return base::StrCat({version_info::GetProductNameForProtocol(), " ",
+                        version_info::GetVersionNumber(), "(",
+                        version_info::GetLastChange(), ")"});
+ }
+--- a/components/private_ai/proto_utils/client_metadata_utils.cc
++++ b/components/private_ai/proto_utils/client_metadata_utils.cc
+@@ -53,7 +53,7 @@
+   proto::ChromeClientMetadata* chrome_client_metadata =
+       client_metadata.mutable_chrome_client_metadata();
+   chrome_client_metadata->set_product_name(
+-      std::string(version_info::GetProductName()));
++      std::string(version_info::GetProductNameForProtocol()));
+   chrome_client_metadata->set_platform(GetPlatformForProto());
+   chrome_client_metadata->set_channel(ConvertChannelToProto(channel));
+   return client_metadata;
+--- a/components/services/print_compositor/print_compositor_impl.h
++++ b/components/services/print_compositor/print_compositor_impl.h
+@@ -286,8 +286,8 @@
+ 
+   // The creator of this service.
+   // Currently contains the service creator's user agent string if given,
+-  // otherwise just use string "Chromium".
+-  std::string creator_ = "Chromium";
++  // otherwise use the application name.
++  std::string creator_ = "Ombra";
+ 
+   // Keep track of all frames' information indexed by frame id.
+   FrameMap frame_info_map_;
+--- a/chrome/installer/linux/BUILD.gn
++++ b/chrome/installer/linux/BUILD.gn
+@@ -74,7 +74,7 @@
+ }
+ 
+ packaging_files_executables = [
+-  "$root_out_dir/chrome",
++  "$root_out_dir/ombra",
+   "$root_out_dir/chrome_crashpad_handler",
+   "$root_out_dir/chrome_management_service",
+   "$root_out_dir/chrome_sandbox",
+@@ -211,7 +211,7 @@
+ }
+ 
+ strip_binary("strip_chrome_binary") {
+-  binary_input = "$root_out_dir/chrome"
++  binary_input = "$root_out_dir/ombra"
+   deps = [ "//chrome" ]
+ }
+ 
+--- a/chrome/installer/mini_installer/BUILD.gn
++++ b/chrome/installer/mini_installer/BUILD.gn
+@@ -151,7 +151,7 @@
+   inputs = [
+     "$root_out_dir/chrome.dll",
+     "$root_out_dir/chrome_elf.dll",
+-    "$root_out_dir/chrome.exe",
++    "$root_out_dir/ombra.exe",
+     "$root_out_dir/locales/en-US.pak",
+     "$root_out_dir/setup.exe",
+     "//chrome/tools/build/win/makecab.py",
+--- a/chrome/installer/mini_installer/chrome.release
++++ b/chrome/installer/mini_installer/chrome.release
+@@ -6,8 +6,8 @@
+ #
+ # Chrome Application dir entries, sorted alphabetically.
+ #
+-chrome.exe: %(ChromeDir)s\
+-chrome_proxy.exe: %(ChromeDir)s\
++ombra.exe: %(ChromeDir)s\
++ombra_proxy.exe: %(ChromeDir)s\
+ #
+ # Chrome version dir assembly manifest.
+ # The name of this file must match the name of the version dir, so we cannot
+--- a/chrome/test/BUILD.gn
++++ b/chrome/test/BUILD.gn
+@@ -2744,7 +2744,7 @@
+     assert(toolkit_views)
+     deps += [ "//chrome/common/win:unit_tests" ]
+ 
+-    data += [ "$root_out_dir/chrome.exe" ]
++    data += [ "$root_out_dir/ombra.exe" ]
+ 
+     data_deps += [
+       "//chrome",
+@@ -4472,10 +4472,10 @@
+     ]
+ 
+     # It's not easily possible to have //chrome in data_deps without changing
+-    # the //chrome target to bundle up both initial/chrome.exe and chrome.exe.
+-    # As a workaround, explicitly include a data dep on just chrome.exe, and
++    # the //chrome target to bundle up both initial/ombra.exe and ombra.exe.
++    # As a workaround, explicitly include a data dep on just ombra.exe, and
+     # add //chrome to deps above to make sure it's been built.
+-    data = [ "$root_out_dir/chrome.exe" ]
++    data = [ "$root_out_dir/ombra.exe" ]
+ 
+     # Don't want the test-specific dependencies to affect load tests.
+     # In particular, a few system DLLs cause user32 to be loaded, which is bad.
+--- a/chrome/test/delayload/delayloads_unittest.cc
++++ b/chrome/test/delayload/delayloads_unittest.cc
+@@ -413,7 +413,7 @@
+ TEST_F(DelayloadsTest, ChromeExeDelayloadsCheck) {
+   base::FilePath exe;
+   ASSERT_TRUE(base::PathService::Get(base::DIR_EXE, &exe));
+-  exe = exe.Append(L"chrome.exe");
++  exe = exe.Append(L"ombra.exe");
+   std::vector<std::string> exe_imports = GetImports(exe);
+ 
+   // Check that chrome.exe has imports.
+@@ -471,7 +471,7 @@
+       "clang_rt.asan_dynamic-x86_64.dll",
+ #endif
+   });
+-  Validate(L"chrome.exe");
++  Validate(L"ombra.exe");
+ }
+ 
+ TEST_F(MinimumWindowsSupportTest, ChromeDll) {
+@@ -511,7 +511,7 @@
+ TEST_F(DelayloadsTest, ChromeExeLoadSanityCheck) {
+   base::FilePath exe;
+   ASSERT_TRUE(base::PathService::Get(base::DIR_EXE, &exe));
+-  exe = exe.Append(L"chrome.exe");
++  exe = exe.Append(L"ombra.exe");
+   std::vector<std::string> exe_imports = GetImports(exe);
+ 
+   // Check that chrome.exe has imports.

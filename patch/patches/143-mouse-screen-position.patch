@@ -1,0 +1,163 @@
+ombra: mouse events say they happened in the persona's window
+
+Patch 140 moves the window the page sees (window.screenX/Y, outerWidth/Height) off the real one,
+but every mouse and wheel event still carried the real screen position, so screenX - clientX gave
+the real window away (CDP events too: Chromium 151 adds the real view origin to them).
+RenderWidgetHostImpl now shifts PositionInScreen of each mouse and wheel event, real input
+included, from the real page corner to the persona's: window corner plus half the width delta,
+the rest of the height delta above the page. One shift per tab, so out-of-process frames agree.
+Mirrors 140's formulas and gives way where 140 reports the real window.
+--- a/content/browser/renderer_host/render_widget_host_impl.cc
++++ b/content/browser/renderer_host/render_widget_host_impl.cc
+@@ -55,6 +55,8 @@
+ #include "components/input/switches.h"
+ #include "components/input/timeout_monitor.h"
+ #include "components/input/utils.h"
++#include "components/ungoogled/persona_profile.h"
++#include "components/ungoogled/ungoogled_switches.h"
+ #include "components/viz/common/features.h"
+ #include "components/viz/common/frame_sinks/copy_output_result.h"
+ #include "components/viz/host/host_frame_sink_manager.h"
+@@ -1687,6 +1689,125 @@
+   }
+ }
+
++// Ombra (patch 143): the screen position of mouse and wheel events (MouseEvent.screenX/Y) is
++// where the persona's window is. Patch 140 reports window.screenX/Y and outerWidth/Height of that
++// window, and the real one stands elsewhere, so screenX - clientX would give the real window away.
++namespace {
++
++// What patch 140 reads (LocalDOMWindow's PersonaWindowActive and AvailOverrides), once.
++struct PersonaWindow140 {
++  bool persona = false;
++  // --fingerprint-avail-width/-height; 0 without.
++  int avail_width = 0;
++  int avail_height = 0;
++};
++
++const PersonaWindow140& PersonaWindowSettings() {
++  static const PersonaWindow140 kSettings = [] {
++    const base::CommandLine& command_line =
++        *base::CommandLine::ForCurrentProcess();
++    auto avail = [&command_line](const char* name) {
++      int value = 0;
++      return base::StringToInt(command_line.GetSwitchValueASCII(name),
++                               &value) &&
++                     value > 0
++                 ? value
++                 : 0;
++    };
++    // Renderers take the host's screen only with a window: the browser hands its --headless to
++    // them as --fingerprint-headless (patch 000), which the browser's own persona never sees.
++    const bool host_screen = ungoogled::CurrentPersona().host_screen &&
++                             !command_line.HasSwitch("headless");
++    return PersonaWindow140{
++        command_line.HasSwitch(switches::kFingerprint) && !host_screen,
++        avail(switches::kFingerprintAvailWidth),
++        avail(switches::kFingerprintAvailHeight)};
++  }();
++  return kSettings;
++}
++
++// One axis of the window as patch 140 reports it: where it starts on the screen and how much
++// larger it is than the viewport.
++struct PersonaWindowAxis {
++  int origin;
++  int frame;
++};
++
++// LocalDOMWindow::screenX and outerWidth of patch 140; nullopt where they report the real window.
++std::optional<PersonaWindowAxis> PersonaWindowX(int viewport) {
++  const PersonaWindow140& settings = PersonaWindowSettings();
++  const ungoogled::PersonaProfile& persona = ungoogled::CurrentPersona();
++  int outer, room, offset;
++  if (settings.avail_width > 0) {
++    outer = std::min(viewport + 16, settings.avail_width);
++    room = settings.avail_width - outer;
++    offset = 22 + settings.avail_width % 40;
++  } else if (settings.persona && persona.mobile) {
++    return PersonaWindowAxis{0, 0};
++  } else if (settings.persona) {
++    outer = std::min(viewport + 16, persona.avail_screen_width);
++    room = persona.avail_screen_width - outer;
++    offset = 16 + static_cast<int>(persona.persona_seed % 160);
++  } else {
++    return std::nullopt;
++  }
++  return PersonaWindowAxis{room <= 0 ? 0 : (offset < room ? offset : room / 2),
++                           outer - viewport};
++}
++
++// LocalDOMWindow::screenY and outerHeight of patch 140.
++std::optional<PersonaWindowAxis> PersonaWindowY(int viewport) {
++  const PersonaWindow140& settings = PersonaWindowSettings();
++  const ungoogled::PersonaProfile& persona = ungoogled::CurrentPersona();
++  int outer, room, offset, top = 0;
++  if (settings.avail_height > 0) {
++    outer = std::min(viewport + 88, settings.avail_height);
++    room = settings.avail_height - outer;
++    offset = 30 + settings.avail_height % 40;
++  } else if (settings.persona && persona.mobile) {
++    return PersonaWindowAxis{0, 0};
++  } else if (settings.persona) {
++    outer = std::min(viewport + 88, persona.avail_screen_height);
++    room = persona.avail_screen_height - outer;
++    offset = 16 + static_cast<int>((persona.persona_seed >> 16) % 120);
++    top = persona.avail_screen_top;
++  } else {
++    return std::nullopt;
++  }
++  return PersonaWindowAxis{
++      top + (room <= 0 ? 0 : (offset < room ? offset : room / 2)),
++      outer - viewport};
++}
++
++// Moves the event from the real page corner on the screen to the persona's: the window's corner,
++// a side of the frame on the left, the rest of its height above the page (tabs, toolbar). Every
++// frame of the tab gets the same shift; nothing moves where patch 140 reports the real window.
++void ToPersonaScreen(RenderWidgetHostViewBase* view,
++                     blink::WebPointerProperties& event) {
++  RenderWidgetHostViewBase* root = view ? view->GetRootView() : nullptr;
++  if (!root) {
++    return;
++  }
++  const gfx::Size viewport = root->GetVisibleViewportSize();
++  const std::optional<PersonaWindowAxis> x = PersonaWindowX(viewport.width());
++  const std::optional<PersonaWindowAxis> y = PersonaWindowY(viewport.height());
++  if (!x && !y) {
++    return;
++  }
++  const gfx::Point real = root->GetViewBounds().origin();
++  const int side = x ? x->frame / 2 : 0;
++  gfx::PointF screen = event.PositionInScreen();
++  if (x) {
++    screen.set_x(screen.x() - real.x() + x->origin + side);
++  }
++  if (y) {
++    screen.set_y(screen.y() - real.y() + y->origin + y->frame - side);
++  }
++  event.SetPositionInScreen(screen);
++}
++
++}  // namespace
++
+ void RenderWidgetHostImpl::ForwardMouseEventWithLatencyInfo(
+     const WebMouseEvent& mouse_event,
+     const ui::LatencyInfo& latency) {
+@@ -1742,6 +1863,8 @@
+   }
+
+   input::MouseEventWithLatencyInfo mouse_with_latency(mouse_event, latency);
++  // Ombra (patch 143): screenX/Y from the persona's window, for every mouse event.
++  ToPersonaScreen(GetView(), mouse_with_latency.event);
+   GetRenderInputRouter()->DispatchInputEventWithLatencyInfo(
+       mouse_with_latency.event, &mouse_with_latency.latency,
+       &mouse_with_latency.event.GetModifiableEventLatencyMetadata());
+@@ -1782,6 +1905,7 @@
+
+   input::MouseWheelEventWithLatencyInfo wheel_with_latency(wheel_event,
+                                                            latency);
++  ToPersonaScreen(GetView(), wheel_with_latency.event);
+   GetRenderInputRouter()->DispatchInputEventWithLatencyInfo(
+       wheel_with_latency.event, &wheel_with_latency.latency,
+       &wheel_with_latency.event.GetModifiableEventLatencyMetadata());

@@ -949,7 +949,7 @@ for _ in range(15):
 
 ### Ombra ใช้งานฟรีหรือไม่ และต้องใช้ไลเซนส์คีย์หรือเปล่า?
 
-ซอร์สโค้ด SDK ในรีพอซิทอรีนี้เป็นโอเพนซอร์สภายใต้สัญญาอนุญาต Apache License 2.0 บิลด์เอนจินรุ่นปัจจุบันและตัวจัดการโปรไฟล์ในเครื่อง Ombra Desktop ใช้งานได้ฟรีและทำงานได้ด้วยตนเอง — ไม่มีบัญชี ไลเซนส์คีย์ hardware ID หรือการจำกัดจำนวนโปรไฟล์ ส่วน `license_key` และ `OMBRA_LICENSE_KEY` ใช้เฉพาะกับบิลด์รุ่นเก่าที่ต้องใช้ไลเซนส์เท่านั้น
+ใช่ Ombra — รวมถึง SDK (`sdks/`), ตัวอย่าง, เอกสาร, เครื่องมือ และบิลด์เอนจิน Ombra Chromium ที่คอมไพล์แล้ว — เป็นโอเพนซอร์สภายใต้ [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`) โดยไม่ต้องมีบัญชี ไลเซนส์คีย์ hardware ID หรือการจำกัดจำนวนเซสชันหรือโปรไฟล์ สำหรับผลิตภัณฑ์เชิงพาณิชย์แบบปิดซอร์ส, SaaS แบบปิดซอร์ส หรือการแจกจ่ายเชิงพาณิชย์โดยไม่ติดเงื่อนไข copyleft ของ AGPL-3.0 สามารถขอรับ [สัญญาอนุญาตเชิงพาณิชย์](../../COMMERCIAL-LICENSE.md) แยกต่างหากได้จาก Ombra Labs (`admin@ombrabrowser.dev`) ส่วน Ombra Desktop เป็นโอเพนซอร์สภายใต้ `GPL-3.0-only` ใน [`ombralabs/manager`](https://github.com/ombralabs/manager) และ `license_key` กับ `OMBRA_LICENSE_KEY` ใช้เฉพาะกับบิลด์รุ่นเก่าที่ต้องใช้ไลเซนส์เท่านั้น
 
 ### จำเป็นต้องติดตั้ง Ombra Desktop เพื่อใช้งาน SDK หรือไม่?
 
@@ -985,7 +985,13 @@ Ombra ถูกสร้างมาเพื่อระบบอัตโน�
 
 ## สัญญาอนุญาต
 
-ซอร์สโค้ด SDK ในรีพอซิทอรีนี้อยู่ภายใต้สัญญาอนุญาต [Apache License 2.0](../../LICENSE) Ombra Desktop พัฒนาแยกต่างหากใน [`ombralabs/manager`](https://github.com/ombralabs/manager) ภายใต้ `GPL-3.0-only` สัญญาอนุญาต Apache 2.0 ไม่ได้มอบสิทธิ์ในเครื่องหมายการค้าของ Ombra หรือเอนจิน Ombra Chromium — ดูเงื่อนไขเครื่องหมายการค้าและบุคคลที่สามได้ที่ [NOTICE](../../NOTICE)
+Ombra ใช้สัญญาอนุญาตแบบคู่ (dual-licensed):
+
+- **โอเพนซอร์ส (`AGPL-3.0-only`)**: SDK (`sdks/`), ตัวอย่าง, เอกสาร, เครื่องมือ และบิลด์เอนจิน Ombra Chromium ที่คอมไพล์แล้ว อยู่ภายใต้ [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`)
+- **สัญญาอนุญาตเชิงพาณิชย์**: สำหรับผลิตภัณฑ์แบบปิดซอร์ส, SaaS/API แบบปิดซอร์ส หรือการฝังแบบ OEM โดยไม่ติดเงื่อนไข copyleft ของ AGPL-3.0 โปรดติดต่อขอรับสัญญาอนุญาตเชิงพาณิชย์แยกต่างหากจาก Ombra Labs (`admin@ombrabrowser.dev`) — ดูรายละเอียดที่ [COMMERCIAL-LICENSE.md](../../COMMERCIAL-LICENSE.md)
+- **Ombra Desktop**: พัฒนาแยกต่างหากใน [`ombralabs/manager`](https://github.com/ombralabs/manager) ภายใต้ GNU General Public License v3.0 only (`GPL-3.0-only`)
+
+ดูเงื่อนไขเครื่องหมายการค้าและบุคคลที่สามได้ที่ [NOTICE](../../NOTICE) และข้อตกลงผู้มีส่วนร่วมที่ [CLA.md](../../CLA.md)
 
 ## ลิงก์ที่เกี่ยวข้อง
 

@@ -1,0 +1,101 @@
+--- a/third_party/blink/renderer/core/geolocation/geolocation.cc
++++ b/third_party/blink/renderer/core/geolocation/geolocation.cc
+@@ -32,6 +32,10 @@
+
+ #include "base/task/single_thread_task_runner.h"
+ #include "build/build_config.h"
++#include "base/command_line.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/time/time.h"
++#include "components/ungoogled/ungoogled_switches.h"
+ #include "services/device/public/mojom/geoposition.mojom-blink.h"
+ #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-blink.h"
+ #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+@@ -82,6 +86,30 @@
+       position.speed >= 0. ? std::optional(position.speed) : std::nullopt);
+   return MakeGarbageCollected<Geoposition>(
+       coordinates, ConvertTimeToEpochTimeStamp(position.timestamp));
++}
++
++// ombra: when --fingerprint-location="lat,lng" is set, build that fabricated mojo position.
++device::mojom::blink::GeopositionPtr FabricatedMojoPositionIfRequested() {
++  const base::CommandLine* cmd = base::CommandLine::ForCurrentProcess();
++  if (!cmd->HasSwitch(switches::kFingerprintLocation))
++    return nullptr;
++  const std::string v = cmd->GetSwitchValueASCII(switches::kFingerprintLocation);
++  const size_t comma = v.find(',');
++  double lat = 0., lng = 0.;
++  if (comma == std::string::npos ||
++      !base::StringToDouble(v.substr(0, comma), &lat) ||
++      !base::StringToDouble(v.substr(comma + 1), &lng))
++    return nullptr;
++  auto pos = device::mojom::blink::Geoposition::New();
++  pos->latitude = lat;
++  pos->longitude = lng;
++  pos->accuracy = 100.0;
++  pos->altitude = -10001.0;
++  pos->altitude_accuracy = -1.0;
++  pos->heading = -1.0;
++  pos->speed = -1.0;
++  pos->timestamp = base::Time::Now();
++  return pos;
+ }
+
+ GeolocationPositionError* CreatePositionError(
+@@ -378,12 +406,26 @@
+     return;
+   }
+
+-  if (HaveSuitableCachedPosition(notifier->Options())) {
+-    notifier->SetUseCachedPosition();
+-    return;
+-  }
+-
+-  notifier->StartTimer();
++  auto fixed_position = FabricatedMojoPositionIfRequested();
++  const bool cached = HaveSuitableCachedPosition(notifier->Options());
++  // Recheck permission when a fixed-position subscription has ended.
++  if (!fixed_position || (updating_ && geolocation_.is_bound() &&
++                          !permission_request_in_progress_)) {
++    if (cached) {
++      notifier->SetUseCachedPosition();
++      return;
++    }
++    if (fixed_position && notifier->Options()->timeout() > 0) {
++      last_position_ = CreateGeoposition(*fixed_position);
++      notifier->SetUseCachedPosition();
++      return;
++    }
++  }
++
++  // An available sample only waits for permission, even with a zero timeout.
++  if (!cached) {
++    notifier->StartTimer();
++  }
+   UpdateGeolocationState();
+ }
+
+@@ -726,6 +768,23 @@
+ }
+
+ void Geolocation::QueryNextPosition() {
++  if (auto fixed_position = FabricatedMojoPositionIfRequested()) {
++    // The grant can unblock several requests. Each notifier owns its delivery
++    // timer so that clearWatch and permission errors can cancel it.
++    auto schedule = [&](GeoNotifier* notifier) {
++      if (!HaveSuitableCachedPosition(notifier->Options())) {
++        last_position_ = CreateGeoposition(*fixed_position);
++      }
++      notifier->SetUseCachedPosition();
++    };
++    for (const auto& notifier : *one_shots_) {
++      schedule(notifier.Get());
++    }
++    for (const auto& notifier : watchers_->Notifiers()) {
++      schedule(notifier.Get());
++    }
++    return;
++  }
+   geolocation_->QueryNextPosition(
+       blink::BindOnce(&Geolocation::OnPositionUpdated, WrapPersistent(this)));
+ }

@@ -1,0 +1,43 @@
+macOS build with the ungoogled layers and safe_browsing_mode=0.
+
+Keep ScreenAI's removed component installer out of Mac sandbox parameter setup,
+and disable macOS enterprise_cdp_attribution whose implementation is gated on
+enterprise_cloud_content_analysis / safe_browsing_mode == 1.
+Chromium 158 already guards archive_analyzer_results with safe_browsing_mode > 0
+and has no generic disk_image_type_sniffer_mac dependency in chrome/test/BUILD.gn;
+that half of the previous backport is satisfied upstream.
+
+--- a/components/enterprise/buildflags/buildflags.gni
++++ b/components/enterprise/buildflags/buildflags.gni
+@@ -36,7 +36,7 @@ declare_args() {
+ 
+   # Indicates support for external CDP process attribution in enterprise
+   # security event reporting.
+-  enterprise_cdp_attribution = is_mac
++  enterprise_cdp_attribution = false
+ }
+ 
+ declare_args() {
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -8773,20 +8773,6 @@
+                                    soda_language_pack_path.value()));
+     return true;
+   }
+-  if (sandbox_type == sandbox::mojom::Sandbox::kScreenAI) {
+-    // ScreenAI service needs read access to ScreenAI component binary path to
+-    // load it.
+-    base::FilePath screen_ai_binary_path =
+-        screen_ai::ScreenAIInstallState::GetInstance()
+-            ->get_component_binary_path();
+-    if (screen_ai_binary_path.empty()) {
+-      VLOG(1) << "Screen AI component not found.";
+-      return false;
+-    }
+-    return serializer->SetParameter(
+-        sandbox::policy::kParamScreenAiComponentPath,
+-        screen_ai_binary_path.value());
+-  }
+   if (sandbox_type == sandbox::mojom::Sandbox::kOnDeviceTranslation) {
+     auto translatekit_binary_path =
+         on_device_translation::ComponentManager::GetInstance()

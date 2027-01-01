@@ -949,7 +949,7 @@ Tidak. SDK menghubungkan klien Playwright (atau Puppeteer) resmi ke Ombra Chromi
 
 ### Apakah Ombra gratis, dan apakah saya memerlukan kunci lisensi?
 
-Kode sumber SDK di repositori ini bersifat open source di bawah Lisensi Apache 2.0. Build mesin terkini serta manajer profil lokal Ombra Desktop berjalan gratis dan mandiri — tanpa akun, kunci lisensi, ID perangkat keras, atau batasan jumlah profil. `license_key` dan `OMBRA_LICENSE_KEY` hanya diperlukan untuk build berlisensi versi lama.
+Ya. Ombra — termasuk SDK (`sdks/`), contoh, dokumentasi, perkakas, dan build terkompilasi mesin Ombra Chromium — bersifat open source di bawah [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`), tanpa akun, kunci lisensi, ID perangkat keras, atau batasan jumlah sesi maupun profil. Untuk produk berpemilik, SaaS tertutup, atau distribusi komersial tanpa kewajiban copyleft AGPL-3.0, tersedia [Lisensi Komersial](../../COMMERCIAL-LICENSE.md) terpisah dari Ombra Labs (`admin@ombrabrowser.dev`). Ombra Desktop bersifat open source di bawah `GPL-3.0-only` di [`ombralabs/manager`](https://github.com/ombralabs/manager). `license_key` dan `OMBRA_LICENSE_KEY` hanya diperlukan untuk build berlisensi versi lama.
 
 ### Apakah saya perlu menginstal Ombra Desktop untuk menggunakan SDK?
 
@@ -985,7 +985,13 @@ Panduan kontribusi tersedia di [CONTRIBUTING.md](../../CONTRIBUTING.md), standar
 
 ## Lisensi
 
-Kode sumber SDK di repositori ini dilisensikan di bawah [Lisensi Apache 2.0](../../LICENSE). Ombra Desktop dikembangkan secara terpisah di [`ombralabs/manager`](https://github.com/ombralabs/manager) di bawah `GPL-3.0-only`. Lisensi Apache 2.0 tidak memberikan hak atas merek dagang Ombra atau mesin Ombra Chromium — lihat [NOTICE](../../NOTICE) untuk ketentuan merek dagang dan pihak ketiga.
+Ombra menggunakan lisensi ganda (dual-licensed):
+
+- **Open Source (`AGPL-3.0-only`)**: SDK (`sdks/`), contoh, dokumentasi, perkakas, dan build terkompilasi mesin Ombra Chromium dilisensikan di bawah [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`).
+- **Lisensi Komersial**: untuk produk berpemilik, SaaS/API tertutup, atau penyematan OEM tanpa kewajiban copyleft AGPL-3.0, dapatkan lisensi komersial terpisah dari Ombra Labs (`admin@ombrabrowser.dev`) — lihat [COMMERCIAL-LICENSE.md](../../COMMERCIAL-LICENSE.md).
+- **Ombra Desktop**: dikembangkan secara terpisah di [`ombralabs/manager`](https://github.com/ombralabs/manager) di bawah GNU General Public License v3.0 only (`GPL-3.0-only`).
+
+Lihat [NOTICE](../../NOTICE) untuk ketentuan merek dagang dan komponen pihak ketiga, serta [CLA.md](../../CLA.md) untuk perjanjian kontributor.
 
 ## Tautan
 

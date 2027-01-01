@@ -949,7 +949,7 @@ for _ in range(15):
 
 ### Чи безкоштовний Ombra і чи потрібен ліцензійний ключ?
 
-Вихідний код SDK у цьому репозиторії відкритий за ліцензією Apache License 2.0. Поточні збірки рушія та локальний менеджер профілів Ombra Desktop працюють безкоштовно й автономно — без облікового запису, ліцензійного ключа, апаратного ідентифікатора чи обмеження на кількість профілів. `license_key` і `OMBRA_LICENSE_KEY` потрібні лише для застарілих ліцензованих збірок.
+Так. Ombra — включно з SDK (`sdks/`), прикладами, документацією, інструментами та скомпільованими збірками рушія Ombra Chromium — має відкритий код за ліцензією [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`), без облікового запису, ліцензійного ключа, апаратного ідентифікатора чи обмежень на кількість сесій або профілів. Для пропрієтарних продуктів, закритого SaaS або комерційного розповсюдження без copyleft-зобов'язань AGPL-3.0 доступна окрема [комерційна ліцензія](../../COMMERCIAL-LICENSE.md) Ombra Labs (`admin@ombrabrowser.dev`). Ombra Desktop відкрито за ліцензією `GPL-3.0-only` у [`ombralabs/manager`](https://github.com/ombralabs/manager). `license_key` і `OMBRA_LICENSE_KEY` потрібні лише для застарілих ліцензованих збірок.
 
 ### Чи потрібно встановлювати Ombra Desktop для використання SDK?
 
@@ -985,7 +985,13 @@ Ombra створено для авторизованої автоматизац�
 
 ## Ліцензія
 
-Вихідний код SDK у цьому репозиторії ліцензовано на умовах [Apache License 2.0](../../LICENSE). Ombra Desktop розробляється окремо в [`ombralabs/manager`](https://github.com/ombralabs/manager) за ліцензією `GPL-3.0-only`. Ліцензія Apache 2.0 не надає прав на торговельні марки Ombra або рушій Ombra Chromium — умови щодо торговельних марок і сторонніх компонентів див. у [NOTICE](../../NOTICE).
+В Ombra використовується подвійне ліцензування:
+
+- **Open Source (`AGPL-3.0-only`)**: SDK (`sdks/`), приклади, документація, інструменти та скомпільовані збірки рушія Ombra Chromium ліцензовано на умовах [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`).
+- **Комерційна ліцензія**: для пропрієтарних продуктів, закритого SaaS/API або OEM-вбудовування без copyleft-зобов'язань AGPL-3.0 доступна окрема комерційна ліцензія Ombra Labs (`admin@ombrabrowser.dev`) — див. [COMMERCIAL-LICENSE.md](../../COMMERCIAL-LICENSE.md).
+- **Ombra Desktop**: розробляється окремо в [`ombralabs/manager`](https://github.com/ombralabs/manager) за ліцензією GNU General Public License v3.0 only (`GPL-3.0-only`).
+
+Умови щодо торговельних марок і сторонніх компонентів наведено в [NOTICE](../../NOTICE), а угоду контриб'ютора — у [CLA.md](../../CLA.md).
 
 ## Посилання
 

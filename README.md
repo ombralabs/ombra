@@ -951,7 +951,7 @@ No. The SDK connects the official Playwright (or Puppeteer) client to Ombra Chro
 
 ### Is Ombra free, and do I need a license key?
 
-SDK source code in this repository (`sdks/`) is open source under the [Apache License 2.0](LICENSE). The compiled Ombra Chromium engine builds are free for personal and noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE-NONCOMMERCIAL) — with no account, hardware ID, or profile count limit; commercial use of the engine requires a separate commercial license from Ombra Labs (`admin@ombrabrowser.dev`). Ombra Desktop is open source under `GPL-3.0-only` in [`ombralabs/manager`](https://github.com/ombralabs/manager). `license_key` and `OMBRA_LICENSE_KEY` are only needed for legacy licensed builds.
+Yes. Ombra — including the SDKs (`sdks/`), examples, docs, tooling, and compiled Ombra Chromium engine builds — is open source under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`), with no account, license key, hardware ID, or session/profile count limit. For proprietary products, closed-source SaaS, or commercial redistribution without AGPL-3.0 copyleft obligations, a separate [Commercial License](COMMERCIAL-LICENSE.md) is available from Ombra Labs (`admin@ombrabrowser.dev`). Ombra Desktop is open source under `GPL-3.0-only` in [`ombralabs/manager`](https://github.com/ombralabs/manager). `license_key` and `OMBRA_LICENSE_KEY` are only needed for legacy licensed builds.
 
 ### Do I need to install Ombra Desktop to use the SDK?
 
@@ -979,7 +979,7 @@ Ombra is built for authorized automation, QA testing, monitoring, research, and 
 
 ## Contributing
 
-Contribution guidelines are in [CONTRIBUTING.md](CONTRIBUTING.md), community standards in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and SDK instructions in [sdks/README.md](sdks/README.md).
+Contribution guidelines are in [CONTRIBUTING.md](CONTRIBUTING.md), contributor licensing in [CLA.md](CLA.md), community standards in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and SDK instructions in [sdks/README.md](sdks/README.md).
 
 - Update the [SDK contract](docs/sdk-contract.md) and [schemas](AGENTS.md#sdk-launch-options-and-binary-info-schemas) before adding a new launch option.
 - When changing SDK behavior, update the implementation, tests, and invariants in [AGENTS.md](AGENTS.md#sdk-conformance-and-stealth-invariants).
@@ -987,13 +987,13 @@ Contribution guidelines are in [CONTRIBUTING.md](CONTRIBUTING.md), community sta
 
 ## License
 
-This repository uses split licensing:
+Ombra is dual-licensed:
 
-- **SDKs (`sdks/`), examples, docs, and tooling**: [Apache License 2.0](LICENSE).
-- **Ombra Chromium engine binaries**: [PolyForm Noncommercial License 1.0.0](LICENSE-NONCOMMERCIAL) — free for personal and noncommercial use only. Commercial use requires a separate commercial license from Ombra Labs (`admin@ombrabrowser.dev`).
+- **Open Source (`AGPL-3.0-only`)**: SDKs (`sdks/`), examples, docs, tooling, and compiled Ombra Chromium engine builds are licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`).
+- **Commercial License**: For proprietary products, closed-source SaaS/APIs, or OEM embedding without AGPL-3.0 copyleft obligations, obtain a separate commercial license from Ombra Labs (`admin@ombrabrowser.dev`) — see [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
 - **Ombra Desktop**: developed separately in [`ombralabs/manager`](https://github.com/ombralabs/manager) under the GNU General Public License v3.0 only (`GPL-3.0-only`).
 
-See [NOTICE](NOTICE) for trademark and third-party terms.
+See [NOTICE](NOTICE) for trademark and upstream third-party attributions, and [CLA.md](CLA.md) for contributor licensing.
 
 ## Links
 

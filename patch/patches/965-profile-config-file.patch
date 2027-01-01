@@ -1,0 +1,321 @@
+--- a/components/ungoogled/BUILD.gn
++++ b/components/ungoogled/BUILD.gn
+@@ -9,6 +9,8 @@
+     "fingerprint_data.h",
+     "persona_profile.cc",
+     "persona_profile.h",
++    "profile_config.cc",
++    "profile_config.h",
+     "ungoogled_switches.h",
+     "ungoogled_switches.cc",
+   ]
+--- a/components/ungoogled/persona_profile.cc
++++ b/components/ungoogled/persona_profile.cc
+@@ -12,16 +12,17 @@
+ #include <string>
+ #include <utility>
+ 
+-#include "base/base64.h"
+ #include "base/command_line.h"
+ #include "base/json/json_reader.h"
++#include "base/memory/read_only_shared_memory_region.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_util.h"
++#include "base/strings/string_view_util.h"
+ #include "base/system/sys_info.h"
+ #include "build/build_config.h"
+ #include "base/values.h"
++#include "components/ungoogled/profile_config.h"
+ #include "components/ungoogled/ungoogled_switches.h"
+-#include "third_party/zlib/google/compression_utils.h"
+ #include <optional>
+ 
+ namespace ungoogled {
+@@ -191,20 +192,19 @@
+   return h;
+ }
+ 
+-// ombra: when --fingerprint-profile=<gzip+base64 JSON> is set (a captured real
+-// fingerprint), override the seed-derived persona fields with the imported values.
+-// Absent fields keep their DerivePersona() value, so partial profiles stay coherent.
++// Override only fields present in the imported configuration.
+ void ApplyProfileOverride(PersonaProfile* p) {
+   const base::CommandLine* cmd = base::CommandLine::ForCurrentProcess();
+-  if (!cmd || !cmd->HasSwitch(switches::kFingerprintProfile))
++  if (!cmd || !HasImportedProfile(*cmd))
+     return;
+-  std::string gz;
+-  if (!base::Base64Decode(cmd->GetSwitchValueASCII(switches::kFingerprintProfile), &gz))
++  const auto& region = GetProfileConfigRegion();
++  if (!region.IsValid())
+     return;
+-  std::string json;
+-  if (!compression::GzipUncompress(gz, &json))
++  auto mapping = region.Map();
++  if (!mapping.IsValid())
+     return;
+-  auto parsed = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
++  auto parsed = base::JSONReader::ReadDict(
++      base::as_string_view(mapping.GetMemoryAsSpan<char>()), base::JSON_PARSE_RFC);
+   if (!parsed)
+     return;
+   const base::DictValue& d = *parsed;
+--- /dev/null
++++ b/components/ungoogled/profile_config.cc
+@@ -0,0 +1,112 @@
++// Copyright 2026 The Ombra Authors
++// Use of this source code is governed by a BSD-style license.
++
++#include "components/ungoogled/profile_config.h"
++
++#include <string>
++#include <utility>
++
++#include "base/base64.h"
++#include "base/command_line.h"
++#include "base/containers/span.h"
++#include "base/files/file_util.h"
++#include "base/json/json_reader.h"
++#include "base/json/json_writer.h"
++#include "base/memory/read_only_shared_memory_region.h"
++#include "base/memory/shared_memory_switch.h"
++#include "base/no_destructor.h"
++#include "components/ungoogled/ungoogled_switches.h"
++#include "third_party/zlib/google/compression_utils.h"
++
++namespace ungoogled {
++namespace {
++
++constexpr size_t kMaxFileSize = 4 * 1024 * 1024;
++// SharedMemorySwitch accepts at most 8 MiB in its launch parameters.
++constexpr size_t kMaxRegionSize = 8 * 1024 * 1024;
++
++base::ReadOnlySharedMemoryRegion LoadProfileRegion() {
++  const auto& command = *base::CommandLine::ForCurrentProcess();
++  if (command.HasSwitch("type")) {
++    if (command.GetSwitchValueASCII("type") != "renderer" ||
++        !command.HasSwitch(kProfileHandle)) {
++      return {};
++    }
++    auto region = base::shared_memory::ReadOnlySharedMemoryRegionFrom(
++        command.GetSwitchValueASCII(kProfileHandle));
++    return region.has_value() ? std::move(*region) : base::ReadOnlySharedMemoryRegion();
++  }
++
++  std::string input;
++  if (command.HasSwitch(kProfileFile)) {
++    const auto path = command.GetSwitchValuePath(kProfileFile);
++    const auto file_size = base::GetFileSize(path).value_or(0);
++    if (command.HasSwitch(switches::kFingerprintProfile) ||
++        file_size <= 0 || file_size > static_cast<int64_t>(kMaxFileSize) ||
++        !base::ReadFileToStringWithMaxSize(path, &input, kMaxFileSize)) {
++      return {};
++    }
++  } else {
++    if (!command.HasSwitch(switches::kFingerprintProfile)) {
++      return {};
++    }
++    std::string compressed;
++    if (!base::Base64Decode(command.GetSwitchValueASCII(switches::kFingerprintProfile),
++                            &compressed)) {
++      return {};
++    }
++    const auto bytes = base::span(compressed);
++    const size_t decoded_size = compression::GetUncompressedSize(bytes);
++    if (decoded_size == 0 || decoded_size > kMaxRegionSize) {
++      return {};
++    }
++    input.resize(decoded_size);
++    if (!compression::GzipUncompress(bytes, base::span(input))) {
++      return {};
++    }
++  }
++
++  auto parsed = base::JSONReader::ReadDict(input, base::JSON_PARSE_RFC);
++  if (!parsed) {
++    return {};
++  }
++  // A capture can include unrelated application metadata. Only transport
++  // the sections that the existing renderer configuration loader consumes.
++  base::DictValue settings;
++  for (const char* key : {"hardware_concurrency", "device_memory", "max_touch_points",
++                          "screen", "webgl", "audio", "perf_memory", "speech", "fonts",
++                          "webgpu", "mediaCapabilities", "codecs", "mediaDevices", "css"}) {
++    if (auto value = parsed->Extract(key)) {
++      settings.Set(key, std::move(*value));
++    }
++  }
++  constexpr char kVersion[] = "navigator.uadata.high_entropy.uaFullVersion";
++  if (const auto* version = parsed->FindStringByDottedPath(kVersion)) {
++    settings.SetByDottedPath(kVersion, *version);
++  }
++  auto json = base::WriteJson(settings);
++  if (!json || json->size() > kMaxRegionSize) {
++    return {};
++  }
++  auto data = base::ReadOnlySharedMemoryRegion::Create(json->size());
++  if (!data.IsValid()) {
++    return {};
++  }
++  data.mapping.GetMemoryAsSpan<char>().copy_from(base::span(*json));
++  return std::move(data.region);
++}
++
++}  // namespace
++
++bool HasImportedProfile(const base::CommandLine& command) {
++  return command.HasSwitch(switches::kFingerprintProfile) ||
++         command.HasSwitch(kProfileFile) || command.HasSwitch(kProfileHandle);
++}
++
++const base::ReadOnlySharedMemoryRegion& GetProfileConfigRegion() {
++  static const base::NoDestructor<base::ReadOnlySharedMemoryRegion> region(
++      LoadProfileRegion());
++  return *region;
++}
++
++}  // namespace ungoogled
+--- /dev/null
++++ b/components/ungoogled/profile_config.h
+@@ -0,0 +1,24 @@
++// Copyright 2026 The Ombra Authors
++// Use of this source code is governed by a BSD-style license.
++
++#ifndef COMPONENTS_UNGOOGLED_PROFILE_CONFIG_H_
++#define COMPONENTS_UNGOOGLED_PROFILE_CONFIG_H_
++
++#include "base/component_export.h"
++
++namespace base {
++class CommandLine;
++class ReadOnlySharedMemoryRegion;
++}
++
++namespace ungoogled {
++
++inline constexpr char kProfileFile[] = "fingerprint-profile-file";
++inline constexpr char kProfileHandle[] = "fingerprint-profile-handle";
++
++COMPONENT_EXPORT(UNGOOGLED) bool HasImportedProfile(const base::CommandLine& command);
++COMPONENT_EXPORT(UNGOOGLED) const base::ReadOnlySharedMemoryRegion& GetProfileConfigRegion();
++
++}  // namespace ungoogled
++
++#endif  // COMPONENTS_UNGOOGLED_PROFILE_CONFIG_H_
+--- a/content/app/content_main_runner_impl.cc
++++ b/content/app/content_main_runner_impl.cc
+@@ -930,6 +930,8 @@
+   g_fds->Set(kPseudonymizationSaltDescriptor,
+              kPseudonymizationSaltDescriptor +
+                  base::GlobalDescriptors::kBaseDescriptor);
++  g_fds->Set(kOmbraProfileDescriptor,
++             kOmbraProfileDescriptor + base::GlobalDescriptors::kBaseDescriptor);
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
+ #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_OPENBSD)
+--- a/content/browser/browser_main_loop.cc
++++ b/content/browser/browser_main_loop.cc
+@@ -7,6 +7,7 @@
+ #include <stddef.h>
+ 
+ #include <algorithm>
++#include <cstdlib>
+ #include <memory>
+ #include <string>
+ #include <tuple>
+@@ -23,6 +24,7 @@
+ #include "base/location.h"
+ #include "base/logging.h"
+ #include "base/memory/ptr_util.h"
++#include "base/memory/read_only_shared_memory_region.h"
+ #include "base/message_loop/message_pump_wakeup_counter.h"
+ #include "base/metrics/field_trial.h"
+ #include "base/metrics/histogram_functions.h"
+@@ -70,6 +72,7 @@
+ #include "components/power_monitor/make_power_monitor_device_source.h"
+ #include "components/services/storage/dom_storage/storage_area_impl.h"
+ #include "components/tracing/common/tracing_switches.h"
++#include "components/ungoogled/profile_config.h"
+ #include "components/variations/fake_crash.h"
+ #include "components/viz/host/compositing_mode_reporter_impl.h"
+ #include "components/viz/host/gpu_host_impl.h"
+@@ -830,6 +833,13 @@
+ int BrowserMainLoop::PreCreateThreads() {
+   TRACE_EVENT0("startup", "BrowserMainLoop::PreCreateThreads");
+ 
++  if (ungoogled::HasImportedProfile(*parsed_command_line_) &&
++      !ungoogled::GetProfileConfigRegion().IsValid()) {
++    LOG(ERROR) << "Cannot load fingerprint profile";
++    result_code_ = EXIT_FAILURE;
++    return result_code_;
++  }
++
+   // This must occur before metrics recording initialization in
+   // ChromeBrowserMainParts::PreCreateThreads() because it's used in
+   // BackgroundTracingMetricsProvider.
+--- a/content/browser/child_process_launcher_helper.cc
++++ b/content/browser/child_process_launcher_helper.cc
+@@ -23,6 +23,7 @@
+ #include "base/task/task_traits.h"
+ #include "build/build_config.h"
+ #include "components/tracing/common/tracing_switches.h"
++#include "components/ungoogled/profile_config.h"
+ #include "components/variations/active_field_trials.h"
+ #include "content/browser/child_process_launcher.h"
+ #include "content/browser/sandboxed_process_launcher_delegate.h"
+@@ -333,6 +334,16 @@
+       *command_line(), options_ptr, files_to_register.get());
+   PassFieldTrialSharedMemoryHandle(*command_line(), options_ptr,
+                                    files_to_register.get());
++  if (GetProcessType() == switches::kRendererProcess &&
++      ungoogled::HasImportedProfile(current_command_line)) {
++    const auto& profile = ungoogled::GetProfileConfigRegion();
++    if (profile.IsValid()) {
++      base::shared_memory::SharedMemorySwitch handle(
++          ungoogled::kProfileHandle, 'oprf', kOmbraProfileDescriptor);
++      handle.AddToLaunchParameters(profile, command_line(), options_ptr);
++      TransferSharedMemorySwitchDescriptor(handle, files_to_register.get());
++    }
++  }
+   PassStartupTracingConfigSharedMemoryHandle(
+       tracing_config_memory_region_ ? &tracing_config_memory_region_->data
+                                     : nullptr,
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -4034,7 +4034,6 @@
+       switches::kDisableGpuStringSpoof,
+       switches::kDisableCanvasNoise,
+       "fingerprint-pixel-noise",  // ombra: pixel noise is opt-in (static_bitmap_image.cc)
+-      switches::kFingerprintProfile,
+       switches::kCanvasBridgeUrl,
+       switches::kCanvasBridgeAuth,
+       switches::kCanvasBridgeMode,
+--- a/content/public/common/content_descriptors.h
++++ b/content/public/common/content_descriptors.h
+@@ -24,6 +24,7 @@
+   kTraceConfigSharedMemoryDescriptor,
+   kTraceOutputSharedMemoryDescriptor,
+   kPseudonymizationSaltDescriptor,
++  kOmbraProfileDescriptor,
+ 
+   // Reserves 100 to 199 for dynamically generated IDs.
+   kContentDynamicDescriptorStart = 100,
+--- a/third_party/blink/renderer/platform/fonts/font_cache.cc
++++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
+@@ -50,6 +50,7 @@
+ #include "base/trace_event/trace_event.h"
+ #include "components/ungoogled/farble_seed.h"
+ #include "components/ungoogled/persona_profile.h"
++#include "components/ungoogled/profile_config.h"
+ #include "components/ungoogled/ungoogled_switches.h"
+ #include "build/build_config.h"
+ #include "third_party/abseil-cpp/absl/base/attributes.h"
+@@ -777,7 +778,7 @@
+   // host truth), profile+seed 104. A launch with NEITHER switch still takes the untouched
+   // host path below, exactly as before.
+   if ((command_line->HasSwitch(switches::kFingerprint) ||
+-       command_line->HasSwitch(switches::kFingerprintProfile)) &&
++       ungoogled::HasImportedProfile(*command_line)) &&
+       creation_params.CreationType() == FontFaceCreationType::kFamily &&
+       alternate_font_name != AlternateFontName::kLastResort) {
+ 

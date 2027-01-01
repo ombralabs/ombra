@@ -949,7 +949,7 @@ for _ in range(15):
 
 ### Ombra 免費嗎？我需要授權金鑰嗎？
 
-本儲存庫中的 SDK 原始碼以 Apache License 2.0 授權開源。目前的引擎建置版本與本機 Ombra Desktop 設定檔管理器皆可免費且自主運作——無需帳號、授權金鑰、硬體識別碼，也沒有設定檔數量上限。`license_key` 與 `OMBRA_LICENSE_KEY` 僅於舊版授權建置中才需要使用。
+是的。Ombra——包含 SDK（`sdks/`）、範例、文件、工具以及已編譯的 Ombra Chromium 引擎建置版本——皆依據 [GNU Affero General Public License v3.0 only](../../LICENSE)（`AGPL-3.0-only`）開源，無需帳號、授權金鑰、硬體識別碼，也沒有工作階段或設定檔數量上限。若需在不承擔 AGPL-3.0 copyleft 義務的情況下用於專有產品、閉源 SaaS 或商業再散布，可向 Ombra Labs（`admin@ombrabrowser.dev`）取得獨立的[商業授權](../../COMMERCIAL-LICENSE.md)。Ombra Desktop 在 [`ombralabs/manager`](https://github.com/ombralabs/manager) 中依據 `GPL-3.0-only` 開源。`license_key` 與 `OMBRA_LICENSE_KEY` 僅於舊版授權建置中才需要使用。
 
 ### 使用 SDK 需要先安裝 Ombra Desktop 嗎？
 
@@ -985,7 +985,13 @@ Ombra 專為經授權的自動化作業、QA 測試、監控、研究以及管�
 
 ## 授權條款
 
-本儲存庫中的 SDK 原始碼依據 [Apache License 2.0](../../LICENSE) 授權。Ombra Desktop 在 [`ombralabs/manager`](https://github.com/ombralabs/manager) 中依據 `GPL-3.0-only` 獨立開發。Apache License 2.0 並未授予 Ombra 商標或 Ombra Chromium 引擎的相關權利——商標與第三方條款請參閱 [NOTICE](../../NOTICE)。
+Ombra 採用雙重授權（dual-licensed）：
+
+- **開源授權（`AGPL-3.0-only`）**：SDK（`sdks/`）、範例、文件、工具及已編譯的 Ombra Chromium 引擎建置版本皆依據 [GNU Affero General Public License v3.0 only](../../LICENSE)（`AGPL-3.0-only`）授權。
+- **商業授權**：若需在不承擔 AGPL-3.0 copyleft 義務的前提下用於專有產品、閉源 SaaS/API 或 OEM 整合，請向 Ombra Labs（`admin@ombrabrowser.dev`）取得獨立商業授權——詳見 [COMMERCIAL-LICENSE.md](../../COMMERCIAL-LICENSE.md)。
+- **Ombra Desktop**：在 [`ombralabs/manager`](https://github.com/ombralabs/manager) 中依據 GNU General Public License v3.0 only（`GPL-3.0-only`）獨立開發。
+
+商標與上游第三方聲明請參閱 [NOTICE](../../NOTICE)，貢獻者授權協議請參閱 [CLA.md](../../CLA.md)。
 
 ## 相關連結
 

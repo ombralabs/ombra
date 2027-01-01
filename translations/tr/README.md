@@ -949,7 +949,7 @@ Hayır. SDK, resmi Playwright (veya Puppeteer) istemcisini yerel CDP üzerinden 
 
 ### Ombra ücretsiz mi ve lisans anahtarına ihtiyacım var mı?
 
-Bu depodaki SDK kaynak kodu Apache License 2.0 altında açık kaynaklıdır. Güncel motor derlemeleri ile yerel Ombra Desktop profil yöneticisi ücretsiz ve bağımsız çalışır — hesap, lisans anahtarı, donanım kimliği veya profil sayısı sınırı yoktur. `license_key` ve `OMBRA_LICENSE_KEY` yalnızca eski lisanslı derlemeler için gereklidir.
+Evet. SDK'lar (`sdks/`), örnekler, belgeler, araçlar ve derlenmiş Ombra Chromium motoru sürümleri dahil Ombra, hesap, lisans anahtarı, donanım kimliği veya oturum/profil sayısı sınırı olmaksızın [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`) altında açık kaynaklıdır. AGPL-3.0 copyleft yükümlülükleri olmadan özel mülk ürünler, kapalı kaynaklı SaaS veya ticari yeniden dağıtım için Ombra Labs'tan ayrı bir [Ticari Lisans](../../COMMERCIAL-LICENSE.md) alınabilir (`admin@ombrabrowser.dev`). Ombra Desktop, [`ombralabs/manager`](https://github.com/ombralabs/manager) deposunda `GPL-3.0-only` altında açık kaynaklıdır. `license_key` ve `OMBRA_LICENSE_KEY` yalnızca eski lisanslı derlemeler için gereklidir.
 
 ### SDK'yı kullanmak için Ombra Desktop'ı kurmam gerekiyor mu?
 
@@ -985,7 +985,13 @@ Katkı yönergeleri [CONTRIBUTING.md](../../CONTRIBUTING.md), topluluk standartl
 
 ## Lisans
 
-Bu depodaki SDK kaynak kodu [Apache License 2.0](../../LICENSE) altında lisanslanmıştır. Ombra Desktop ayrı olarak [`ombralabs/manager`](https://github.com/ombralabs/manager) deposunda `GPL-3.0-only` altında geliştirilir. Apache License 2.0, Ombra ticari markaları veya Ombra Chromium motoru üzerinde hak vermez — ticari marka ve üçüncü taraf koşulları için [NOTICE](../../NOTICE) dosyasına bakın.
+Ombra çift lisanslıdır (dual-licensed):
+
+- **Açık Kaynak (`AGPL-3.0-only`)**: SDK'lar (`sdks/`), örnekler, belgeler, araçlar ve derlenmiş Ombra Chromium motoru sürümleri [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`) altında lisanslanmıştır.
+- **Ticari Lisans**: AGPL-3.0 copyleft yükümlülükleri olmadan özel mülk ürünler, kapalı kaynaklı SaaS/API'ler veya OEM gömme işlemleri için Ombra Labs'tan (`admin@ombrabrowser.dev`) ayrı bir ticari lisans edinin — bkz. [COMMERCIAL-LICENSE.md](../../COMMERCIAL-LICENSE.md).
+- **Ombra Desktop**: [`ombralabs/manager`](https://github.com/ombralabs/manager) deposunda GNU General Public License v3.0 only (`GPL-3.0-only`) altında ayrı olarak geliştirilir.
+
+Ticari marka ve üçüncü taraf bildirimleri için [NOTICE](../../NOTICE), katkıda bulunan sözleşmesi için [CLA.md](../../CLA.md) dosyasına bakın.
 
 ## Bağlantılar
 

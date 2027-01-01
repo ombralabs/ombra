@@ -949,7 +949,7 @@ Nein. Das SDK verbindet den offiziellen Playwright- (oder Puppeteer-)Client übe
 
 ### Ist Ombra kostenlos und benötige ich einen Lizenzschlüssel?
 
-Der SDK-Quellcode in diesem Repository ist unter der Apache License 2.0 als Open Source verfügbar. Aktuelle Engine-Builds sowie der lokale Profilmanager Ombra Desktop laufen kostenlos und autonom — ohne Konto, Lizenzschlüssel, Hardware-ID oder Begrenzung der Profilanzahl. `license_key` und `OMBRA_LICENSE_KEY` werden nur für ältere lizenzierte Builds benötigt.
+Ja. Ombra — einschließlich der SDKs (`sdks/`), Beispiele, Dokumentation, Werkzeuge und kompilierten Ombra-Chromium-Engine-Builds — ist Open Source unter der [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`), ohne Konto, Lizenzschlüssel, Hardware-ID oder Begrenzung der Sitzungs- oder Profilanzahl. Für proprietäre Produkte, Closed-Source-SaaS oder kommerzielle Weiterverbreitung ohne AGPL-3.0-Copyleft-Pflichten ist eine separate [kommerzielle Lizenz](../../COMMERCIAL-LICENSE.md) von Ombra Labs erhältlich (`admin@ombrabrowser.dev`). Ombra Desktop ist Open Source unter `GPL-3.0-only` in [`ombralabs/manager`](https://github.com/ombralabs/manager). `license_key` und `OMBRA_LICENSE_KEY` werden nur für ältere lizenzierte Builds benötigt.
 
 ### Muss ich Ombra Desktop installieren, um das SDK zu verwenden?
 
@@ -985,7 +985,13 @@ Richtlinien für Beiträge finden Sie in [CONTRIBUTING.md](../../CONTRIBUTING.md
 
 ## Lizenz
 
-Der SDK-Quellcode in diesem Repository steht unter der [Apache License 2.0](../../LICENSE). Ombra Desktop wird separat in [`ombralabs/manager`](https://github.com/ombralabs/manager) unter `GPL-3.0-only` entwickelt. Die Apache License 2.0 gewährt keine Rechte an Ombra-Marken oder der Ombra-Chromium-Engine — Marken- und Drittanbieterhinweise finden Sie in [NOTICE](../../NOTICE).
+Ombra ist dual lizenziert:
+
+- **Open Source (`AGPL-3.0-only`)**: SDKs (`sdks/`), Beispiele, Dokumentation, Werkzeuge und kompilierte Ombra-Chromium-Engine-Builds stehen unter der [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`).
+- **Kommerzielle Lizenz**: Für proprietäre Produkte, Closed-Source-SaaS/APIs oder OEM-Einbettung ohne AGPL-3.0-Copyleft-Pflichten ist eine separate kommerzielle Lizenz von Ombra Labs erhältlich (`admin@ombrabrowser.dev`) — siehe [COMMERCIAL-LICENSE.md](../../COMMERCIAL-LICENSE.md).
+- **Ombra Desktop**: wird separat in [`ombralabs/manager`](https://github.com/ombralabs/manager) unter der GNU General Public License v3.0 only (`GPL-3.0-only`) entwickelt.
+
+Marken- und Drittanbieterhinweise finden Sie in [NOTICE](../../NOTICE), die Lizenzbedingungen für Beiträge in [CLA.md](../../CLA.md).
 
 ## Links
 

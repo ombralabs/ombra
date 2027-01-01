@@ -1,0 +1,2272 @@
+Use upstream OSCrypt providers and formats with Ombra-owned native identities.
+Refuse unsafe profile/key changes before encrypted-store callbacks.
+No key/profile import, copied legacy account or custom cipher tag.
+
+--- a/chrome/BUILD.gn
++++ b/chrome/BUILD.gn
+@@ -1639,6 +1639,10 @@
+     "//v8:v8_headers",
+   ]
+ 
++  if (is_mac || is_linux) {
++    public_deps += [ "//components/os_crypt/async/browser:ombra_profile_storage" ]
++  }
++
+   if (enable_printing) {
+     public_deps += [ "//printing" ]
+   }
+--- a/chrome/app/BUILD.gn
++++ b/chrome/app/BUILD.gn
+@@ -199,6 +199,10 @@
+   ]
+   public_deps = [ "//ui/lottie" ]
+ 
++  if (is_mac || is_linux) {
++    deps += [ "//components/os_crypt/async/browser:ombra_profile_storage" ]
++  }
++
+   if (is_mac || is_win || is_linux || is_chromeos) {
+     deps += [ "//components/webapps/isolated_web_apps:scheme" ]
+   }
+--- a/chrome/app/chrome_main_delegate.cc
++++ b/chrome/app/chrome_main_delegate.cc
+@@ -6,6 +6,8 @@
+ 
+ #include <stddef.h>
+ 
++#include <cstdio>
++
+ #include <string>
+ #include <variant>
+ 
+@@ -96,6 +98,10 @@
+ #include "ui/base/ui_base_switches.h"
+ #include "ui/webui/buildflags.h"
+ 
++#if (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)) && !defined(BUILDING_CHROME_RENDERER)
++#include "components/os_crypt/async/browser/ombra_profile_storage.h"
++#endif
++
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
+     BUILDFLAG(IS_MAC)
+ #include "components/webapps/isolated_web_apps/scheme.h"
+@@ -935,6 +941,24 @@
+   }
+ #endif
+ 
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
++  {
++    const auto& command_line = *base::CommandLine::ForCurrentProcess();
++    const auto storage_dir = base::PathService::CheckedGet(chrome::DIR_USER_DATA);
++    std::string storage_error;
++#if BUILDFLAG(IS_MAC)
++    const bool compatibility_mode = command_line.HasSwitch("use-mock-keychain");
++#else
++    const bool compatibility_mode = command_line.GetSwitchValueASCII("password-store") == "basic";
++#endif
++    if (!os_crypt_async::GetOmbraProfileStorage().Prepare(
++            storage_dir, compatibility_mode, &storage_error)) {
++      std::fprintf(stderr, "Ombra storage: %s\n", storage_error.c_str());
++      return CHROME_RESULT_CODE_UNSUPPORTED_PARAM;
++    }
++  }
++#endif
++
+ #if BUILDFLAG(IS_WIN)
+   // Initialize the cleaner of left-behind tmp files now that the main thread
+   // has its SequencedTaskRunner; see https://crbug.com/40687964.
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1848,6 +1848,7 @@
+       "//components/handoff",
+       "//components/metal_util",
+       "//components/os_crypt/browser:keychain_key_provider",
++      "//components/os_crypt/async/browser:ombra_profile_storage",
+       "//components/policy/core/common:common_constants",
+       "//components/remote_cocoa/app_shim",
+       "//components/remote_cocoa/app_shim:features",
+@@ -1914,6 +1915,7 @@
+       ":shell_integration_linux",
+       "//chrome/browser/lifetime",
+       "//components/os_crypt/browser:posix_key_provider",
++      "//components/os_crypt/async/browser:ombra_profile_storage",
+       "//third_party/libxml:xml_writer",
+       "//ui/linux:display_server_utils",
+     ]
+--- a/chrome/browser/browser_process_impl.cc
++++ b/chrome/browser/browser_process_impl.cc
+@@ -127,6 +127,9 @@
+ #include "components/network_session_configurator/common/network_switches.h"
+ #include "components/network_time/network_time_tracker.h"
+ #include "components/os_crypt/async/browser/os_crypt_async.h"
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
++#include "components/os_crypt/async/browser/ombra_profile_storage.h"
++#endif
+ #include "components/permissions/permissions_client.h"
+ #include "components/policy/core/common/policy_service.h"
+ #include "components/prefs/json_pref_store.h"
+@@ -1654,6 +1657,11 @@
+         std::move(std::get<1>(*additional_provider_for_test_)));
+   }
+ 
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
++  const auto& profile_storage = os_crypt_async::GetOmbraProfileStorage();
++  [[maybe_unused]] const bool allow_key_creation = !profile_storage.enabled || profile_storage.is_new;
++#endif
++
+ #if BUILDFLAG(IS_WIN)
+   // The DPAPI key provider requires os_crypt_async::Init to have already been
+   // called to initialize the key storage. This happens in
+@@ -1690,7 +1698,7 @@
+   providers.emplace_back(
+       /*precedence=*/10u,
+       std::make_unique<os_crypt_async::FreedesktopSecretKeyProvider>(
+-          password_store, l10n_util::GetStringUTF8(IDS_PRODUCT_NAME), nullptr));
++          password_store, l10n_util::GetStringUTF8(IDS_PRODUCT_NAME), nullptr, allow_key_creation));
+ #endif  // BUILDFLAG(IS_LINUX)
+ 
+ #if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
+@@ -1707,7 +1715,7 @@
+         chrome::IsUsingDefaultDataDirectory().value_or(false)) {
+       providers.emplace_back(
+           /*precedence=*/10u,
+-          std::make_unique<os_crypt_async::KeychainKeyProvider>());
++          std::make_unique<os_crypt_async::KeychainKeyProvider>(allow_key_creation));
+     } else {
+       constexpr auto kCustomUserDataSalt =
+           std::to_array<uint8_t>({'p', 'e', 'p', 'p', 'e', 'r'});
+@@ -1716,7 +1724,7 @@
+       providers.emplace_back(
+           /*precedence=*/15u,
+           std::make_unique<os_crypt_async::KeychainKeyProvider>(
+-              "v11", kCustomUserDataSalt));
++              "v11", kCustomUserDataSalt, allow_key_creation));
+     }
+   }
+ #endif  // BUILDFLAG(IS_MAC)
+@@ -1724,6 +1732,13 @@
+   os_crypt_async_ =
+       std::make_unique<os_crypt_async::OSCryptAsync>(std::move(providers));
+ 
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
++  // Verify before the factory releases any cookie/password-store callbacks.
++  os_crypt_async_->GetInstance(base::BindOnce(
++      &os_crypt_async::OmbraProfileStorage::VerifyOrExit,
++      base::Unretained(&os_crypt_async::GetOmbraProfileStorage())));
++#endif
++
+   // Trigger async initialization of OSCrypt key providers.
+   os_crypt_async_->GetInstance(base::BindOnce(
+       [](base::TimeTicks start_time,
+--- a/components/os_crypt/async/browser/BUILD.gn
++++ b/components/os_crypt/async/browser/BUILD.gn
+@@ -3,6 +3,7 @@
+ # found in the LICENSE file.
+ 
+ import("//build/config/features.gni")
++import("//testing/test.gni")
+ 
+ component("browser") {
+   sources = [
+@@ -164,6 +165,27 @@
+   }
+ }
+ 
++if (is_mac || is_linux) {
++  source_set("ombra_profile_storage") {
++    sources = [
++      "ombra_profile_storage.cc",
++      "ombra_profile_storage.h",
++    ]
++    public_deps = [
++      ":key_provider_interface",
++      "//base",
++      "//components/os_crypt/async/common",
++    ]
++    deps = [
++      ":browser",
++      "//crypto",
++      "//sql",
++      "//third_party/sqlite",
++    ]
++
++  }
++}
++
+ source_set("unit_tests") {
+   testonly = true
+   sources = [ "os_crypt_async_unittest.cc" ]
+@@ -178,6 +200,25 @@
+     "//testing/gtest",
+   ]
+ 
++  if (is_mac || is_linux) {
++    sources += [ "ombra_profile_storage_unittest.cc" ]
++    deps += [
++      ":ombra_profile_storage",
++      "//sql",
++      "//sql:test_support",
++      "//third_party/sqlite",
++    ]
++  }
++  if (is_mac) {
++    sources += [ "ombra_profile_storage_mac_unittest.mm" ]
++    deps += [
++      "//build:branding_buildflags",
++      "//components/os_crypt/common:unit_tests",
++    ]
++  }
++  if (is_linux) {
++    deps += [ ":posix_key_provider" ]
++  }
+   if (is_apple) {
+     sources += [ "keychain_key_provider_unittest.mm" ]
+     deps += [
+@@ -204,7 +245,6 @@
+     ]
+     deps += [
+       ":freedesktop_secret_key_provider",
+-      ":posix_key_provider",
+       ":secret_portal_key_provider",
+       "//components/dbus",
+       "//components/prefs:test_support",
+@@ -213,3 +253,15 @@
+     ]
+   }
+ }
++
++if (is_mac || is_linux) {
++  test("ombra_storage_unittests") {
++    sources = [ "ombra_storage_unittests_main.cc" ]
++    deps = [
++      ":unit_tests",
++      "//base",
++      "//base/test:test_support",
++      "//mojo/core/embedder",
++    ]
++  }
++}
+--- a/components/os_crypt/async/browser/freedesktop_secret_key_provider.cc
++++ b/components/os_crypt/async/browser/freedesktop_secret_key_provider.cc
+@@ -5,23 +5,37 @@
+ #include "components/os_crypt/async/browser/freedesktop_secret_key_provider.h"
+ 
+ #include <algorithm>
++#include <cerrno>
++#include <cstdio>
++#include <cstdlib>
++#include <fcntl.h>
++#include <sys/file.h>
++#include <sys/stat.h>
++#include <unistd.h>
+ #include <tuple>
+ #include <utility>
+ 
+ #include "base/base64.h"
++#include "base/base_paths.h"
+ #include "base/check.h"
+ #include "base/containers/span.h"
+ #include "base/environment.h"
++#include "base/files/file_util.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
++#include "base/location.h"
+ #include "base/logging.h"
+ #include "base/memory/ref_counted_memory.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/nix/xdg_util.h"
+ #include "base/no_destructor.h"
++#include "base/path_service.h"
+ #include "base/notreached.h"
++#include "base/posix/eintr_wrapper.h"
+ #include "base/rand_util.h"
++#include "base/task/sequenced_task_runner.h"
++#include "base/time/time.h"
+ #include "components/dbus/thread_linux/dbus_thread_linux.h"
+ #include "components/dbus/utils/call_method.h"
+ #include "components/dbus/utils/connect_to_signal.h"
+@@ -209,8 +223,10 @@
+ FreedesktopSecretKeyProvider::FreedesktopSecretKeyProvider(
+     const std::string& password_store,
+     const std::string& product_name,
+-    scoped_refptr<dbus::Bus> bus)
++    scoped_refptr<dbus::Bus> bus,
++    bool allow_create)
+     : password_store_(password_store),
++      allow_create_(allow_create),
+       product_name_(product_name),
+       bus_(std::move(bus)) {
+   if (!bus_) {
+@@ -264,6 +280,44 @@
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+   DCHECK(callback);
+   key_callback_ = std::move(callback);
++  if (allow_create_ && password_store_ != "basic" && secret_for_testing_.empty()) {
++    // Serialize new profiles: Secret Service can duplicate items and KWallet writes can upsert.
++    base::FilePath cache;
++    base::ScopedFD directory;
++    if (base::PathService::Get(base::DIR_CACHE, &cache) && base::CreateDirectory(cache)) {
++      const auto folder = cache.AppendASCII("ombra");
++      if (mkdir(folder.value().c_str(), 0700) == 0 || errno == EEXIST) {
++        directory.reset(HANDLE_EINTR(open(folder.value().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)));
++      }
++    }
++    struct stat directory_info;
++    const bool trusted_directory = directory.is_valid() &&
++        fstat(directory.get(), &directory_info) == 0 &&
++        directory_info.st_uid == geteuid() && !(directory_info.st_mode & 0022);
++    if (trusted_directory) {
++      creation_lock_.reset(HANDLE_EINTR(openat(directory.get(), ".key-creation.lock",
++          O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600)));
++    }
++    struct stat info;
++    const bool trusted_lock = creation_lock_.is_valid() &&
++        fstat(creation_lock_.get(), &info) == 0 && S_ISREG(info.st_mode) &&
++        info.st_uid == geteuid();
++    if (!trusted_lock ||
++        HANDLE_EINTR(flock(creation_lock_.get(), LOCK_EX | LOCK_NB)) != 0) {
++      if (trusted_lock && (errno == EWOULDBLOCK || errno == EAGAIN)) {
++        creation_lock_.reset();
++        base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++            FROM_HERE,
++            base::BindOnce(&FreedesktopSecretKeyProvider::GetKey,
++                           weak_ptr_factory_.GetWeakPtr(),
++                           std::move(key_callback_)),
++            base::Milliseconds(20));
++        return;
++      }
++      std::fprintf(stderr, "Ombra storage: Cannot secure native key initialization; no profile stores were opened.\n");
++      std::_Exit(EXIT_FAILURE);
++    }
++  }
+ 
+   if (!secret_for_testing_.empty()) {
+     DeriveKeyFromSecret(base::as_byte_span(secret_for_testing_));
+@@ -369,6 +423,10 @@
+         kSecretCollectionInterface, kLabelProperty);
+   } else {
+     // No default collection, create it
++    if (!allow_create_) {
++      FinalizeFailure(InitStatus::kEmptySecret);
++      return;
++    }
+     auto* service_proxy = bus_->GetObjectProxy(
+         kSecretServiceName, dbus::ObjectPath(kSecretServicePath));
+     std::map<std::string, dbus_utils::Variant> props;
+@@ -482,6 +540,10 @@
+ 
+   const auto& result_paths = std::get<0>(results.value());
+   if (result_paths.empty()) {
++    if (!allow_create_) {
++      FinalizeFailure(InitStatus::kEmptySecret);
++      return;
++    }
+     // No items found, create a new secret.
+     CreateItem(base::MakeRefCounted<base::RefCountedString>(
+         base::Base64Encode(base::RandBytesAsVector(kSecretLengthBytes))));
+@@ -689,6 +751,10 @@
+                        weak_ptr_factory_.GetWeakPtr()),
+         kwallet_handle_, kKWalletFolder, kKeyName, product_name_);
+   } else {
++    if (!allow_create_) {
++      FinalizeFailure(InitStatus::kKWalletNoSecret);
++      return;
++    }
+     CallMethod<"iss", "b">(
+         kwallet_proxy_, kKWalletInterface, kKWalletMethodCreateFolder,
+         base::BindOnce(&FreedesktopSecretKeyProvider::OnKWalletCreateFolder,
+@@ -737,10 +803,7 @@
+ 
+   std::string secret = std::move(std::get<0>(secret_reply.value()));
+   if (secret.empty()) {
+-    // The synchronous KWallet backend generates a new password if the
+-    // existing one is empty, so that logic is duplicated here.
+-    LOG(ERROR) << "Existing KWallet password is empty. Generating a new one.";
+-    GenerateAndWriteKWalletPassword();
++    FinalizeFailure(InitStatus::kKWalletNoSecret);
+     return;
+   }
+ 
+@@ -749,6 +812,10 @@
+ 
+ void FreedesktopSecretKeyProvider::GenerateAndWriteKWalletPassword() {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
++  if (!allow_create_) {
++    FinalizeFailure(InitStatus::kKWalletNoSecret);
++    return;
++  }
+   auto secret = base::MakeRefCounted<base::RefCountedString>(
+       base::Base64Encode(base::RandBytesAsVector(kSecretLengthBytes)));
+   CallMethod<"issss", "i">(
+@@ -852,6 +919,7 @@
+ 
+ void FreedesktopSecretKeyProvider::CloseSession() {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
++  creation_lock_.reset();
+   if (session_opened_) {
+     dbus_utils::CallMethod<"", "">(session_proxy_, kSecretSessionInterface,
+                                    kMethodClose, kMethodCallTimeout,
+--- a/components/os_crypt/async/browser/freedesktop_secret_key_provider.h
++++ b/components/os_crypt/async/browser/freedesktop_secret_key_provider.h
+@@ -66,7 +66,8 @@
+ 
+   FreedesktopSecretKeyProvider(const std::string& password_store,
+                                const std::string& product_name,
+-                               scoped_refptr<dbus::Bus> bus);
++                               scoped_refptr<dbus::Bus> bus,
++                               bool allow_create = true);
+   ~FreedesktopSecretKeyProvider() override;
+ 
+   // KeyProvider:
+@@ -76,6 +77,10 @@
+  private:
+   FRIEND_TEST_ALL_PREFIXES(FreedesktopSecretKeyProviderTest, BasicHappyPath);
+   FRIEND_TEST_ALL_PREFIXES(FreedesktopSecretKeyProviderTest,
++                           ExistingProfileDoesNotCreateReplacementSecrets);
++  FRIEND_TEST_ALL_PREFIXES(FreedesktopSecretKeyProviderTest,
++                           UsesOwnNativeIdentifiers);
++  FRIEND_TEST_ALL_PREFIXES(FreedesktopSecretKeyProviderTest,
+                            CreateCollectionAndItemWithUnlockPrompt);
+   FRIEND_TEST_ALL_PREFIXES(FreedesktopSecretKeyProviderTest, KWallet);
+   FRIEND_TEST_ALL_PREFIXES(FreedesktopSecretKeyProviderTest,
+@@ -172,9 +177,9 @@
+   static constexpr char kKeyName[] = "Chrome Safe Storage";
+   static constexpr char kAppName[] = "chrome";
+ #else
+-  static constexpr char kKWalletFolder[] = "Chromium Keys";
+-  static constexpr char kKeyName[] = "Chromium Safe Storage";
+-  static constexpr char kAppName[] = "chromium";
++  static constexpr char kKWalletFolder[] = "Ombra Keys";
++  static constexpr char kKeyName[] = "Ombra Safe Storage";
++  static constexpr char kAppName[] = "ombra";
+ #endif
+ 
+   void InitializeFreedesktopSecretService();
+@@ -258,8 +263,10 @@
+   int32_t kwallet_transaction_id_ = kKWalletInvalidTransactionId;
+ 
+   const std::string password_store_;
++  const bool allow_create_;
+   const std::string product_name_;
+   scoped_refptr<dbus::Bus> bus_;
++  base::ScopedFD creation_lock_;
+   KeyCallback key_callback_;
+ 
+   std::string secret_for_testing_;
+--- a/components/os_crypt/async/browser/freedesktop_secret_key_provider_unittest.cc
++++ b/components/os_crypt/async/browser/freedesktop_secret_key_provider_unittest.cc
+@@ -5,18 +5,29 @@
+ #include "components/os_crypt/async/browser/freedesktop_secret_key_provider.h"
+ 
+ #include <cstdint>
++#include <cstdlib>
++#include <fcntl.h>
+ #include <map>
+ #include <memory>
+ #include <optional>
+ #include <string>
++#include <sys/file.h>
+ #include <tuple>
++#include <unistd.h>
+ #include <vector>
+ 
+ #include "base/containers/span.h"
++#include "base/base_paths.h"
++#include "base/files/file_util.h"
++#include "base/files/scoped_temp_dir.h"
+ #include "base/files/scoped_file.h"
+ #include "base/memory/ref_counted_memory.h"
+ #include "base/memory/scoped_refptr.h"
++#include "base/task/sequenced_task_runner.h"
+ #include "base/test/bind.h"
++#include "base/test/scoped_path_override.h"
++#include "base/test/task_environment.h"
++#include "base/time/time.h"
+ #include "build/branding_buildflags.h"
+ #include "components/dbus/utils/name_has_owner.h"
+ #include "components/dbus/utils/read_value.h"
+@@ -36,6 +47,148 @@
+ using ::testing::AtLeast;
+ using ::testing::Return;
+ 
++class FreedesktopSecretKeyProviderTest : public ::testing::Test {
++ protected:
++  void SetUp() override {
++    ASSERT_TRUE(cache_.CreateUniqueTempDir());
++    cache_override_ = std::make_unique<base::ScopedPathOverride>(base::DIR_CACHE, cache_.GetPath());
++  }
++  base::ScopedTempDir cache_;
++  std::unique_ptr<base::ScopedPathOverride> cache_override_;
++};
++
++TEST_F(FreedesktopSecretKeyProviderTest, UntrustedCreationLockCannotEnableWeakFallback) {
++  const auto folder = cache_.GetPath().AppendASCII("ombra");
++  ASSERT_TRUE(base::CreateDirectory(folder));
++  const auto owner_file = cache_.GetPath().AppendASCII("owner");
++  ASSERT_TRUE(base::WriteFile(owner_file, "keep"));
++  const auto lock = folder.AppendASCII(".key-creation.lock");
++  ASSERT_TRUE(base::CreateSymbolicLink(owner_file, lock));
++  EXPECT_EXIT({
++    auto bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
++    FreedesktopSecretKeyProvider provider("gnome-libsecret", "Ombra", bus);
++    provider.GetKey(base::BindLambdaForTesting(
++        [](const std::string&, base::expected<Encryptor::Key, KeyProvider::KeyError>) {
++          std::_Exit(33);
++        }));
++    std::_Exit(34);
++  }, ::testing::ExitedWithCode(EXIT_FAILURE), "Cannot secure native key initialization");
++  EXPECT_TRUE(base::IsLink(lock));
++  std::string contents;
++  ASSERT_TRUE(base::ReadFileToString(owner_file, &contents));
++  EXPECT_EQ(contents, "keep");
++}
++
++TEST_F(FreedesktopSecretKeyProviderTest,
++       BusyCreationLockRetriesWithoutBlockingOrFallback) {
++  base::test::TaskEnvironment task_environment(
++      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
++  const auto folder = cache_.GetPath().AppendASCII("ombra");
++  ASSERT_TRUE(base::CreateDirectory(folder));
++  const auto path = folder.AppendASCII(".key-creation.lock");
++  base::ScopedFD lock(open(path.value().c_str(),
++                           O_CREAT | O_RDWR | O_CLOEXEC, 0600));
++  ASSERT_TRUE(lock.is_valid());
++  ASSERT_EQ(flock(lock.get(), LOCK_EX | LOCK_NB), 0);
++  auto bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
++  EXPECT_CALL(*bus, GetObjectProxy(_, _)).Times(0);
++  FreedesktopSecretKeyProvider provider("gnome-libsecret", "Ombra", bus);
++  int callback_calls = 0;
++  provider.GetKey(base::BindLambdaForTesting(
++      [&](const std::string& tag,
++          base::expected<Encryptor::Key, KeyProvider::KeyError> key) {
++        ++callback_calls;
++        EXPECT_EQ(tag, "v11");
++        ASSERT_FALSE(key.has_value());
++        EXPECT_EQ(key.error(), KeyProvider::KeyError::kPermanentlyUnavailable);
++      }));
++  bool ui_task_ran = false;
++  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++      FROM_HERE, base::BindLambdaForTesting([&] { ui_task_ran = true; }));
++  task_environment.RunUntilIdle();
++  EXPECT_TRUE(ui_task_ran);
++  task_environment.FastForwardBy(base::Milliseconds(100));
++  EXPECT_EQ(callback_calls, 0);
++  ASSERT_TRUE(::testing::Mock::VerifyAndClearExpectations(bus.get()));
++
++  lock.reset();
++  auto proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
++      bus.get(), DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS));
++  EXPECT_CALL(*bus, GetObjectProxy(DBUS_SERVICE_DBUS,
++                                  dbus::ObjectPath(DBUS_PATH_DBUS)))
++      .WillOnce(Return(proxy.get()));
++  EXPECT_CALL(*proxy, CallMethod(_, _, _))
++      .WillOnce([](dbus::MethodCall* call, int,
++                   dbus::ObjectProxy::ResponseCallback callback) {
++        EXPECT_EQ(call->GetMember(), "NameHasOwner");
++        std::move(callback).Run(nullptr);
++      });
++  // The ordinary unavailable-service path is reached only after obtaining the
++  // lock, never as a fallback while another profile is initializing its key.
++  task_environment.FastForwardBy(base::Milliseconds(100));
++  EXPECT_EQ(callback_calls, 1);
++  lock.reset(open(path.value().c_str(), O_RDWR | O_CLOEXEC | O_NOFOLLOW));
++  ASSERT_TRUE(lock.is_valid());
++  EXPECT_EQ(flock(lock.get(), LOCK_EX | LOCK_NB), 0);
++}
++
++TEST_F(FreedesktopSecretKeyProviderTest,
++     ExistingProfileDoesNotCreateReplacementSecrets) {
++  auto bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
++  FreedesktopSecretKeyProvider provider("gnome-libsecret", "Ombra", bus,
++                                        /*allow_create=*/false);
++  int failures = 0;
++  auto expect_failure = [&] {
++    provider.key_callback_ = base::BindLambdaForTesting(
++        [&](const std::string&,
++            base::expected<Encryptor::Key, KeyProvider::KeyError> key) {
++          EXPECT_FALSE(key.has_value());
++          ++failures;
++        });
++  };
++  expect_failure();
++  provider.OnSearchItems(std::make_tuple(std::vector<dbus::ObjectPath>()));
++  expect_failure();
++  provider.OnReadAliasDefault(std::make_tuple(dbus::ObjectPath("/")));
++  expect_failure();
++  provider.OnKWalletHasFolder(std::make_tuple(false));
++  expect_failure();
++  provider.GenerateAndWriteKWalletPassword();
++  expect_failure();
++  provider.OnKWalletHasEntry(std::make_tuple(false));
++  expect_failure();
++  provider.OnKWalletReadPassword(std::make_tuple(std::string()));
++  EXPECT_EQ(failures, 6);
++}
++
++TEST_F(FreedesktopSecretKeyProviderTest, UsesOwnNativeIdentifiers) {
++#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
++  EXPECT_STREQ(FreedesktopSecretKeyProvider::kAppName, "chrome");
++  EXPECT_STREQ(FreedesktopSecretKeyProvider::kKeyName, "Chrome Safe Storage");
++  EXPECT_STREQ(FreedesktopSecretKeyProvider::kKWalletFolder, "Chrome Keys");
++#else
++  EXPECT_STREQ(FreedesktopSecretKeyProvider::kAppName, "ombra");
++  EXPECT_STREQ(FreedesktopSecretKeyProvider::kKeyName, "Ombra Safe Storage");
++  EXPECT_STREQ(FreedesktopSecretKeyProvider::kKWalletFolder, "Ombra Keys");
++#endif
++}
++
++TEST_F(FreedesktopSecretKeyProviderTest, BasicDoesNotAccessNativeStorage) {
++  auto bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
++  FreedesktopSecretKeyProvider provider("basic", "Ombra", bus);
++  bool called = false;
++  provider.GetKey(base::BindLambdaForTesting(
++      [&](const std::string& tag,
++          base::expected<Encryptor::Key, KeyProvider::KeyError> key) {
++        called = true;
++        EXPECT_EQ(tag, "v11");
++        ASSERT_FALSE(key.has_value());
++        EXPECT_EQ(key.error(), KeyProvider::KeyError::kPermanentlyUnavailable);
++      }));
++  EXPECT_TRUE(called);
++  EXPECT_FALSE(base::PathExists(cache_.GetPath().AppendASCII("ombra")));
++}
++
+ namespace {
+ 
+ constexpr char kProductName[] = "test_product";
+@@ -238,7 +391,7 @@
+ 
+ }  // namespace
+ 
+-TEST(FreedesktopSecretKeyProviderTest, BasicHappyPath) {
++TEST_F(FreedesktopSecretKeyProviderTest, BasicHappyPath) {
+   auto mock_bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
+ 
+   // Initialize object proxies
+@@ -323,7 +476,7 @@
+   // SearchItems
+   std::map<std::string, std::string> attributes;
+   attributes[FreedesktopSecretKeyProvider::kApplicationAttributeKey] =
+-      FreedesktopSecretKeyProvider::kAppName;
++      BUILDFLAG(GOOGLE_CHROME_BRANDING) ? "chrome" : "ombra";
+   EXPECT_CALL(*mock_collection_proxy,
+               Call(FreedesktopSecretKeyProvider::kSecretCollectionInterface,
+                    FreedesktopSecretKeyProvider::kMethodSearchItems,
+@@ -381,7 +534,7 @@
+   EXPECT_TRUE(key.has_value());
+ }
+ 
+-TEST(FreedesktopSecretKeyProviderTest,
++TEST_F(FreedesktopSecretKeyProviderTest,
+      CreateCollectionAndItemWithUnlockPrompt) {
+   auto mock_bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
+ 
+@@ -582,7 +735,7 @@
+   EXPECT_TRUE(key.has_value());
+ }
+ 
+-TEST(FreedesktopSecretKeyProviderTest, SearchItemsWithItemUnlockPrompt) {
++TEST_F(FreedesktopSecretKeyProviderTest, SearchItemsWithItemUnlockPrompt) {
+   auto mock_bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
+ 
+   EXPECT_CALL(*mock_bus, AssertOnOriginThread()).WillRepeatedly([] {});
+@@ -680,7 +833,7 @@
+   // SearchItems
+   std::map<std::string, std::string> attributes;
+   attributes[FreedesktopSecretKeyProvider::kApplicationAttributeKey] =
+-      FreedesktopSecretKeyProvider::kAppName;
++      BUILDFLAG(GOOGLE_CHROME_BRANDING) ? "chrome" : "ombra";
+   EXPECT_CALL(*mock_collection_proxy,
+               Call(FreedesktopSecretKeyProvider::kSecretCollectionInterface,
+                    FreedesktopSecretKeyProvider::kMethodSearchItems,
+@@ -759,7 +912,7 @@
+   EXPECT_TRUE(key.has_value());
+ }
+ 
+-TEST(FreedesktopSecretKeyProviderTest, KWallet) {
++TEST_F(FreedesktopSecretKeyProviderTest, KWallet) {
+   auto mock_bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
+ 
+   // Initialize object proxies
+@@ -886,7 +1039,7 @@
+   EXPECT_TRUE(key.has_value());
+ }
+ 
+-TEST(FreedesktopSecretKeyProviderTest, KWalletCreateFolderAndPassword) {
++TEST_F(FreedesktopSecretKeyProviderTest, KWalletCreateFolderAndPassword) {
+   auto mock_bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
+ 
+   // Initialize object proxies
+--- a/components/os_crypt/async/browser/keychain_key_provider.h
++++ b/components/os_crypt/async/browser/keychain_key_provider.h
+@@ -27,9 +27,10 @@
+ class COMPONENT_EXPORT(OS_CRYPT_ASYNC) KeychainKeyProvider
+     : public KeyProvider {
+  public:
+-  KeychainKeyProvider();
++  explicit KeychainKeyProvider(bool allow_create = true);
+   KeychainKeyProvider(std::string key_tag,
+-                      base::span<const uint8_t> pbkdf2_salt);
++                      base::span<const uint8_t> pbkdf2_salt,
++                      bool allow_create = true);
+   KeychainKeyProvider(const KeychainKeyProvider&) = delete;
+   KeychainKeyProvider& operator=(const KeychainKeyProvider&) = delete;
+   ~KeychainKeyProvider() override;
+@@ -41,12 +42,20 @@
+   FRIEND_TEST_ALL_PREFIXES(KeychainKeyProviderTest, GetKey_NotFound);
+   FRIEND_TEST_ALL_PREFIXES(KeychainKeyProviderTest, GetKey_Failure_AuthFailed);
+   FRIEND_TEST_ALL_PREFIXES(KeychainKeyProviderTest, GetKey_Failure_OtherError);
++  FRIEND_TEST_ALL_PREFIXES(KeychainKeyProviderTest,
++                           GetKey_ExistingProfileMissingKeyDoesNotCreate);
++  FRIEND_TEST_ALL_PREFIXES(KeychainKeyProviderTest,
++                           GetKey_CustomExistingProfileMissingKeyDoesNotCreate);
++  FRIEND_TEST_ALL_PREFIXES(KeychainKeyProviderTest,
++                           GetKey_MockSwitchKeepsStandardTagsWithoutSystemKeychain);
+ 
+   // For testing.
+-  explicit KeychainKeyProvider(crypto::apple::KeychainV2* keychain);
++  explicit KeychainKeyProvider(crypto::apple::KeychainV2* keychain,
++                               bool allow_create = true);
+   KeychainKeyProvider(crypto::apple::KeychainV2* keychain,
+                       std::string key_tag,
+-                      base::span<const uint8_t> pbkdf2_salt);
++                      base::span<const uint8_t> pbkdf2_salt,
++                      bool allow_create = true);
+ 
+   // os_crypt_async::KeyProvider interface.
+   void GetKey(KeyCallback callback) override;
+@@ -55,6 +64,7 @@
+   raw_ptr<crypto::apple::KeychainV2> keychain_for_testing_ = nullptr;
+   const std::string key_tag_;
+   const std::vector<uint8_t> pbkdf2_salt_;
++  const bool allow_create_;
+ };
+ 
+ }  // namespace os_crypt_async
+--- a/components/os_crypt/async/browser/keychain_key_provider.mm
++++ b/components/os_crypt/async/browser/keychain_key_provider.mm
+@@ -40,7 +40,8 @@
+ base::expected<Encryptor::Key, KeyProvider::KeyError> GetKeyTask(
+     crypto::SubtlePassKey subtle_passkey,
+     base::span<const uint8_t> pbkdf2_salt,
+-    crypto::apple::KeychainV2* keychain_for_testing) {
++    crypto::apple::KeychainV2* keychain_for_testing,
++    bool allow_create) {
+   std::unique_ptr<crypto::apple::FakeKeychainV2> scoped_fake_keychain;
+   crypto::apple::KeychainV2* keychain_to_use = keychain_for_testing;
+   if (!keychain_to_use) {
+@@ -54,7 +55,7 @@
+     }
+   }
+ 
+-  KeychainPassword keychain_password(*keychain_to_use);
++  KeychainPassword keychain_password(*keychain_to_use, allow_create);
+   std::string password = keychain_password.GetPassword();
+ 
+   // `password` can be an empty string if keychain access is denied by the user
+@@ -73,24 +74,26 @@
+ 
+ }  // namespace
+ 
+-KeychainKeyProvider::KeychainKeyProvider()
+-    : KeychainKeyProvider(kDefaultKeyTag, kDefaultSalt) {}
++KeychainKeyProvider::KeychainKeyProvider(bool allow_create)
++    : KeychainKeyProvider(kDefaultKeyTag, kDefaultSalt, allow_create) {}
+ 
+ KeychainKeyProvider::KeychainKeyProvider(std::string key_tag,
+-                                         base::span<const uint8_t> pbkdf2_salt)
+-    : key_tag_(std::move(key_tag)), pbkdf2_salt_(base::ToVector(pbkdf2_salt)) {}
++                                         base::span<const uint8_t> pbkdf2_salt,
++                                         bool allow_create)
++    : key_tag_(std::move(key_tag)), pbkdf2_salt_(base::ToVector(pbkdf2_salt)),
++      allow_create_(allow_create) {}
+ 
+ KeychainKeyProvider::KeychainKeyProvider(
+-    crypto::apple::KeychainV2* keychain_for_testing)
+-    : KeychainKeyProvider(keychain_for_testing, kDefaultKeyTag, kDefaultSalt) {}
++    crypto::apple::KeychainV2* keychain_for_testing, bool allow_create)
++    : KeychainKeyProvider(keychain_for_testing, kDefaultKeyTag, kDefaultSalt, allow_create) {}
+ 
+ KeychainKeyProvider::KeychainKeyProvider(
+     crypto::apple::KeychainV2* keychain_for_testing,
+     std::string key_tag,
+-    base::span<const uint8_t> pbkdf2_salt)
++    base::span<const uint8_t> pbkdf2_salt, bool allow_create)
+     : keychain_for_testing_(keychain_for_testing),
+       key_tag_(std::move(key_tag)),
+-      pbkdf2_salt_(base::ToVector(pbkdf2_salt)) {}
++      pbkdf2_salt_(base::ToVector(pbkdf2_salt)), allow_create_(allow_create) {}
+ 
+ KeychainKeyProvider::~KeychainKeyProvider() = default;
+ 
+@@ -101,7 +104,7 @@
+   base::ThreadPool::PostTaskAndReplyWithResult(
+       FROM_HERE, {base::TaskPriority::USER_BLOCKING, base::MayBlock()},
+       base::BindOnce(&GetKeyTask, crypto::SubtlePassKey{}, pbkdf2_salt_,
+-                     keychain_for_testing_),
++                     keychain_for_testing_, allow_create_),
+       base::BindOnce(std::move(callback), key_tag_));
+ }
+ 
+--- a/components/os_crypt/async/browser/keychain_key_provider_unittest.mm
++++ b/components/os_crypt/async/browser/keychain_key_provider_unittest.mm
+@@ -8,9 +8,12 @@
+ #include <vector>
+ 
+ #include "base/test/task_environment.h"
++#include "base/test/scoped_command_line.h"
+ #include "base/test/test_future.h"
+ #include "components/os_crypt/async/common/encryptor.h"
+-#include "crypto/apple/fake_keychain_v2.h"
++#include "components/os_crypt/common/keychain_test_support_mac.h"
++#include "components/os_crypt/common/os_crypt_switches.h"
++#include "crypto/apple/scoped_fake_keychain_v2.h"
+ #include "testing/gtest/include/gtest/gtest.h"
+ 
+ namespace os_crypt_async {
+@@ -23,7 +26,7 @@
+ };
+ 
+ TEST_F(KeychainKeyProviderTest, GetKey_Success) {
+-  crypto::apple::FakeKeychainV2 mock_keychain("test-access-group");
++  NameAwareKeychain mock_keychain("test-access-group");
+   mock_keychain.set_find_generic_result(noErr);
+ 
+   KeychainKeyProvider provider(&mock_keychain);
+@@ -46,7 +49,7 @@
+ }
+ 
+ TEST_F(KeychainKeyProviderTest, GetKey_CustomTagAndSalt) {
+-  crypto::apple::FakeKeychainV2 mock_keychain("test-access-group");
++  NameAwareKeychain mock_keychain("test-access-group");
+   mock_keychain.set_find_generic_result(noErr);
+ 
+   KeychainKeyProvider default_provider(&mock_keychain);
+@@ -71,7 +74,7 @@
+ }
+ 
+ TEST_F(KeychainKeyProviderTest, GetKey_NotFound) {
+-  crypto::apple::FakeKeychainV2 mock_keychain("test-access-group");
++  NameAwareKeychain mock_keychain("test-access-group");
+   mock_keychain.set_find_generic_result(errSecItemNotFound);
+ 
+   KeychainKeyProvider provider(&mock_keychain);
+@@ -87,7 +90,7 @@
+ }
+ 
+ TEST_F(KeychainKeyProviderTest, GetKey_Failure_AuthFailed) {
+-  crypto::apple::FakeKeychainV2 mock_keychain("test-access-group");
++  NameAwareKeychain mock_keychain("test-access-group");
+   mock_keychain.set_find_generic_result(errSecAuthFailed);
+ 
+   KeychainKeyProvider provider(&mock_keychain);
+@@ -104,7 +107,7 @@
+ }
+ 
+ TEST_F(KeychainKeyProviderTest, GetKey_Failure_OtherError) {
+-  crypto::apple::FakeKeychainV2 mock_keychain("test-access-group");
++  NameAwareKeychain mock_keychain("test-access-group");
+   mock_keychain.set_find_generic_result(errSecNotAvailable);
+ 
+   KeychainKeyProvider provider(&mock_keychain);
+@@ -120,4 +123,57 @@
+   EXPECT_FALSE(mock_keychain.called_add_generic());
+ }
+ 
++TEST_F(KeychainKeyProviderTest, GetKey_ExistingProfileMissingKeyDoesNotCreate) {
++  NameAwareKeychain keychain("test");
++  keychain.passwords.erase(NameAwareKeychain::OwnIdentity());
++  KeychainKeyProvider provider(&keychain, /*allow_create=*/false);
++  base::test::TestFuture<const std::string&,
++                         base::expected<Encryptor::Key, KeyProvider::KeyError>> future;
++  provider.GetKey(future.GetCallback());
++  auto& [tag, key] = future.Get();
++  EXPECT_EQ(tag, "v10");
++  ASSERT_FALSE(key.has_value());
++  EXPECT_EQ(key.error(), KeyProvider::KeyError::kTemporarilyUnavailable);
++  EXPECT_FALSE(keychain.called_add_generic());
++}
++
++TEST_F(KeychainKeyProviderTest, GetKey_CustomExistingProfileMissingKeyDoesNotCreate) {
++  NameAwareKeychain keychain("test");
++  keychain.passwords.erase(NameAwareKeychain::OwnIdentity());
++  constexpr auto salt = std::to_array<uint8_t>({'p', 'e', 'p', 'p', 'e', 'r'});
++  KeychainKeyProvider provider(&keychain, "v11", salt, /*allow_create=*/false);
++  base::test::TestFuture<const std::string&,
++                         base::expected<Encryptor::Key, KeyProvider::KeyError>> future;
++  provider.GetKey(future.GetCallback());
++  auto& [tag, key] = future.Get();
++  EXPECT_EQ(tag, "v11");
++  ASSERT_FALSE(key.has_value());
++  EXPECT_EQ(key.error(), KeyProvider::KeyError::kTemporarilyUnavailable);
++  EXPECT_FALSE(keychain.called_add_generic());
++}
++
++TEST_F(KeychainKeyProviderTest, GetKey_MockSwitchKeepsStandardTagsWithoutSystemKeychain) {
++  base::test::ScopedCommandLine command_line;
++  command_line.GetProcessCommandLine()->AppendSwitch(os_crypt::switches::kUseMockKeychain);
++  crypto::apple::ScopedFakeKeychainV2 system_keychain("test");
++  system_keychain.SetFindGenericResult(errSecAuthFailed);
++  KeychainKeyProvider default_provider(/*allow_create=*/false);
++  base::test::TestFuture<const std::string&,
++                         base::expected<Encryptor::Key, KeyProvider::KeyError>> default_future;
++  default_provider.GetKey(default_future.GetCallback());
++  auto& [default_tag, default_key] = default_future.Get();
++  EXPECT_EQ(default_tag, "v10");
++  ASSERT_TRUE(default_key.has_value());
++  constexpr auto salt = std::to_array<uint8_t>({'p', 'e', 'p', 'p', 'e', 'r'});
++  KeychainKeyProvider custom_provider("v11", salt, /*allow_create=*/false);
++  base::test::TestFuture<const std::string&,
++                         base::expected<Encryptor::Key, KeyProvider::KeyError>> custom_future;
++  custom_provider.GetKey(custom_future.GetCallback());
++  auto& [custom_tag, custom_key] = custom_future.Get();
++  EXPECT_EQ(custom_tag, "v11");
++  ASSERT_TRUE(custom_key.has_value());
++  EXPECT_NE(custom_key, default_key);
++  EXPECT_FALSE(system_keychain.called_add_generic());
++}
++
+ }  // namespace os_crypt_async
+--- /dev/null
++++ b/components/os_crypt/async/browser/ombra_profile_storage.cc
+@@ -0,0 +1,368 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "components/os_crypt/async/browser/ombra_profile_storage.h"
++
++#include <cstdio>
++#include <cstdlib>
++#include <memory>
++#include <set>
++#include <utility>
++
++#include "base/base64.h"
++#include "base/command_line.h"
++#include "base/containers/span.h"
++#include "base/files/file.h"
++#include "base/files/file_enumerator.h"
++#include "base/files/file_util.h"
++#include "base/files/important_file_writer.h"
++#include "base/json/json_reader.h"
++#include "base/json/json_writer.h"
++#include "base/no_destructor.h"
++#include "base/strings/escape.h"
++#include "base/strings/string_util.h"
++#include "base/uuid.h"
++#include "build/build_config.h"
++#include "crypto/sha2.h"
++#include "sql/initialization.h"
++#include "third_party/sqlite/sqlite3.h"
++
++namespace os_crypt_async {
++namespace {
++
++bool Fail(std::string* error, std::string message) {
++  *error = std::move(message);
++  return false;
++}
++
++bool ValidMetadata(const base::DictValue& metadata) {
++  const auto* id = metadata.FindString("id");
++  const auto* canaries = metadata.FindList("canaries");
++  const auto* mode = metadata.FindString("mode");
++  if (metadata.FindInt("version") != 1 || !id ||
++      !base::Uuid::ParseLowercase(*id).is_valid() || !canaries ||
++      canaries->empty() || canaries->size() > 8 || !mode ||
++      (*mode != "native" && *mode != "mock" && *mode != "basic")) {
++    return false;
++  }
++  for (const auto& canary : *canaries) {
++    if (!canary.is_string() || canary.GetString().size() > 4096) {
++      return false;
++    }
++  }
++  return true;
++}
++
++bool IsSingletonLink(const base::FilePath& file, const base::FilePath& root) {
++  const auto name = file.BaseName().value();
++  return file.DirName() == root &&
++      (name == "SingletonLock" || name == "SingletonCookie" || name == "SingletonSocket");
++}
++
++bool HasBrowserState(const base::FilePath& directory) {
++  for (const char* name : {"Local State", "Preferences", "Secure Preferences", "Cookies",
++                            "Login Data", "Login Data For Account", "Web Data"}) {
++    const auto file = directory.AppendASCII(name);
++    if (base::PathExists(file) || base::IsLink(file)) {
++      return true;
++    }
++  }
++  return false;
++}
++
++using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
++
++Statement Query(sqlite3* database, const std::string& query) {
++  sqlite3_stmt* statement = nullptr;
++  if (sqlite3_prepare_v2(database, query.c_str(), -1, &statement, nullptr) != SQLITE_OK) {
++    sqlite3_finalize(statement);
++    statement = nullptr;
++  }
++  return Statement(statement, sqlite3_finalize);
++}
++
++std::string Column(sqlite3_stmt* statement, int index) {
++  const int size = sqlite3_column_bytes(statement, index);
++  const auto* bytes = static_cast<const char*>(sqlite3_column_blob(statement, index));
++  return size > 0 && bytes ? std::string(bytes, size) : std::string();
++}
++
++std::string Identifier(std::string name) {
++  base::ReplaceSubstringsAfterOffset(&name, 0, "\"", "\"\"");
++  return "\"" + name + "\"";
++}
++
++// Only legacy compatibility is scanned once. Marked profiles subsequently verify their canaries.
++bool VerifyCompatibilityCookies(const base::FilePath& root, Encryptor& encryptor,
++                                 std::string* error) {
++  std::set<std::string> required_tags;
++  std::set<std::string> witnessed_tags;
++  bool browser_state = false;
++  sql::EnsureSqliteInitialized();
++  // macOS /var and other chosen root aliases resolve before NOFOLLOW checks descendants.
++  const auto canonical_root = base::MakeAbsoluteFilePath(root);
++  if (canonical_root.empty()) {
++    return Fail(error, "Cannot resolve the legacy profile root; no stores were opened.");
++  }
++  base::FileEnumerator files(canonical_root, true,
++      base::FileEnumerator::FILES | base::FileEnumerator::DIRECTORIES |
++      base::FileEnumerator::SHOW_SYM_LINKS, {},
++      base::FileEnumerator::FolderSearchPolicy::ALL,
++      base::FileEnumerator::ErrorPolicy::STOP_ENUMERATION);
++  for (auto file = files.Next(); !file.empty(); file = files.Next()) {
++    if (IsSingletonLink(file, canonical_root)) {
++      continue;
++    }
++    if (base::IsLink(file)) {
++      return Fail(error, "Legacy compatibility profile contains symlinks; no stores were opened.");
++    }
++    if (files.GetInfo().IsDirectory()) {
++      continue;
++    }
++    const std::string name = file.BaseName().value();
++    browser_state |= name == "Local State" || name == "Preferences" ||
++        name == "Cookies" || name == "Login Data" ||
++        name == "Login Data For Account" || name == "Web Data";
++    if ((base::EndsWith(name, "-wal") || base::EndsWith(name, "-journal")) && files.GetInfo().GetSize() > 0) {
++      return Fail(error, "Legacy database has unfinished WAL/journal data; close its original browser cleanly before retrying.");
++    }
++    if (name != "Cookies" && name != "Login Data" && name != "Login Data For Account" && name != "Web Data") {
++      continue;
++    }
++    sqlite3* raw = nullptr;
++    const std::string uri = "file:" + base::EscapePath(file.value()) + "?mode=ro&immutable=1";
++    const int status = sqlite3_open_v2(uri.c_str(), &raw,
++        SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_NOFOLLOW, nullptr);
++    std::unique_ptr<sqlite3, decltype(&sqlite3_close)> database(raw, sqlite3_close);
++    if (status != SQLITE_OK) {
++      return Fail(error, "Cannot read legacy database without modifying it; no stores were opened.");
++    }
++    if (name == "Cookies") {
++      auto rows = Query(raw, "SELECT host_key, encrypted_value FROM cookies WHERE length(encrypted_value)>0");
++      if (!rows) {
++        return Fail(error, "Unsupported legacy cookie schema; no stores were opened.");
++      }
++      int row;
++      while ((row = sqlite3_step(rows.get())) == SQLITE_ROW) {
++        const auto cipher = Column(rows.get(), 1);
++        auto plain = encryptor.DecryptData(base::as_byte_span(cipher));
++        if (cipher.size() < 3 || !plain ||
++            !base::StartsWith(*plain, crypto::SHA256HashString(Column(rows.get(), 0)))) {
++          return Fail(error, "Compatibility key does not authenticate this profile's cookies. Use its original native/mock/basic mode; no stores were opened.");
++        }
++        witnessed_tags.insert(cipher.substr(0, 3));
++      }
++      if (row != SQLITE_DONE) {
++        return Fail(error, "Cannot validate every legacy cookie; no stores were opened.");
++      }
++    }
++    auto tables = Query(raw, "SELECT name FROM sqlite_schema WHERE type='table'");
++    if (!tables) {
++      return Fail(error, "Cannot inspect the legacy encryption schema.");
++    }
++    int table;
++    while ((table = sqlite3_step(tables.get())) == SQLITE_ROW) {
++      const auto table_name = Column(tables.get(), 0);
++      auto columns = Query(raw, "PRAGMA table_info(" + Identifier(table_name) + ")");
++      if (!columns) {
++        return Fail(error, "Cannot inspect legacy encrypted columns.");
++      }
++      int column;
++      while ((column = sqlite3_step(columns.get())) == SQLITE_ROW) {
++        const auto column_name = Column(columns.get(), 1);
++        const bool encrypted_column = column_name.find("encrypted") != std::string::npos ||
++            column_name == "password_value" ||
++            (table_name == "password_notes" && column_name == "value");
++        const bool blob_column = base::ToLowerASCII(Column(columns.get(), 2)).find("blob") != std::string::npos;
++        if (!encrypted_column && !blob_column) {
++          continue;
++        }
++        const auto quoted = Identifier(column_name);
++        auto values = Query(raw, "SELECT " + quoted + " FROM " + Identifier(table_name) +
++            " WHERE length(" + quoted + ")>0");
++        if (!values) {
++          return Fail(error, "Cannot inspect every legacy encrypted value.");
++        }
++        int value;
++        while ((value = sqlite3_step(values.get())) == SQLITE_ROW) {
++          const auto cipher = Column(values.get(), 0);
++          const auto tag = cipher.substr(0, 3);
++          if (!encrypted_column && tag != "v10" && tag != "v11" &&
++              !(tag.size() == 3 && (tag[0] == 'v' || tag[0] == 'o') &&
++                base::IsAsciiDigit(tag[1]) && base::IsAsciiDigit(tag[2]))) {
++            continue;
++          }
++          if (tag != "v10" && tag != "v11") {
++            return Fail(error, "Unsupported legacy encrypted format; no stores were opened.");
++          }
++          required_tags.insert(tag);
++        }
++        if (value != SQLITE_DONE) {
++          return Fail(error, "Cannot finish legacy encrypted-value validation.");
++        }
++      }
++      if (column != SQLITE_DONE) {
++        return Fail(error, "Cannot finish legacy schema validation.");
++      }
++    }
++    if (table != SQLITE_DONE) {
++      return Fail(error, "Cannot finish legacy database validation.");
++    }
++  }
++  if (files.GetError() != base::File::FILE_OK) {
++    return Fail(error, "Cannot inspect the complete legacy profile without modifying it.");
++  }
++  if (witnessed_tags.empty()) {
++    if (!browser_state && required_tags.empty()) {
++      return true;
++    }
++    return Fail(error, "Existing compatibility profile has no authenticated cookie witness; use its original version or start a fresh profile.");
++  }
++  for (const auto& tag : required_tags) {
++    if (!witnessed_tags.contains(tag)) {
++      return Fail(error, "A legacy encrypted key tag has no authenticated cookie witness; no stores were opened.");
++    }
++  }
++  return true;
++}
++
++}  // namespace
++
++OmbraProfileStorage& GetOmbraProfileStorage() {
++  static base::NoDestructor<OmbraProfileStorage> storage;
++  return *storage;
++}
++
++std::string OmbraStorageCanary(const base::DictValue& metadata) {
++  return "Ombra native storage v1:" + *metadata.FindString("id");
++}
++
++bool OmbraProfileStorage::Prepare(const base::FilePath& user_data_dir,
++                                  bool compatibility,
++                                  std::string* error) {
++  enabled = false;
++  is_new = false;
++  compatibility_mode = compatibility;
++  needs_legacy_validation = false;
++  metadata.clear();
++  path = user_data_dir;
++  const auto selected_directory = base::CommandLine::ForCurrentProcess()
++                                      ->GetSwitchValuePath("profile-directory");
++  if (selected_directory.IsAbsolute() || selected_directory.ReferencesParent()) {
++    return Fail(error, "The selected profile must stay within its guarded user data directory.");
++  }
++#if BUILDFLAG(IS_MAC)
++  const std::string mode = compatibility ? "mock" : "native";
++#else
++  const std::string mode = compatibility ? "basic" : "native";
++#endif
++  const auto marker = path.AppendASCII(kOmbraStorageFile);
++  if (base::PathExists(marker) || base::IsLink(marker)) {
++    std::string json;
++    if (base::IsLink(marker) || !base::ReadFileToStringWithMaxSize(marker, &json, 64 * 1024)) {
++      return Fail(error, "Cannot read the Ombra storage identity; no browser stores were opened.");
++    }
++    auto value = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
++    if (!value || !ValidMetadata(*value)) {
++      return Fail(error, "Invalid Ombra storage identity; restore its original metadata before opening this profile.");
++    }
++    metadata = std::move(*value);
++    if (*metadata.FindString("mode") != mode) {
++      return Fail(error, "Profile encryption mode differs from native/mock/basic launch flags; no stores were opened.");
++    }
++  } else {
++    bool existing = HasBrowserState(path);
++    base::FileEnumerator entries(path, true,
++        base::FileEnumerator::FILES | base::FileEnumerator::DIRECTORIES |
++        base::FileEnumerator::SHOW_SYM_LINKS, {},
++        base::FileEnumerator::FolderSearchPolicy::ALL,
++        base::FileEnumerator::ErrorPolicy::STOP_ENUMERATION);
++    for (auto entry = entries.Next(); !entry.empty(); entry = entries.Next()) {
++      if (IsSingletonLink(entry, path)) {
++        continue;
++      }
++      if (base::IsLink(entry)) {
++        return Fail(error, "Unmarked profile contains a symbolic link; use its original browser.");
++      }
++      if (entries.GetInfo().IsDirectory() && HasBrowserState(entry)) {
++        existing = true;
++      }
++    }
++    if (entries.GetError() != base::File::FILE_OK) {
++      return Fail(error, "Cannot inspect the existing profile; no storage identity was created.");
++    }
++    if (existing && !compatibility) {
++      return Fail(error, "Existing unmarked profile: keep using its original browser and start Ombra with a new profile directory.");
++    }
++    needs_legacy_validation = existing;
++    metadata.Set("version", 1);
++    metadata.Set("mode", mode);
++    metadata.Set("id", base::Uuid::GenerateRandomV4().AsLowercaseString());
++    metadata.Set("canaries", base::ListValue());
++    is_new = true;
++  }
++  enabled = true;
++  return true;
++}
++
++bool OmbraProfileStorage::Verify(Encryptor& encryptor, std::string* error) {
++  if (!enabled) {
++    return true;
++  }
++  if (needs_legacy_validation && !VerifyCompatibilityCookies(path, encryptor, error)) {
++    return false;
++  }
++  const std::string expected = OmbraStorageCanary(metadata);
++  auto* canaries = metadata.FindList("canaries");
++  bool current_provider_verified = false;
++  for (const auto& value : *canaries) {
++    auto cipher = base::Base64Decode(value.GetString());
++    Encryptor::DecryptFlags flags;
++    auto plaintext = cipher ? encryptor.DecryptData(*cipher, &flags) : std::nullopt;
++    if (!plaintext || *plaintext != expected) {
++      return Fail(error, "A required profile key is missing, denied, or different. No cookie or password store was opened; unlock the original Ombra keys and retry.");
++    }
++    current_provider_verified |= !flags.should_reencrypt;
++  }
++  if (current_provider_verified) {
++    return true;
++  }
++  auto cipher = encryptor.EncryptString(expected);
++  if (!cipher || canaries->size() >= 8) {
++    return Fail(error, "Native encryption is unavailable; no browser stores were opened.");
++  }
++  base::DictValue updated = metadata.Clone();
++  updated.FindList("canaries")->Append(base::Base64Encode(*cipher));
++  std::string json;
++  if (!base::JSONWriter::Write(updated, &json)) {
++    return Fail(error, "Cannot encode the Ombra storage identity.");
++  }
++  const auto marker = path.AppendASCII(kOmbraStorageFile);
++  bool saved;
++  if (is_new) {
++    base::File output(marker, base::File::FLAG_CREATE | base::File::FLAG_WRITE |
++                              base::File::FLAG_NO_FOLLOW);
++    saved = output.IsValid() && output.WriteAtCurrentPosAndCheck(base::as_byte_span(json)) && output.Flush();
++  } else {
++    saved = base::ImportantFileWriter::WriteFileAtomically(marker, json);
++  }
++  if (!saved) {
++    return Fail(error, "Cannot save the Ombra storage identity; no browser stores were opened.");
++  }
++  metadata = std::move(updated);
++  is_new = false;
++  needs_legacy_validation = false;
++  return true;
++}
++
++void OmbraProfileStorage::VerifyOrExit(scoped_refptr<Encryptor> encryptor) {
++  std::string error;
++  if (!Verify(*encryptor, &error)) {
++    std::fprintf(stderr, "Ombra storage: %s\n", error.c_str());
++    // A failed cookie decrypt can delete rows. Never release later initialization callbacks.
++    std::_Exit(EXIT_FAILURE);
++  }
++}
++
++}  // namespace os_crypt_async
+--- /dev/null
++++ b/components/os_crypt/async/browser/ombra_profile_storage.h
+@@ -0,0 +1,39 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef COMPONENTS_OS_CRYPT_ASYNC_BROWSER_OMBRA_PROFILE_STORAGE_H_
++#define COMPONENTS_OS_CRYPT_ASYNC_BROWSER_OMBRA_PROFILE_STORAGE_H_
++
++#include <string>
++
++#include "base/files/file_path.h"
++#include "base/memory/scoped_refptr.h"
++#include "base/values.h"
++#include "components/os_crypt/async/common/encryptor.h"
++
++namespace os_crypt_async {
++
++inline constexpr char kOmbraStorageFile[] = "Ombra Storage";
++
++// Prepared before Local State is loaded, verified before any store receives an Encryptor.
++struct OmbraProfileStorage {
++  bool Prepare(const base::FilePath& user_data_dir, bool compatibility_mode,
++               std::string* error);
++  bool Verify(Encryptor& encryptor, std::string* error);
++  void VerifyOrExit(scoped_refptr<Encryptor> encryptor);
++
++  base::FilePath path;
++  base::DictValue metadata;
++  bool enabled = false;
++  bool is_new = false;
++  bool compatibility_mode = false;
++  bool needs_legacy_validation = false;
++};
++
++OmbraProfileStorage& GetOmbraProfileStorage();
++std::string OmbraStorageCanary(const base::DictValue& metadata);
++
++}  // namespace os_crypt_async
++
++#endif  // COMPONENTS_OS_CRYPT_ASYNC_BROWSER_OMBRA_PROFILE_STORAGE_H_
+--- /dev/null
++++ b/components/os_crypt/async/browser/ombra_profile_storage_mac_unittest.mm
+@@ -0,0 +1,327 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "components/os_crypt/async/browser/ombra_profile_storage.h"
++
++#include <array>
++#include <memory>
++#include <string>
++#include <string_view>
++#include <utility>
++#include <vector>
++
++#include "base/base64.h"
++#include "base/files/file_util.h"
++#include "base/files/scoped_temp_dir.h"
++#include "base/functional/bind.h"
++#include "base/run_loop.h"
++#include "base/test/scoped_command_line.h"
++#include "base/test/task_environment.h"
++#include "components/os_crypt/async/browser/keychain_key_provider.h"
++#include "components/os_crypt/async/browser/os_crypt_async.h"
++#include "components/os_crypt/common/os_crypt_switches.h"
++#include "crypto/apple/fake_keychain_v2.h"
++#include "crypto/apple/scoped_fake_keychain_v2.h"
++#include "sql/database.h"
++#include "sql/statement.h"
++#include "sql/test/test_helpers.h"
++#include "testing/gtest/include/gtest/gtest.h"
++
++namespace os_crypt_async {
++namespace {
++
++// Fixed, independently generated fixtures for .example.com's SHA-256 host
++// prefix and a cookie value. Both use the existing v11/pepper format; only the
++// first uses the upstream mock password. No native key is needed to test them.
++constexpr char kMockCookie[] =
++    "djExGkof5xtC2uW88pXMffkg9lD2XXhY0PJzDfG5NGHwUj+QlPL3n6XA2yW+L2T3QkBJ";
++constexpr char kOtherKeyCookie[] =
++    "djExrRdBmJgrF5rpOit1Vlr9pjlK6vXYvhiOPszK8ol6pR/tf6thq5HyljO8CkLhO4Kq";
++constexpr auto kCustomSalt =
++    std::to_array<uint8_t>({'p', 'e', 'p', 'p', 'e', 'r'});
++
++class OmbraProfileStorageMacTest : public ::testing::Test {
++ protected:
++  void SetUp() override {
++    ASSERT_TRUE(root_.CreateUniqueTempDir());
++    command_line_.GetProcessCommandLine()->AppendSwitch(
++        os_crypt::switches::kUseMockKeychain);
++    // Even a regression in mock dispatch cannot reach the user's Keychain.
++    // A successful mock encryption must also ignore this denied global fake.
++    system_keychain_.SetFindGenericResult(errSecAuthFailed);
++  }
++
++  void TearDown() override {
++    task_environment_.RunUntilIdle();
++    EXPECT_FALSE(system_keychain_.called_add_generic());
++  }
++
++  scoped_refptr<Encryptor> MockEncryptor(bool custom_tag = true) {
++    std::vector<std::pair<size_t, std::unique_ptr<KeyProvider>>> providers;
++    if (custom_tag) {
++      providers.emplace_back(
++          10u, std::make_unique<KeychainKeyProvider>("v11", kCustomSalt, false));
++    } else {
++      providers.emplace_back(10u,
++                             std::make_unique<KeychainKeyProvider>(false));
++    }
++    OSCryptAsync factory(std::move(providers));
++    scoped_refptr<Encryptor> result;
++    base::RunLoop loop;
++    factory.GetInstance(base::BindOnce(
++        [](scoped_refptr<Encryptor>* result, base::OnceClosure quit,
++           scoped_refptr<Encryptor> value) {
++          *result = std::move(value);
++          std::move(quit).Run();
++        },
++        &result, loop.QuitClosure()));
++    loop.Run();
++    return result;
++  }
++
++  void WriteCookie(std::string_view encoded, const base::FilePath& profile) {
++    ASSERT_TRUE(base::CreateDirectory(profile));
++    sql::Database database(sql::DatabaseOptions(), sql::test::kTestTag);
++    ASSERT_TRUE(database.Open(profile.AppendASCII("Cookies")));
++    ASSERT_TRUE(database.Execute(
++        "CREATE TABLE cookies(host_key TEXT, encrypted_value BLOB)"));
++    auto ciphertext = base::Base64Decode(encoded);
++    ASSERT_TRUE(ciphertext);
++    sql::Statement insert(database.GetUniqueStatement(
++        "INSERT INTO cookies VALUES ('.example.com',?)"));
++    insert.BindBlob(0, *ciphertext);
++    ASSERT_TRUE(insert.Run());
++  }
++
++  std::string Read(const base::FilePath& path) {
++    std::string bytes;
++    EXPECT_TRUE(base::ReadFileToString(path, &bytes)) << path;
++    return bytes;
++  }
++
++  void ExpectNoMarker(const base::FilePath& root) {
++    EXPECT_FALSE(base::PathExists(root.AppendASCII(kOmbraStorageFile)));
++    EXPECT_FALSE(base::IsLink(root.AppendASCII(kOmbraStorageFile)));
++  }
++
++  base::test::TaskEnvironment task_environment_{
++      base::test::TaskEnvironment::MainThreadType::UI,
++      base::test::TaskEnvironment::ThreadPoolExecutionMode::ASYNC};
++  base::test::ScopedCommandLine command_line_;
++  crypto::apple::ScopedFakeKeychainV2 system_keychain_{"storage-test"};
++  base::ScopedTempDir root_;
++};
++
++TEST_F(OmbraProfileStorageMacTest,
++       FreshSdkMetadataSurvivesDeferredLocalStateWithStandardMockKeys) {
++  for (bool custom_tag : {false, true}) {
++    SCOPED_TRACE(custom_tag ? "v11/pepper" : "v10/saltysalt");
++    const auto root =
++        root_.GetPath().AppendASCII(custom_tag ? "custom" : "default");
++    const auto sdk = root.AppendASCII(".ombra");
++    ASSERT_TRUE(base::CreateDirectory(sdk));
++    ASSERT_TRUE(base::WriteFile(sdk.AppendASCII("profile.json"), "{}"));
++    ASSERT_TRUE(base::WriteFile(sdk.AppendASCII("profile.lock"), "SDK lock"));
++    ASSERT_TRUE(base::WriteFile(root.AppendASCII(".ombra-stderr.log"), ""));
++
++    OmbraProfileStorage storage;
++    std::string error;
++    ASSERT_TRUE(storage.Prepare(root, true, &error)) << error;
++    ASSERT_TRUE(base::WriteFile(root.AppendASCII("Local State"), "{}"));
++    auto encryptor = MockEncryptor(custom_tag);
++    ASSERT_TRUE(encryptor);
++    auto ciphertext = encryptor->EncryptString("SDK data");
++    ASSERT_TRUE(ciphertext);
++    ASSERT_GE(ciphertext->size(), 3u);
++    EXPECT_EQ(std::string(ciphertext->begin(), ciphertext->begin() + 3),
++              custom_tag ? "v11" : "v10");
++    ASSERT_TRUE(storage.Verify(*encryptor, &error)) << error;
++    const auto marker = Read(root.AppendASCII(kOmbraStorageFile));
++    ASSERT_FALSE(marker.empty());
++
++    OmbraProfileStorage reopened;
++    ASSERT_TRUE(reopened.Prepare(root, true, &error)) << error;
++    EXPECT_TRUE(reopened.Verify(*encryptor, &error)) << error;
++    EXPECT_EQ(Read(root.AppendASCII(kOmbraStorageFile)), marker);
++  }
++}
++
++TEST_F(OmbraProfileStorageMacTest,
++       ExistingMockCookieAuthenticatesWithoutRewritingDatabase) {
++  const auto profile = root_.GetPath().AppendASCII("Default");
++  WriteCookie(kMockCookie, profile);
++  const auto database = profile.AppendASCII("Cookies");
++  const auto before = Read(database);
++  OmbraProfileStorage storage;
++  std::string error;
++  ASSERT_TRUE(storage.Prepare(root_.GetPath(), true, &error)) << error;
++  auto encryptor = MockEncryptor();
++  ASSERT_TRUE(encryptor);
++  ASSERT_TRUE(storage.Verify(*encryptor, &error)) << error;
++  EXPECT_EQ(Read(database), before);
++  EXPECT_TRUE(base::PathExists(root_.GetPath().AppendASCII(kOmbraStorageFile)));
++  ASSERT_TRUE(storage.Prepare(root_.GetPath(), true, &error));
++  EXPECT_TRUE(storage.Verify(*encryptor, &error)) << error;
++  EXPECT_EQ(Read(database), before);
++}
++
++TEST_F(OmbraProfileStorageMacTest,
++       OtherNativeKeyCookieIsRejectedWithoutRewritingDatabase) {
++  const auto profile = root_.GetPath().AppendASCII("Default");
++  WriteCookie(kOtherKeyCookie, profile);
++  const auto database = profile.AppendASCII("Cookies");
++  const auto before = Read(database);
++  OmbraProfileStorage storage;
++  std::string error;
++  ASSERT_TRUE(storage.Prepare(root_.GetPath(), true, &error));
++  auto encryptor = MockEncryptor();
++  ASSERT_TRUE(encryptor);
++  EXPECT_FALSE(storage.Verify(*encryptor, &error));
++  EXPECT_NE(error.find("authenticate"), std::string::npos) << error;
++  EXPECT_EQ(Read(database), before);
++  ExpectNoMarker(root_.GetPath());
++}
++
++TEST_F(OmbraProfileStorageMacTest, ExistingStateNeedsACookieWitness) {
++  const auto local_state = root_.GetPath().AppendASCII("Local State");
++  ASSERT_TRUE(base::WriteFile(local_state, "{}"));
++  OmbraProfileStorage storage;
++  std::string error;
++  ASSERT_TRUE(storage.Prepare(root_.GetPath(), true, &error));
++  auto encryptor = MockEncryptor();
++  ASSERT_TRUE(encryptor);
++  EXPECT_FALSE(storage.Verify(*encryptor, &error));
++  EXPECT_NE(error.find("cookie witness"), std::string::npos) << error;
++  EXPECT_EQ(Read(local_state), "{}");
++  ExpectNoMarker(root_.GetPath());
++}
++
++TEST_F(OmbraProfileStorageMacTest,
++       PasswordOnlyProfileIsNeverMarkedOrRewritten) {
++  const auto profile = root_.GetPath().AppendASCII("Default");
++  ASSERT_TRUE(base::CreateDirectory(profile));
++  const auto path = profile.AppendASCII("Login Data");
++  {
++    sql::Database database(sql::DatabaseOptions(), sql::test::kTestTag);
++    ASSERT_TRUE(database.Open(path));
++    ASSERT_TRUE(database.Execute("CREATE TABLE logins(password_value BLOB)"));
++    sql::Statement insert(
++        database.GetUniqueStatement("INSERT INTO logins VALUES (?)"));
++    insert.BindBlob(0, std::string("v11password"));
++    ASSERT_TRUE(insert.Run());
++  }
++  const auto before = Read(path);
++  OmbraProfileStorage storage;
++  std::string error;
++  ASSERT_TRUE(storage.Prepare(root_.GetPath(), true, &error));
++  auto encryptor = MockEncryptor();
++  ASSERT_TRUE(encryptor);
++  EXPECT_FALSE(storage.Verify(*encryptor, &error));
++  EXPECT_NE(error.find("cookie witness"), std::string::npos) << error;
++  EXPECT_EQ(Read(path), before);
++  ExpectNoMarker(root_.GetPath());
++}
++
++TEST_F(OmbraProfileStorageMacTest,
++       UnfinishedWalRefusesEvenAnAuthenticatedCookie) {
++  const auto profile = root_.GetPath().AppendASCII("Default");
++  WriteCookie(kMockCookie, profile);
++  const auto database = profile.AppendASCII("Cookies");
++  const base::FilePath wal(database.value() + "-wal");
++  ASSERT_TRUE(base::WriteFile(wal, "unfinished"));
++  const auto before = Read(database);
++  OmbraProfileStorage storage;
++  std::string error;
++  ASSERT_TRUE(storage.Prepare(root_.GetPath(), true, &error));
++  auto encryptor = MockEncryptor();
++  ASSERT_TRUE(encryptor);
++  EXPECT_FALSE(storage.Verify(*encryptor, &error));
++  EXPECT_NE(error.find("WAL/journal"), std::string::npos) << error;
++  EXPECT_EQ(Read(database), before);
++  EXPECT_EQ(Read(wal), "unfinished");
++  ExpectNoMarker(root_.GetPath());
++}
++
++TEST_F(OmbraProfileStorageMacTest, MarkerRejectsSwitchingNativeAndMockModes) {
++  auto encryptor = MockEncryptor();
++  ASSERT_TRUE(encryptor);
++  for (bool compatibility : {false, true}) {
++    const auto root =
++        root_.GetPath().AppendASCII(compatibility ? "mock" : "native");
++    ASSERT_TRUE(base::CreateDirectory(root));
++    OmbraProfileStorage storage;
++    std::string error;
++    ASSERT_TRUE(storage.Prepare(root, compatibility, &error));
++    // Test the mode boundary with fake keys in both directions, never a real
++    // native Keychain record.
++    ASSERT_TRUE(storage.Verify(*encryptor, &error)) << error;
++    const auto before = Read(root.AppendASCII(kOmbraStorageFile));
++    OmbraProfileStorage reopened;
++    EXPECT_FALSE(reopened.Prepare(root, !compatibility, &error));
++    EXPECT_EQ(Read(root.AppendASCII(kOmbraStorageFile)), before);
++  }
++}
++
++TEST_F(OmbraProfileStorageMacTest,
++       SymlinkedCookieDatabaseIsRefusedBeforeVerification) {
++  const auto profile = root_.GetPath().AppendASCII("Default");
++  WriteCookie(kMockCookie, profile);
++  const auto database = profile.AppendASCII("Cookies");
++  const auto target = root_.GetPath().AppendASCII("protected-database");
++  ASSERT_TRUE(base::Move(database, target));
++  ASSERT_TRUE(base::CreateSymbolicLink(target, database));
++  const auto before = Read(target);
++  OmbraProfileStorage storage;
++  std::string error;
++  EXPECT_FALSE(storage.Prepare(root_.GetPath(), true, &error));
++  EXPECT_EQ(Read(target), before);
++  EXPECT_TRUE(base::IsLink(database));
++  ExpectNoMarker(root_.GetPath());
++}
++
++TEST_F(OmbraProfileStorageMacTest,
++       SnapshotFindsStateRegardlessOfSelectedNameCase) {
++  for (const auto& [directory, selected] :
++       {std::pair("Crashpad", "crashpad"), std::pair(".ombra", ".OMBRA")}) {
++    SCOPED_TRACE(directory);
++    base::ScopedTempDir root;
++    ASSERT_TRUE(root.CreateUniqueTempDir());
++    command_line_.GetProcessCommandLine()->AppendSwitchASCII("profile-directory",
++                                                            selected);
++    const auto profile = root.GetPath().AppendASCII(directory);
++    WriteCookie(kOtherKeyCookie, profile);
++    const auto database = profile.AppendASCII("Cookies");
++    const auto before = Read(database);
++    OmbraProfileStorage storage;
++    std::string error;
++    EXPECT_FALSE(storage.Prepare(root.GetPath(), false, &error));
++    ASSERT_TRUE(storage.Prepare(root.GetPath(), true, &error));
++    auto encryptor = MockEncryptor();
++    ASSERT_TRUE(encryptor);
++    EXPECT_FALSE(storage.Verify(*encryptor, &error));
++    EXPECT_NE(error.find("authenticate"), std::string::npos) << error;
++    EXPECT_EQ(Read(database), before);
++    ExpectNoMarker(root.GetPath());
++  }
++}
++
++TEST_F(OmbraProfileStorageMacTest,
++       ParentProfileSelectionCannotLeaveGuardedRoot) {
++  const auto profile = root_.GetPath().AppendASCII("Default");
++  WriteCookie(kMockCookie, profile);
++  const auto database = profile.AppendASCII("Cookies");
++  const auto before = Read(database);
++  command_line_.GetProcessCommandLine()->AppendSwitchASCII("profile-directory",
++                                                          "../outside");
++  for (bool compatibility : {false, true}) {
++    OmbraProfileStorage storage;
++    std::string error;
++    EXPECT_FALSE(storage.Prepare(root_.GetPath(), compatibility, &error));
++    EXPECT_EQ(Read(database), before);
++    ExpectNoMarker(root_.GetPath());
++  }
++}
++
++}  // namespace
++}  // namespace os_crypt_async
+--- /dev/null
++++ b/components/os_crypt/async/browser/ombra_profile_storage_unittest.cc
+@@ -0,0 +1,224 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "components/os_crypt/async/browser/ombra_profile_storage.h"
++
++#include <array>
++#include <cstdlib>
++#include <memory>
++#include <utility>
++
++#include "base/command_line.h"
++#include "base/test/scoped_command_line.h"
++#include "base/files/file_util.h"
++#include "base/files/scoped_temp_dir.h"
++#include "base/base64.h"
++#include "base/functional/bind.h"
++#include "build/build_config.h"
++#include "components/os_crypt/async/browser/os_crypt_async.h"
++#include "components/os_crypt/async/common/algorithm.mojom.h"
++#include "testing/gtest/include/gtest/gtest.h"
++
++#if BUILDFLAG(IS_LINUX)
++#include "components/os_crypt/async/browser/posix_key_provider.h"
++#include "sql/database.h"
++#include "sql/statement.h"
++#include "sql/test/test_helpers.h"
++#endif
++
++namespace os_crypt_async {
++namespace {
++
++using ProviderList = std::vector<std::pair<size_t, std::unique_ptr<KeyProvider>>>;
++
++class StorageTestProvider : public KeyProvider {
++ public:
++  explicit StorageTestProvider(uint8_t byte, bool delayed = false,
++                                bool unavailable = false)
++      : byte_(byte), delayed_(delayed), unavailable_(unavailable) {}
++  void GetKey(KeyCallback callback) override {
++    callback_ = std::move(callback);
++    if (!delayed_) {
++      Finish();
++    }
++  }
++  bool UseForEncryption() override { return true; }
++  void Finish() {
++    if (unavailable_) {
++      std::move(callback_).Run("v11", base::unexpected(KeyError::kTemporarilyUnavailable));
++      return;
++    }
++    std::array<uint8_t, 16> bytes;
++    bytes.fill(byte_);
++    std::move(callback_).Run("v11", Encryptor::Key(bytes, mojom::Algorithm::kAES128CBC));
++  }
++ private:
++  uint8_t byte_;
++  bool delayed_;
++  bool unavailable_;
++  KeyCallback callback_;
++};
++
++std::unique_ptr<OSCryptAsync> Factory(uint8_t byte) {
++  ProviderList providers;
++  providers.emplace_back(10u, std::make_unique<StorageTestProvider>(byte));
++  return std::make_unique<OSCryptAsync>(std::move(providers));
++}
++
++scoped_refptr<Encryptor> Instance(OSCryptAsync& factory) {
++  scoped_refptr<Encryptor> result;
++  factory.GetInstance(base::BindOnce(
++      [](scoped_refptr<Encryptor>* result, scoped_refptr<Encryptor> value) {
++        *result = std::move(value);
++      }, &result));
++  return result;
++}
++
++TEST(OmbraProfileStorageTest, SdkMetadataIsFreshButBrowserStateIsNot) {
++  base::ScopedTempDir root;
++  ASSERT_TRUE(root.CreateUniqueTempDir());
++  const auto sdk = root.GetPath().AppendASCII(".ombra");
++  ASSERT_TRUE(base::CreateDirectory(sdk));
++  ASSERT_TRUE(base::WriteFile(sdk.AppendASCII("profile.json"), "{}"));
++  ASSERT_TRUE(base::WriteFile(sdk.AppendASCII("profile.lock"), "lock"));
++  ASSERT_TRUE(base::WriteFile(root.GetPath().AppendASCII(".ombra-stderr.log"), ""));
++  OmbraProfileStorage storage;
++  std::string error;
++  ASSERT_TRUE(storage.Prepare(root.GetPath(), false, &error)) << error;
++  EXPECT_FALSE(storage.needs_legacy_validation);
++  ASSERT_TRUE(storage.Prepare(root.GetPath(), true, &error)) << error;
++  EXPECT_FALSE(storage.needs_legacy_validation);
++  ASSERT_TRUE(base::WriteFile(sdk.AppendASCII("Cookies"), "unknown existing database"));
++  EXPECT_FALSE(storage.Prepare(root.GetPath(), false, &error));
++}
++
++TEST(OmbraProfileStorageTest, ExistingProfileInScaffoldDirectoryIsDetectedRegardlessOfSpelling) {
++  base::ScopedTempDir root;
++  ASSERT_TRUE(root.CreateUniqueTempDir());
++  base::test::ScopedCommandLine command_line;
++#if BUILDFLAG(IS_MAC)
++  command_line.GetProcessCommandLine()->AppendSwitchASCII("profile-directory", "crashpad");
++#else
++  command_line.GetProcessCommandLine()->AppendSwitchASCII("profile-directory", "Crashpad");
++#endif
++  ASSERT_TRUE(base::CreateDirectory(root.GetPath().AppendASCII("Crashpad")));
++  ASSERT_TRUE(base::WriteFile(root.GetPath().AppendASCII("Crashpad/Cookies"), "legacy database"));
++  OmbraProfileStorage storage;
++  std::string error;
++  EXPECT_FALSE(storage.Prepare(root.GetPath(), false, &error));
++  ASSERT_TRUE(storage.Prepare(root.GetPath(), true, &error));
++  EXPECT_TRUE(storage.needs_legacy_validation);
++}
++
++TEST(OmbraProfileStorageTest, UnmarkedExistingProfileIsNeverOpened) {
++  base::ScopedTempDir root;
++  ASSERT_TRUE(root.CreateUniqueTempDir());
++  ASSERT_TRUE(base::WriteFile(root.GetPath().AppendASCII("Local State"), "original"));
++  OmbraProfileStorage storage;
++  std::string error;
++  EXPECT_FALSE(storage.Prepare(root.GetPath(), false, &error));
++  EXPECT_FALSE(base::PathExists(root.GetPath().AppendASCII(kOmbraStorageFile)));
++  std::string original;
++  ASSERT_TRUE(base::ReadFileToString(root.GetPath().AppendASCII("Local State"), &original));
++  EXPECT_EQ(original, "original");
++  EXPECT_TRUE(storage.Prepare(root.GetPath(), true, &error));
++  EXPECT_TRUE(storage.enabled);
++  EXPECT_TRUE(storage.needs_legacy_validation);
++}
++
++TEST(OmbraProfileStorageTest, MissingWrongAndChangedKeysCannotRewriteCanary) {
++  base::ScopedTempDir root;
++  ASSERT_TRUE(root.CreateUniqueTempDir());
++  OmbraProfileStorage first;
++  std::string error;
++  ASSERT_TRUE(first.Prepare(root.GetPath(), false, &error));
++  auto correct = Factory(0x12);
++  ASSERT_TRUE(first.Verify(*Instance(*correct), &error));
++  std::string before;
++  ASSERT_TRUE(base::ReadFileToString(root.GetPath().AppendASCII(kOmbraStorageFile), &before));
++  OmbraProfileStorage reopened;
++  ASSERT_TRUE(reopened.Prepare(root.GetPath(), false, &error));
++  EXPECT_FALSE(reopened.Prepare(root.GetPath(), true, &error));
++  ASSERT_TRUE(reopened.Prepare(root.GetPath(), false, &error));
++  auto wrong = Factory(0x34);
++  EXPECT_FALSE(reopened.Verify(*Instance(*wrong), &error));
++  std::vector<std::pair<size_t, std::unique_ptr<KeyProvider>>> none;
++  OSCryptAsync unavailable(std::move(none));
++  EXPECT_FALSE(reopened.Verify(*Instance(unavailable), &error));
++  std::string after;
++  ASSERT_TRUE(base::ReadFileToString(root.GetPath().AppendASCII(kOmbraStorageFile), &after));
++  EXPECT_EQ(after, before);
++  EXPECT_TRUE(reopened.Verify(*Instance(*correct), &error));
++}
++
++#if BUILDFLAG(IS_LINUX)
++TEST(OmbraProfileStorageTest, LinuxBasicAuthenticatesOldCookiesAndRejectsNativeCiphertext) {
++  for (bool valid_basic : {true, false}) {
++    base::ScopedTempDir root;
++    ASSERT_TRUE(root.CreateUniqueTempDir());
++    const auto profile = root.GetPath().AppendASCII("Default");
++    ASSERT_TRUE(base::CreateDirectory(profile));
++    const auto path = profile.AppendASCII("Cookies");
++    {
++      sql::Database database(sql::test::kTestTag);
++      ASSERT_TRUE(database.Open(path));
++      ASSERT_TRUE(database.Execute("CREATE TABLE cookies(host_key TEXT, encrypted_value BLOB)"));
++      auto cipher = base::Base64Decode(valid_basic ? "djEwG7ZUgz+m+KcxUo25LWV9w3yHVEqBunh10GgSc1Q7Tk9AhxMjhz6kCkVXYRNsj/Fn" :
++          "djExrRdBmJgrF5rpOit1Vlr9pjlK6vXYvhiOPszK8ol6pR/tf6thq5HyljO8CkLhO4Kq");
++      ASSERT_TRUE(cipher);
++      sql::Statement insert(database.GetUniqueStatement("INSERT INTO cookies VALUES ('.example.com',?)"));
++      insert.BindBlob(0, *cipher);
++      ASSERT_TRUE(insert.Run());
++    }
++    std::string before;
++    ASSERT_TRUE(base::ReadFileToString(path, &before));
++    OmbraProfileStorage storage;
++    std::string error;
++    ASSERT_TRUE(storage.Prepare(root.GetPath(), true, &error));
++    ProviderList providers;
++    providers.emplace_back(5u, std::make_unique<PosixKeyProvider>());
++    OSCryptAsync factory(std::move(providers));
++    EXPECT_EQ(storage.Verify(*Instance(factory), &error), valid_basic) << error;
++    std::string after;
++    ASSERT_TRUE(base::ReadFileToString(path, &after));
++    EXPECT_EQ(before, after);
++    EXPECT_EQ(base::PathExists(root.GetPath().AppendASCII(kOmbraStorageFile)), valid_basic);
++  }
++}
++#endif
++
++TEST(OmbraProfileStorageDeathTest, FirstCallbackStopsQueuedStoresOnWrongOrDeniedKey) {
++  base::ScopedTempDir root;
++  ASSERT_TRUE(root.CreateUniqueTempDir());
++  OmbraProfileStorage storage;
++  std::string error;
++  ASSERT_TRUE(storage.Prepare(root.GetPath(), false, &error));
++  auto correct = Factory(0x12);
++  ASSERT_TRUE(storage.Verify(*Instance(*correct), &error));
++  const auto sentinel = root.GetPath().AppendASCII("store-consumer-ran");
++  for (bool unavailable : {false, true}) {
++    EXPECT_EXIT({
++    ProviderList providers;
++    auto delayed = std::make_unique<StorageTestProvider>(0x34, true, unavailable);
++    auto* pending = delayed.get();
++    providers.emplace_back(10u, std::move(delayed));
++    OSCryptAsync factory(std::move(providers));
++    factory.GetInstance(base::BindOnce(&OmbraProfileStorage::VerifyOrExit,
++                                      base::Unretained(&storage)));
++    factory.GetInstance(base::BindOnce(
++        [](base::FilePath path, scoped_refptr<Encryptor>) {
++          (void)base::WriteFile(path, "unsafe");
++          std::_Exit(22);
++        }, sentinel));
++    factory.GetInstance(base::BindOnce(
++        [](scoped_refptr<Encryptor>) { std::_Exit(24); }));
++    pending->Finish();
++    std::_Exit(23);
++    }, ::testing::ExitedWithCode(EXIT_FAILURE), "Ombra storage:");
++  }
++  EXPECT_FALSE(base::PathExists(sentinel));
++}
++
++}  // namespace
++}  // namespace os_crypt_async
+--- /dev/null
++++ b/components/os_crypt/async/browser/ombra_storage_unittests_main.cc
+@@ -0,0 +1,16 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "base/functional/bind.h"
++#include "base/test/launcher/unit_test_launcher.h"
++#include "base/test/test_suite.h"
++#include "mojo/core/embedder/embedder.h"
++
++int main(int argc, char** argv) {
++  base::TestSuite test_suite(argc, argv);
++  mojo::core::Init();
++  return base::LaunchUnitTests(
++      argc, argv,
++      base::BindOnce(&base::TestSuite::Run, base::Unretained(&test_suite)));
++}
+--- a/components/os_crypt/common/BUILD.gn
++++ b/components/os_crypt/common/BUILD.gn
+@@ -36,9 +36,13 @@
+   # TODO(crbug.com/547814493): Move to this file.
+   public_deps = [ "//components/os_crypt/async/common:unit_tests" ]
+   if (is_apple) {
+-    sources = [ "keychain_password_mac_unittest.mm" ]
++    sources = [
++      "keychain_password_mac_unittest.mm",
++      "keychain_test_support_mac.h",
++    ]
+     deps = [
+       ":keychain_password_mac",
++      "//build:branding_buildflags",
+       "//base",
+       "//crypto:mock_apple_keychain",
+       "//testing/gmock",
+--- a/components/os_crypt/common/keychain_password_mac.h
++++ b/components/os_crypt/common/keychain_password_mac.h
+@@ -21,7 +21,8 @@
+   using KeychainNameType = const std::string;
+ #endif
+ 
+-  explicit KeychainPassword(crypto::apple::KeychainV2& keychain);
++  explicit KeychainPassword(crypto::apple::KeychainV2& keychain,
++                            bool allow_create = true);
+ 
+   KeychainPassword(const KeychainPassword&) = delete;
+   KeychainPassword& operator=(const KeychainPassword&) = delete;
+@@ -29,8 +30,8 @@
+   ~KeychainPassword();
+ 
+   // Get the OSCrypt password for this system. If no password exists
+-  // in the Keychain then one is generated, stored in the Mac keychain, and
+-  // returned.
++  // in the Keychain and creation is allowed then one is generated, stored in
++  // the Mac keychain, and returned.
+   // If one exists then it is fetched from the Keychain and returned.
+   // If the user disallows access to the Keychain (or an error occurs) then an
+   // empty string is returned.
+@@ -42,6 +43,7 @@
+ 
+  private:
+   raw_ref<crypto::apple::KeychainV2> keychain_;
++  const bool allow_create_;
+ };
+ 
+ #endif  // COMPONENTS_OS_CRYPT_COMMON_KEYCHAIN_PASSWORD_MAC_H_
+--- a/components/os_crypt/common/keychain_password_mac.mm
++++ b/components/os_crypt/common/keychain_password_mac.mm
+@@ -4,8 +4,10 @@
+ 
+ #include "components/os_crypt/common/keychain_password_mac.h"
+ 
++#import <Foundation/Foundation.h>
+ #import <Security/Security.h>
+ 
++#include "base/apple/bridging.h"
+ #include "base/apple/osstatus_logging.h"
+ #include "base/apple/scoped_cftyperef.h"
+ #include "base/base64.h"
+@@ -14,7 +16,9 @@
+ #include "base/no_destructor.h"
+ #include "base/rand_util.h"
+ #include "base/strings/string_view_util.h"
++#include "base/strings/sys_string_conversions.h"
+ #include "build/branding_buildflags.h"
++#include "crypto/apple/keychain_util.h"
+ #include "crypto/apple/keychain_v2.h"
+ #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+ 
+@@ -35,8 +39,8 @@
+ const char kDefaultServiceName[] = "Chrome Safe Storage";
+ const char kDefaultAccountName[] = "Chrome";
+ #else
+-const char kDefaultServiceName[] = "Chromium Safe Storage";
+-const char kDefaultAccountName[] = "Chromium";
++const char kDefaultServiceName[] = "Ombra Safe Storage";
++const char kDefaultAccountName[] = "Ombra";
+ #endif
+ 
+ // These values are persisted to logs. Entries should not be renumbered and
+@@ -58,8 +62,27 @@
+   const int kBytes = 128 / 8;
+   std::string password = base::Base64Encode(base::RandBytesAsVector(kBytes));
+ 
+-  OSStatus error = keychain.AddGenericPassword(service_name, account_name,
+-                                               base::as_byte_span(password));
++  // AddGenericPassword can update an existing item after a concurrent creation.
++  NSDictionary* attributes = @{
++    base::apple::CFToNSPtrCast(kSecClass) :
++        base::apple::CFToNSPtrCast(kSecClassGenericPassword),
++    base::apple::CFToNSPtrCast(kSecAttrAccessible) :
++        base::apple::CFToNSPtrCast(
++            crypto::apple::GetKeychainAccessibilityAttribute()),
++    base::apple::CFToNSPtrCast(kSecAttrService) :
++        base::SysUTF8ToNSString(service_name),
++    base::apple::CFToNSPtrCast(kSecAttrAccount) :
++        base::SysUTF8ToNSString(account_name),
++    base::apple::CFToNSPtrCast(kSecValueData) :
++        [NSData dataWithBytes:password.data() length:password.size()],
++  };
++  OSStatus error =
++      keychain.ItemAdd(base::apple::NSToCFPtrCast(attributes), nullptr);
++  if (error == errSecDuplicateItem) {
++    auto existing = keychain.FindGenericPassword(service_name, account_name);
++    return existing.has_value() ? std::string(base::as_string_view(*existing))
++                                : std::string();
++  }
+ 
+   if (error != noErr) {
+     OSSTATUS_DLOG(ERROR, error) << "Keychain add failed";
+@@ -83,8 +106,8 @@
+   return *account_name;
+ }
+ 
+-KeychainPassword::KeychainPassword(KeychainV2& keychain)
+-    : keychain_(keychain) {}
++KeychainPassword::KeychainPassword(KeychainV2& keychain, bool allow_create)
++    : keychain_(keychain), allow_create_(allow_create) {}
+ 
+ KeychainPassword::~KeychainPassword() = default;
+ 
+@@ -105,6 +128,9 @@
+ 
+   if (password.error() == errSecItemNotFound) {
+     uma_result = FindGenericPasswordResult::kPasswordNotFound;
++    if (!allow_create_) {
++      return std::string();
++    }
+     return AddRandomPasswordToKeychain(*keychain_, GetServiceName(),
+                                        GetAccountName());
+   }
+--- a/components/os_crypt/common/keychain_password_mac_unittest.mm
++++ b/components/os_crypt/common/keychain_password_mac_unittest.mm
+@@ -4,16 +4,15 @@
+ 
+ #include "components/os_crypt/common/keychain_password_mac.h"
+ 
++#include <vector>
++
++#include "components/os_crypt/common/keychain_test_support_mac.h"
++
+ #include "build/build_config.h"
+-#include "crypto/apple/fake_keychain_v2.h"
+-#include "crypto/apple/scoped_fake_keychain_v2.h"
+ #include "testing/gtest/include/gtest/gtest.h"
+ 
+ namespace {
+ 
+-using crypto::apple::FakeKeychainV2;
+-using crypto::apple::ScopedFakeKeychainV2;
+-
+ // An environment for KeychainPassword which initializes mock keychain with
+ // the given value that is going to be returned when accessing the Keychain.
+ class KeychainPasswordEnvironment {
+@@ -26,20 +25,19 @@
+   KeychainPasswordEnvironment(KeychainPasswordEnvironment&) = delete;
+   KeychainPasswordEnvironment& operator=(KeychainPasswordEnvironment&) = delete;
+ 
+-  FakeKeychainV2& keychain() { return *scoped_keychain_.keychain(); }
++  NameAwareKeychain& keychain() { return keychain_; }
+ 
+   std::string GetPassword() const { return keychain_password_->GetPassword(); }
+ 
+  private:
+-  ScopedFakeKeychainV2 scoped_keychain_;
++  NameAwareKeychain keychain_{"test"};
+   std::unique_ptr<KeychainPassword> keychain_password_;
+ };
+ 
+ KeychainPasswordEnvironment::KeychainPasswordEnvironment(
+-    OSStatus keychain_find_generic_result)
+-    : scoped_keychain_("test") {
++    OSStatus keychain_find_generic_result) {
+   // Set the value that keychain is going to return.
+-  scoped_keychain_.SetFindGenericResult(keychain_find_generic_result);
++  keychain_.set_find_generic_result(keychain_find_generic_result);
+ 
+   // Initialize keychain password.
+   keychain_password_ = std::make_unique<KeychainPassword>(keychain());
+@@ -96,4 +94,49 @@
+   EXPECT_NE(password1, password2);
+ }
+ 
++TEST(KeychainPasswordTest, UsesOnlyOwnServiceAndAccount) {
++  NameAwareKeychain keychain("test");
++  keychain.passwords[{"Chromium Safe Storage", "Chromium"}] = "unrelated browser";
++  KeychainPassword password(keychain);
++  EXPECT_EQ(password.GetPassword(), "mock_password");
++  EXPECT_EQ(keychain.lookups, std::vector<NameAwareKeychain::Identity>{
++                                  NameAwareKeychain::OwnIdentity()});
++  EXPECT_FALSE(keychain.called_add_generic());
++  EXPECT_EQ(keychain.passwords.at({"Chromium Safe Storage", "Chromium"}),
++            "unrelated browser");
++}
++
++TEST(KeychainPasswordTest, ExistingProfileMissingKeyDoesNotCreateReplacement) {
++  NameAwareKeychain keychain("test");
++  keychain.passwords.erase(NameAwareKeychain::OwnIdentity());
++  KeychainPassword password(keychain, /*allow_create=*/false);
++  EXPECT_TRUE(password.GetPassword().empty());
++  EXPECT_FALSE(keychain.called_add_generic());
++  EXPECT_TRUE(keychain.passwords.empty());
++}
++
++TEST(KeychainPasswordTest,
++     ConcurrentCreationReturnsExistingOwnKeyWithoutOverwrite) {
++  NameAwareKeychain keychain("test");
++  keychain.passwords.erase(NameAwareKeychain::OwnIdentity());
++  keychain.concurrent_password = "concurrent winner";
++  KeychainPassword password(keychain);
++  EXPECT_EQ(password.GetPassword(), "concurrent winner");
++  EXPECT_EQ(keychain.passwords.at(NameAwareKeychain::OwnIdentity()),
++            "concurrent winner");
++  EXPECT_EQ(keychain.add_calls, 1);
++  EXPECT_EQ(keychain.upsert_calls, 0);
++  EXPECT_EQ(keychain.lookups.size(), 2u);
++}
++
++TEST(KeychainPasswordTest, CreationDeniedDoesNotWriteAnyKey) {
++  NameAwareKeychain keychain("test");
++  keychain.passwords.erase(NameAwareKeychain::OwnIdentity());
++  keychain.add_result = errSecAuthFailed;
++  KeychainPassword password(keychain);
++  EXPECT_TRUE(password.GetPassword().empty());
++  EXPECT_TRUE(keychain.passwords.empty());
++  EXPECT_EQ(keychain.upsert_calls, 0);
++}
++
+ }  // namespace
+--- /dev/null
++++ b/components/os_crypt/common/keychain_test_support_mac.h
+@@ -0,0 +1,119 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef COMPONENTS_OS_CRYPT_COMMON_KEYCHAIN_TEST_SUPPORT_MAC_H_
++#define COMPONENTS_OS_CRYPT_COMMON_KEYCHAIN_TEST_SUPPORT_MAC_H_
++
++#include <map>
++#include <optional>
++#include <string>
++#include <string_view>
++#include <utility>
++#include <vector>
++
++#include "base/apple/foundation_util.h"
++#include "base/containers/span.h"
++#include "base/containers/to_vector.h"
++#include "base/strings/string_view_util.h"
++#include "base/strings/sys_string_conversions.h"
++#include "build/branding_buildflags.h"
++#include "crypto/apple/fake_keychain_v2.h"
++
++// Test-only: the upstream fake returns a fixed password for every service/account.
++class NameAwareKeychain : public crypto::apple::FakeKeychainV2 {
++ public:
++  using Identity = std::pair<std::string, std::string>;
++#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
++  static constexpr char kOwnService[] = "Chrome Safe Storage";
++  static constexpr char kOwnAccount[] = "Chrome";
++#else
++  static constexpr char kOwnService[] = "Ombra Safe Storage";
++  static constexpr char kOwnAccount[] = "Ombra";
++#endif
++
++  explicit NameAwareKeychain(const std::string& access_group)
++      : FakeKeychainV2(access_group) {
++    passwords[OwnIdentity()] = "mock_password";
++  }
++
++  static Identity OwnIdentity() { return {kOwnService, kOwnAccount}; }
++
++  void set_find_generic_result(OSStatus result) {
++    find_result_ = result;
++    if (result == errSecItemNotFound) {
++      passwords.erase(OwnIdentity());
++    }
++  }
++
++  bool called_add_generic() const { return add_calls != 0; }
++
++  base::expected<std::vector<uint8_t>, OSStatus> FindGenericPassword(
++      std::string_view service, std::string_view account) override {
++    Identity identity{service, account};
++    lookups.push_back(identity);
++    if (find_result_ != noErr) {
++      return base::unexpected(find_result_);
++    }
++    const auto it = passwords.find(identity);
++    if (it == passwords.end()) {
++      return base::unexpected(errSecItemNotFound);
++    }
++    return base::ToVector(base::as_byte_span(it->second));
++  }
++
++  OSStatus ItemAdd(CFDictionaryRef attributes, CFTypeRef*) override {
++    const auto item_class = CFDictionaryGetValue(attributes, kSecClass);
++    const auto service = base::apple::GetValueFromDictionary<CFStringRef>(
++        attributes, kSecAttrService);
++    const auto account = base::apple::GetValueFromDictionary<CFStringRef>(
++        attributes, kSecAttrAccount);
++    const auto value = base::apple::GetValueFromDictionary<CFDataRef>(
++        attributes, kSecValueData);
++    if (!item_class || !CFEqual(item_class, kSecClassGenericPassword) ||
++        !service || !account || !value) {
++      return errSecParam;
++    }
++    ++add_calls;
++    Identity identity{base::SysCFStringRefToUTF8(service),
++                      base::SysCFStringRefToUTF8(account)};
++    writes.push_back(identity);
++    if (add_result != noErr) {
++      return add_result;
++    }
++    if (concurrent_password) {
++      passwords.try_emplace(identity, *concurrent_password);
++      return errSecDuplicateItem;
++    }
++    if (!passwords.try_emplace(
++            identity, base::as_string_view(base::apple::CFDataToSpan(value)))
++             .second) {
++      return errSecDuplicateItem;
++    }
++    return noErr;
++  }
++
++  OSStatus AddGenericPassword(std::string_view service,
++                              std::string_view account,
++                              base::span<const uint8_t> password) override {
++    ++upsert_calls;
++    ++add_calls;
++    Identity identity{service, account};
++    writes.push_back(identity);
++    passwords[identity] = std::string(base::as_string_view(password));
++    return noErr;
++  }
++
++  std::map<Identity, std::string> passwords;
++  std::vector<Identity> lookups;
++  std::vector<Identity> writes;
++  std::optional<std::string> concurrent_password;
++  OSStatus add_result = noErr;
++  int add_calls = 0;
++  int upsert_calls = 0;
++
++ private:
++  OSStatus find_result_ = noErr;
++};
++
++#endif  // COMPONENTS_OS_CRYPT_COMMON_KEYCHAIN_TEST_SUPPORT_MAC_H_

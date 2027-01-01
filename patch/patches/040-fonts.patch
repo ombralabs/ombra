@@ -1,0 +1,1206 @@
+--- a/third_party/blink/renderer/platform/fonts/font_cache.cc
++++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
+@@ -34,17 +34,25 @@
+ #include <limits>
+ #include <memory>
+ 
++#include "base/auto_reset.h"
+ #include "base/byte_size.h"
++#include "base/command_line.h"
+ #include "base/debug/alias.h"
+ #include "base/feature_list.h"
+ #include "base/notreached.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "base/strings/escape.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_util.h"
+ #include "base/system/sys_info.h"
+ #include "base/timer/elapsed_timer.h"
+ #include "base/trace_event/process_memory_dump.h"
+ #include "base/trace_event/trace_event.h"
++#include "components/ungoogled/farble_seed.h"
++#include "components/ungoogled/persona_profile.h"
++#include "components/ungoogled/ungoogled_switches.h"
+ #include "build/build_config.h"
++#include "third_party/abseil-cpp/absl/base/attributes.h"
+ #include "skia/ext/font_utils.h"
+ #include "third_party/blink/public/common/features.h"
+ #include "third_party/blink/public/platform/platform.h"
+@@ -53,6 +61,7 @@
+ #include "third_party/blink/renderer/platform/fonts/alternate_font_family.h"
+ #include "third_party/blink/renderer/platform/fonts/font_cache_client.h"
+ #include "third_party/blink/renderer/platform/fonts/font_data_cache.h"
++#include "third_party/blink/renderer/platform/fonts/css_local_font_policy.h"
+ #include "third_party/blink/renderer/platform/fonts/font_description.h"
+ #include "third_party/blink/renderer/platform/fonts/font_fallback_map.h"
+ #include "third_party/blink/renderer/platform/fonts/font_fallback_priority.h"
+@@ -72,6 +81,7 @@
+ #include "third_party/blink/renderer/platform/wtf/text/string_hash.h"
+ #include "third_party/blink/renderer/platform/wtf/vector.h"
+ #include "third_party/blink/renderer/platform/wtf/wtf.h"
++#include "third_party/skia/include/core/SkString.h"
+ #include "ui/gfx/font_list.h"
+ 
+ #if BUILDFLAG(IS_WIN)
+@@ -153,19 +163,719 @@
+ }
+ #endif
+ 
++// 获取平台特定的字体列表
++static std::vector<std::string> GetPlatformFonts(const std::string& platform) {
++  if (platform == "windows") {
++    // ombra canonical WINDOWS font list: the CSS families a real Windows machine can be
++    // asked for. Derived from 3,000 real Windows machines in the capture corpus (the
++    // per-machine font enumerations carried in the profile blobs, scored against the corpus's
++    // own 2,757-name dictionary): font-count p10=201, median=303, p90=445.
++    //
++    // The corpus enumerates FACES ("Arial Bold", "Georgia Italic"), not CSS families, so its
++    // prevalence tiers over-count. Measured both ways:
++    //     >=90% of machines -> 199 faces / 100 addressable families
++    //     >=75%             -> 201 / 102
++    //     >=50%             -> 233 / 120
++    //     >=25%             -> 382 / 230     <- this list
++    // The >=25% cut is where the Office font bundle sits (the 40-49% plateau: Garamond,
++    // Bookman Old Style, the Lucida/Gill Sans/Tw Cen/Bodoni MT families, ...), which about
++    // half of real Windows machines have; excluding it would keep applying a fixed haircut to
++    // every Office host, the exact failure the 63-name list had.
++    //
++    // Face names were then dropped EMPIRICALLY, not by guesswork: every candidate was measured
++    // with a three-baseline canvas width probe under stock Chrome on a real Windows host, and
++    // everything stock Chrome cannot resolve as a family was removed -- "Arial Bold",
++    // "Georgia Italic", "Segoe UI Semilight", "Sitka" and ~155 other faces. Keeping them would
++    // make the cross-OS path below claim fonts a real Windows machine reports absent.
++    // Excluded as corpus collection bias rather than Windows/Office content: FontAwesome
++    // (39.9%) and Poppins (51%) -- per-user webfont installs, not shipped by Microsoft.
++    //
++    // Added back: seven families Windows itself ships that the corpus's dictionary never
++    // probed (prevalence 0% purely because they were not in the probe list) -- Segoe Fluent
++    // Icons, the four Segoe UI Variable optical sizes, and Cascadia Code/Mono.
++    //
++    // SAFETY -- this list can only ever FILTER, never invent. On the same-OS path a listed
++    // font that is not installed still fails to load in GetOrCreateFontPlatformData and is
++    // reported absent, so a longer list cannot over-claim; it only stops ombra hiding
++    // fonts the host genuinely has. The previous 63-name list discarded ~46% of a real host's
++    // families (Windows RDP box: stock Chrome 115, ombra 62) and was byte-identical on
++    // every install, so the font count itself was a ombra tell -- as was the glyph
++    // fallback it broke: "Nirmala UI" (97.9% of the corpus) supplies U+20B9 and was missing,
++    // which is why ombra returned glyph fingerprint 28013057 where stock returns 20ea66a7.
++    return {
++      "Agency FB", "Algerian", "Arial", "Arial Black", "Arial Narrow", "Arial Rounded MT Bold",
++      "Bahnschrift", "Bahnschrift Light", "Bahnschrift SemiBold", "Bahnschrift SemiLight",
++      "Baskerville Old Face", "Bauhaus 93", "Bell MT", "Berlin Sans FB", "Bernard MT Condensed",
++      "Blackadder ITC", "Bodoni MT", "Bodoni MT Black", "Bodoni MT Condensed",
++      "Bodoni MT Poster Compressed", "Book Antiqua", "Bookman Old Style", "Bookshelf Symbol 7",
++      "Bradley Hand ITC", "Britannic Bold", "Broadway", "Brush Script MT",
++      "Calibri", "Calibri Light", "Californian FB", "Calisto MT", "Cambria", "Cambria Math",
++      "Candara", "Candara Light", "Cascadia Code", "Cascadia Mono", "Castellar", "Centaur",
++      "Century", "Century Gothic", "Century Schoolbook", "Chiller", "Colonna MT", "Comic Sans MS",
++      "Consolas", "Constantia", "Cooper Black", "Copperplate Gothic", "Copperplate Gothic Light",
++      "Corbel", "Corbel Light", "Courier", "Courier New", "Curlz MT",
++      "Ebrima", "Edwardian Script ITC", "Elephant", "Engravers MT", "Eras Bold ITC",
++      "Eras Demi ITC", "Eras Light ITC", "Eras Medium ITC",
++      "Felix Titling", "Footlight MT Light", "Forte", "Franklin Gothic", "Franklin Gothic Book",
++      "Franklin Gothic Demi", "Franklin Gothic Demi Cond", "Franklin Gothic Heavy",
++      "Franklin Gothic Medium", "Franklin Gothic Medium Cond", "Freestyle Script",
++      "French Script MT",
++      "Gabriola", "Gadugi", "Garamond", "Georgia", "Gigi", "Gill Sans MT",
++      "Gill Sans MT Condensed", "Gill Sans MT Ext Condensed Bold", "Gill Sans Ultra Bold",
++      "Gill Sans Ultra Bold Condensed", "Gloucester MT Extra Condensed", "Goudy Old Style",
++      "Goudy Stout",
++      "Haettenschweiler", "Harlow Solid Italic", "Harrington", "High Tower Text",
++      "HoloLens MDL2 Assets",
++      "Impact", "Imprint MT Shadow", "Informal Roman", "Ink Free",
++      "Javanese Text", "Jokerman", "Juice ITC",
++      "Kristen ITC", "Kunstler Script",
++      "Leelawadee", "Leelawadee UI", "Lucida Bright", "Lucida Calligraphy", "Lucida Console",
++      "Lucida Fax", "Lucida Handwriting", "Lucida Sans", "Lucida Sans Typewriter",
++      "Lucida Sans Unicode",
++      "Magneto", "Maiandra GD", "Malgun Gothic", "Marlett", "Matura MT Script Capitals",
++      "Microsoft Himalaya", "Microsoft JhengHei", "Microsoft JhengHei Light",
++      "Microsoft JhengHei UI", "Microsoft JhengHei UI Light", "Microsoft New Tai Lue",
++      "Microsoft PhagsPa", "Microsoft Sans Serif", "Microsoft Tai Le", "Microsoft Uighur",
++      "Microsoft YaHei", "Microsoft YaHei Light", "Microsoft YaHei UI", "Microsoft YaHei UI Light",
++      "Microsoft Yi Baiti", "MingLiU-ExtB", "MingLiU_HKSCS-ExtB", "Mistral", "Modern No. 20",
++      "Mongolian Baiti", "Monotype Corsiva", "MS Gothic", "MS Outlook", "MS PGothic",
++      "MS Reference Sans Serif", "MS Reference Specialty", "MS Sans Serif", "MS Serif",
++      "MS UI Gothic", "MT Extra", "MV Boli", "Myanmar Text",
++      "Niagara Engraved", "Niagara Solid", "Nirmala UI", "NSimSun",
++      "OCR A Extended", "Old English Text MT", "Onyx",
++      "Palace Script MT", "Palatino Linotype", "Papyrus", "Papyrus Condensed", "Parchment",
++      "Perpetua", "Perpetua Titling MT", "Perpetua Titling MT Light", "Playbill", "PMingLiU-ExtB",
++      "Poor Richard", "Pristina",
++      "Rage Italic", "Ravie", "Rockwell", "Rockwell Condensed", "Rockwell Extra Bold",
++      "Script MT Bold", "Segoe Fluent Icons", "Segoe MDL2 Assets", "Segoe Print", "Segoe Script",
++      "Segoe UI", "Segoe UI Black", "Segoe UI Emoji", "Segoe UI Historic", "Segoe UI Light",
++      "Segoe UI Semibold", "Segoe UI Symbol", "Segoe UI Variable", "Segoe UI Variable Display",
++      "Segoe UI Variable Small", "Segoe UI Variable Text", "Showcard Gothic", "SimSun",
++      "SimSun-ExtB", "Sitka Banner", "Sitka Display", "Sitka Heading", "Sitka Small",
++      "Sitka Subheading", "Sitka Text", "Snap ITC", "Stencil", "Sylfaen", "Symbol",
++      "Tahoma", "Tempus Sans ITC", "Times", "Times New Roman", "Trebuchet MS", "Tw Cen MT",
++      "Tw Cen MT Condensed", "Tw Cen MT Condensed Extra Bold",
++      "Verdana", "Viner Hand ITC", "Vivaldi", "Vladimir Script",
++      "Webdings", "Wide Latin", "Wingdings", "Wingdings 2", "Wingdings 3",
++      "Yu Gothic", "Yu Gothic Light", "Yu Gothic Medium", "Yu Gothic UI", "Yu Gothic UI Light",
++      "Yu Gothic UI Semibold",
++      "宋体", "微软雅黑", "ＭＳ ゴシック", "ＭＳ Ｐゴシック"
++    };
++  } else if (platform == "macos") {
++    return {
++      "Academy Engraved LET", "Adelle Sans Devanagari", "AkayaKanadaka", "AkayaTelivigala", "Al Bayan", "Al Firat", "Al Khalil", "Al Nile", "Al Rafidain", "Al Rafidain Al Fanni", "Al Tarikh", "Algiers", "American Typewriter", "Andale Mono", "Annai MN", "Apple Braille", "Apple Chancery", "Apple Color Emoji", "Apple LiGothic", "Apple LiSung", "Apple SD Gothic Neo", "Apple Symbols", "AppleGothic", "AppleMyungjo", "Arial", "Arial Hebrew", "Arial Narrow", "Arial Rounded MT", "Arial Rounded MT Bold", "Arial Unicode MS", "Arima Koshi", "Arima Madurai", "Asphalt", "Athelas", "Avenir", "Avenir Next", "Avenir Next Condensed", "Ayuthaya",
++      "Baghdad", "Bai Jamjuree", "Balega", "Baloo 2", "Baloo Bhai 2", "Baloo Bhaijaan", "Baloo Bhaina 2", "Baloo Chettan 2", "Baloo Da 2", "Baloo Paaji 2", "Baloo Tamma 2", "Baloo Tammudu 2", "Baloo Thambi 2", "Bangla MN", "Bangla Sangam MN", "Bank Gothic", "Baoli SC", "Baoli TC", "Baskerville", "Basra", "Bebas Neue", "Beirut", "BiauKaiHK", "BiauKaiTC", "Big Caslon", "BIZ UDGothic", "BIZ UDMincho", "Blackmoor LET", "BlairMdITC TT", "BM DoHyeon OTF", "BM HANNA 11yrs old OTF", "BM HANNA Air OTF", "BM HANNA Pro OTF", "BM JUA OTF", "BM KIRANGHAERANG OTF", "BM YEONSUNG OTF", "Bodoni 72", "Bodoni 72 Oldstyle", "Bodoni 72 Smallcaps", "Bodoni Ornaments", "Book Antiqua", "Bookman Old Style", "Bordeaux Roman Bold LET", "Bradley Hand", "Braganza", "Brill Italic", "Brill Roman", "Brush Script MT",
++      "Cambay Devanagari", "Canela", "Canela Deck", "Canela Text", "Capitals", "Carlito", "Catamaran", "Century Gothic", "Century Schoolbook", "Chakra Petch", "Chalkboard", "Chalkboard SE", "Chalkduster", "Charcoal CY", "Charm", "Charmonman", "Charter", "Cochin", "Comic Sans MS", "Copperplate", "Corsiva Hebrew", "Courier", "Courier New",
++      "Damascus", "Dash", "Dear Joe Four", "DecoType Naskh", "Devanagari MT", "Devanagari Sangam MN", "DFKaiShu-SB-Estd-BF", "Didot", "Dijla", "DIN Alternate", "DIN Condensed", "Diwan Kufi", "Diwan Thuluth", "Domaine Display", "Druk", "Druk Text", "Druk Wide",
++      "Euphemia UCAS",
++      "Fahkwang", "Fakt Slab Stencil Pro", "Farah", "Farisi", "Forgotten Futurist", "Founders Grotesk", "Founders Grotesk Text", "Futura",
++      "Galvji", "Garamond", "GB18030 Bitmap", "Geeza Pro", "Geneva", "Geneva CY", "Georgia", "Gill Sans", "Gotu", "Grantha Sangam MN", "Graphik", "Graphik Compact", "Gujarati MT", "Gujarati Sangam MN", "GungSeo", "Gurmukhi MN", "Gurmukhi MT", "Gurmukhi Sangam MN",
++      "Hannotate SC", "Hannotate TC", "HanziPen SC", "HanziPen TC", "HeadLineA", "Hei", "Heiti SC", "Heiti TC", "Helvetica", "Helvetica CY", "Helvetica Neue", "Herculanum", "Hiragino Kaku Gothic Pro", "Hiragino Kaku Gothic ProN", "Hiragino Kaku Gothic Std", "Hiragino Kaku Gothic StdN", "Hiragino Maru Gothic Pro", "Hiragino Maru Gothic ProN", "Hiragino Mincho Pro", "Hiragino Mincho ProN", "Hiragino Sans", "Hiragino Sans CNS", "Hiragino Sans GB", "Hiragino Sans TC", "Hoefler Text", "Hopper Script", "Hubballi",
++      "Impact", "InaiMathi", "Iowan Old Style", "ITF Devanagari", "ITF Devanagari Marathi",
++      "Jaini", "Jaini Purva", "Jazz LET", "Journal Sans New",
++      "K2D", "Kai", "Kailasa", "Kaiti SC", "Kaiti TC", "Kannada MN", "Kannada Sangam MN", "Katari", "Kavivanar", "Kefa", "Khmer MN", "Khmer Sangam MN", "Kigelia", "Kigelia Arabic", "Klee", "Kodchasan", "Kohinoor Bangla", "Kohinoor Devanagari", "Kohinoor Gujarati", "Kohinoor Telugu", "KoHo", "Kokonor", "Koufi Abjadi", "Krub", "Krungthep", "KufiStandardGK",
++      "Lahore Gurmukhi", "Laimoon", "Lantinghei SC", "Lantinghei TC", "Lao MN", "Lao Sangam MN", "Lava Devanagari", "Lava Kannada", "Lava Telugu", "Libian SC", "Libian TC", "LiHei Pro", "LingWai SC", "LingWai TC", "LiSong Pro", "Lucida Grande", "Luminari",
++      "Maku", "Malayalam MN", "Malayalam Sangam MN", "Mali", "Marion", "Marker Felt", "Menlo", "Microsoft Sans Serif", "Mishafi", "Mishafi Gold", "Modak", "Mona Lisa Solid ITC TT", "Monaco", "Mshtakan", "Mukta", "Mukta Malar", "Mukta Vaani", "MuktaMahee", "Muna", "Myanmar MN", "Myanmar Sangam MN", "Myriad Arabic",
++      "Nadeem", "Nanum Brush Script", "Nanum Pen Script", "NanumGothic", "NanumMyeongjo", "New Peninim MT", "Niramit", "Nisan", "Nom Na Tong", "Noteworthy", "Noto Nastaliq Urdu", "Noto Sans Adlam", "Noto Sans Armenian", "Noto Sans Avestan", "Noto Sans Bamum", "Noto Sans Bassa Vah", "Noto Sans Batak", "Noto Sans Bhaiksuki", "Noto Sans Brahmi", "Noto Sans Buginese", "Noto Sans Buhid", "Noto Sans Canadian Aboriginal", "Noto Sans Carian", "Noto Sans Caucasian Albanian", "Noto Sans Chakma", "Noto Sans Cham", "Noto Sans Coptic", "Noto Sans Cuneiform", "Noto Sans Cypriot", "Noto Sans Duployan", "Noto Sans Egyptian Hieroglyphs", "Noto Sans Elbasan", "Noto Sans Glagolitic", "Noto Sans Gothic", "Noto Sans Gunjala Gondi", "Noto Sans Hanifi Rohingya", "Noto Sans Hanunoo", "Noto Sans Hatran", "Noto Sans Imperial Aramaic", "Noto Sans Inscriptional Pahlavi", "Noto Sans Inscriptional Parthian", "Noto Sans Javanese", "Noto Sans Kaithi", "Noto Sans Kannada", "Noto Sans Kayah Li", "Noto Sans Kharoshthi", "Noto Sans Khojki", "Noto Sans Khudawadi", "Noto Sans Lepcha", "Noto Sans Limbu", "Noto Sans Linear A", "Noto Sans Linear B", "Noto Sans Lisu", "Noto Sans Lycian", "Noto Sans Lydian", "Noto Sans Mahajani", "Noto Sans Mandaic", "Noto Sans Manichaean", "Noto Sans Marchen", "Noto Sans Masaram Gondi", "Noto Sans Meetei Mayek", "Noto Sans Mende Kikakui", "Noto Sans Meroitic", "Noto Sans Miao", "Noto Sans Modi", "Noto Sans Mongolian", "Noto Sans Mro", "Noto Sans Multani", "Noto Sans Myanmar", "Noto Sans Nabataean", "Noto Sans New Tai Lue", "Noto Sans Newa", "Noto Sans NKo", "Noto Sans Ol Chiki", "Noto Sans Old Hungarian", "Noto Sans Old Italic", "Noto Sans Old North Arabian", "Noto Sans Old Permic", "Noto Sans Old Persian", "Noto Sans Old South Arabian", "Noto Sans Old Turkic", "Noto Sans Oriya", "Noto Sans Osage", "Noto Sans Osmanya", "Noto Sans Pahawh Hmong", "Noto Sans Palmyrene", "Noto Sans Pau Cin Hau", "Noto Sans PhagsPa", "Noto Sans Phoenician", "Noto Sans Psalter Pahlavi", "Noto Sans Rejang", "Noto Sans Samaritan", "Noto Sans Saurashtra", "Noto Sans Sharada", "Noto Sans Siddham", "Noto Sans Sora Sompeng", "Noto Sans Sundanese", "Noto Sans Syloti Nagri", "Noto Sans Syriac", "Noto Sans Tagalog", "Noto Sans Tagbanwa", "Noto Sans Tai Le", "Noto Sans Tai Tham", "Noto Sans Tai Viet", "Noto Sans Takri", "Noto Sans Thaana", "Noto Sans Tifinagh", "Noto Sans Tirhuta", "Noto Sans Ugaritic", "Noto Sans Vai", "Noto Sans Wancho", "Noto Sans Warang Citi", "Noto Sans Yi", "Noto Sans Zawgyi", "Noto Serif Ahom", "Noto Serif Balinese", "Noto Serif Hmong Nyiakeng", "Noto Serif Kannada", "Noto Serif Myanmar", "Noto Serif Yezidi", "November Bangla Traditional",
++      "October Compressed Devanagari", "October Compressed Gujarati", "October Compressed Gurmukhi", "October Compressed Kannada", "October Compressed Meetei Mayek", "October Compressed Odia", "October Compressed Ol Chiki", "October Compressed Tamil", "October Compressed Telugu", "October Condensed Devanagari", "October Condensed Gujarati", "October Condensed Gurmukhi", "October Condensed Kannada", "October Condensed Meetei Mayek", "October Condensed Odia", "October Condensed Ol Chiki", "October Condensed Tamil", "October Condensed Telugu", "October Devanagari", "October Gujarati", "October Gurmukhi", "October Kannada", "October Meetei Mayek", "October Odia", "October Ol Chiki", "October Tamil", "October Telugu", "Optima", "Oriya MN", "Oriya Sangam MN", "Osaka", "Osaka-Mono",
++      "Padyakke Expanded One", "Palatino", "Papyrus", "Party LET", "PCMyungjo", "Phosphate", "PilGi", "PingFang HK", "PingFang MO", "PingFang SC", "PingFang TC", "Plantagenet Cherokee", "PortagoITC TT", "Princetown LET", "Produkt", "Proxima Nova", "PSL Ornanong Pro", "PT Mono", "PT Sans", "PT Sans Caption", "PT Sans Narrow", "PT Serif", "PT Serif Caption", "Publico Headline", "Publico Text",
++      "Quotes Caps", "Quotes Script",
++      "Raanana", "Raya", "Rockwell",
++      "Sama Devanagari", "Sama Gujarati", "Sama Gurmukhi", "Sama Kannada", "Sama Malayalam", "Sama Tamil", "Sana", "Santa Fe LET", "Sarabun", "Sathu", "Sauber Script", "Savoye LET", "Scheme", "SchoolHouse Cursive B", "SchoolHouse Printed A", "Seravek", "Shobhika", "Shree Devanagari 714", "SignPainter-HouseScript", "Silom", "SignPainter", "SimSong", "Sinhala MN", "Sinhala Sangam MN", "Skia", "Snell Roundhand", "Somer", "Songti SC", "Songti TC", "Spot Mono", "Srisakdi", "STFangsong", "STHeiti", "STIXGeneral", "STIXIntegralsD", "STIXIntegralsSm", "STIXIntegralsUp", "STIXIntegralsUpD", "STIXIntegralsUpSm", "STIXNonUnicode", "STIXSizeFiveSym", "STIXSizeFourSym", "STIXSizeOneSym", "STIXSizeThreeSym", "STIXSizeTwoSym", "STIX Two Math", "STIX Two Text", "STIXVariants", "STKaiti", "STSong", "STXihei", "Stone Sans ITC TT", "Stone Sans Sem ITC TT", "Sukhumvit Set", "Superclarendon", "Symbol", "Synchro LET",
++      "Tahoma", "Tamil MN", "Tamil Sangam MN", "Telugu MN", "Telugu Sangam MN", "The Hand Serif", "Thonburi", "Times", "Times New Roman", "Tiro Bangla", "Tiro Devanagari Hindi", "Tiro Devanagari Marathi", "Tiro Devanagari Sanskrit", "Tiro Gurmukhi", "Tiro Kannada", "Tiro Tamil", "Tiro Telugu", "Toppan Bunkyu Gothic", "Toppan Bunkyu Midashi Gothic", "Toppan Bunkyu Midashi Mincho", "Toppan Bunkyu Mincho", "Trattatello", "Trebuchet MS", "Tsukushi A Round Gothic", "Tsukushi B Round Gothic", "Tw Cen MT", "Type Embellishments One LET",
++      "Verdana",
++      "Waseem", "Wawati SC", "Wawati TC", "Webdings", "Weibei SC", "Weibei TC", "Wingdings", "Wingdings 2", "Wingdings 3",
++      "Xingkai SC", "Xingkai TC",
++      "Yaziji", "Yuanti SC", "Yuanti TC", "YuGothic", "YuKyokasho", "YuKyokasho Yoko", "YuMincho", "YuMincho +36p Kana", "Yuppy SC", "Yuppy TC",
++      "Zapf Dingbats", "Zapfino", "Zawra"
++    };
++  } else if (platform == "linux") {
++    // ombra canonical LINUX font list: a default Ubuntu 22.04/24.04 LTS ubuntu-desktop
++    // plus Debian GNOME, NOT this build box. Every name was read off a real package --
++    // `fc-scan` over the Ubuntu font .debs -- never from memory.
++    //     tier 1 (151) = the font Depends/Recommends closure of ubuntu-desktop
++    //     tier 2 ( 64) = fonts-noto-core (6 base + 4 symbol/math + 54 major scripts)
++    // 215 is mid-distribution for real Linux desktops (a bare ubuntu-desktop is ~151; a Debian
++    // GNOME / Fedora desktop carrying fonts-noto-core is ~350). The previous 35-name list was
++    // below anything real.
++    //
++    // Deliberately NOT listed although they are installed on ombra hosts: Selawik, Gelasio,
++    // Anton, Oswald, Lato, Comic Neue, Inconsolata, IPAGothic, WenQuanYi Zen Hei, Unifont.
++    // None of those are dpkg-owned Ubuntu packages -- they are ombra's own substitution
++    // font install, so listing them would turn our own install into a positive fingerprint.
++    // They are still USED as substitution targets below, which never enumerates them.
++    return {
++      // dejavu -- fonts-dejavu-core, fonts-dejavu-extra
++      "DejaVu Sans", "DejaVu Sans Condensed", "DejaVu Sans Light", "DejaVu Sans Mono",
++      "DejaVu Serif", "DejaVu Serif Condensed", "DejaVu Math TeX Gyre",
++      // freefont -- fonts-freefont-ttf
++      "FreeSans", "FreeSerif", "FreeMono",
++      // liberation -- fonts-liberation, fonts-liberation2
++      "Liberation Sans", "Liberation Sans Narrow", "Liberation Serif", "Liberation Mono",
++      // ubuntu -- fonts-ubuntu
++      "Ubuntu", "Ubuntu Condensed", "Ubuntu Light", "Ubuntu Mono", "Ubuntu Thin", "Ubuntu Sans",
++      "Ubuntu Sans Mono",
++      // croscore -- fonts-croscore
++      "Arimo", "Cousine", "Tinos",
++      // crosextra -- fonts-crosextra-carlito, fonts-crosextra-caladea
++      "Carlito", "Caladea",
++      // urw_base35 -- fonts-urw-base35
++      "Nimbus Sans", "Nimbus Sans Narrow", "Nimbus Roman", "Nimbus Mono PS", "C059", "P052",
++      "URW Bookman", "URW Gothic", "Z003", "D050000L", "Standard Symbols PS",
++      // urw_legacy -- fonts-urw-base35 (30-urw-aliases.conf)
++      "Nimbus Sans L", "Nimbus Roman No9 L", "Nimbus Mono L",
++      // cantarell -- fonts-cantarell
++      "Cantarell", "Cantarell Extra Bold", "Cantarell Light", "Cantarell Thin",
++      // droid -- fonts-droid-fallback
++      "Droid Sans Fallback",
++      // noto_cjk -- fonts-noto-cjk
++      "Noto Sans CJK JP", "Noto Sans CJK KR", "Noto Sans CJK SC", "Noto Sans CJK TC",
++      "Noto Sans CJK HK", "Noto Sans Mono CJK JP", "Noto Sans Mono CJK KR",
++      "Noto Sans Mono CJK SC", "Noto Sans Mono CJK TC", "Noto Sans Mono CJK HK",
++      "Noto Serif CJK JP", "Noto Serif CJK KR", "Noto Serif CJK SC", "Noto Serif CJK TC",
++      "Noto Serif CJK HK",
++      // emoji_symbol -- fonts-noto-color-emoji, fonts-opensymbol
++      "Noto Color Emoji", "OpenSymbol",
++      // langsupport -- fonts-kacst-one, fonts-khmeros-core, fonts-lao, fonts-lklug-sinhala, fonts-sil-abyssinica, fonts-sil-padauk, fonts-tibetan-machine
++      "KacstOne", "Khmer OS", "Khmer OS System", "Phetsarath OT", "LKLUG", "Abyssinica SIL",
++      "Padauk", "Padauk Book", "Tibetan Machine Uni",
++      // thai_tlwg -- fonts-thai-tlwg (13 fonts-tlwg-* packages)
++      "Garuda", "Kinnari", "Laksaman", "Loma", "Norasi", "Purisa", "Sawasdee", "Tlwg Mono",
++      "Tlwg Typewriter", "Tlwg Typist", "Tlwg Typo", "Umpush", "Waree",
++      // indic -- fonts-indic (fonts-{beng,deva,gujr,guru,knda,mlym,orya,pagul,taml,telu})
++      "Ani", "Chandas", "Dhurjati", "Gargi", "Gidugu", "Gubbi", "Gurajada", "Jamrul", "Kalapi",
++      "Kalimati", "LakkiReddy", "Likhan", "Lohit Assamese", "Lohit Bengali", "Lohit Devanagari",
++      "Lohit Gujarati", "Lohit Gurmukhi", "Lohit Kannada", "Lohit Malayalam", "Lohit Odia",
++      "Lohit Tamil", "Lohit Tamil Classical", "Lohit Telugu", "Mallanna", "Mandali", "Mitra",
++      "Mukti", "NATS", "NTR", "Nakula", "Navilu", "Peddana", "Ponnala", "Pothana2000",
++      "Potti Sreeramulu", "Ramabhadra", "Ramaraja", "Rasa", "Rasa Light", "Rasa Medium",
++      "Rasa SemiBold", "RaviPrakash", "Rekha", "Saab", "Sahadeva", "Samanata", "Samyak Devanagari",
++      "Samyak Gujarati", "Samyak Malayalam", "Samyak Tamil", "Sree Krushnadevaraya", "Suranna",
++      "Suravaram", "Syamala Ramana", "TenaliRamakrishna", "Timmana", "Vemana2000", "Yrsa",
++      "Yrsa Light", "Yrsa Medium", "Yrsa SemiBold", "aakar", "ori1Uni", "padmaa",
++      "padmaa-Bold.1.1", "padmmaa", "utkal",
++      // noto_core_base -- fonts-noto-core, fonts-noto-mono
++      "Noto Sans", "Noto Sans Display", "Noto Sans Mono", "Noto Serif", "Noto Serif Display",
++      "Noto Mono",
++      // noto_symbols -- fonts-noto-core
++      "Noto Sans Symbols", "Noto Sans Symbols2", "Noto Sans Math", "Noto Music",
++      // noto_scripts -- fonts-noto-core
++      "Noto Sans Arabic", "Noto Naskh Arabic", "Noto Kufi Arabic", "Noto Nastaliq Urdu",
++      "Noto Sans Hebrew", "Noto Rashi Hebrew", "Noto Sans Armenian", "Noto Serif Armenian",
++      "Noto Sans Georgian", "Noto Serif Georgian", "Noto Sans Ethiopic", "Noto Serif Ethiopic",
++      "Noto Sans Devanagari", "Noto Serif Devanagari", "Noto Sans Bengali", "Noto Serif Bengali",
++      "Noto Sans Gujarati", "Noto Serif Gujarati", "Noto Sans Gurmukhi", "Noto Serif Gurmukhi",
++      "Noto Sans Kannada", "Noto Serif Kannada", "Noto Sans Malayalam", "Noto Serif Malayalam",
++      "Noto Sans Oriya", "Noto Sans Tamil", "Noto Serif Tamil", "Noto Sans Tamil Supplement",
++      "Noto Sans Telugu", "Noto Serif Telugu", "Noto Sans Sinhala", "Noto Serif Sinhala",
++      "Noto Sans Thai", "Noto Serif Thai", "Noto Sans Lao", "Noto Serif Lao", "Noto Sans Khmer",
++      "Noto Serif Khmer", "Noto Sans Myanmar", "Noto Serif Myanmar", "Noto Serif Tibetan",
++      "Noto Sans Javanese", "Noto Sans Cherokee", "Noto Sans Canadian Aboriginal",
++      "Noto Sans Mongolian", "Noto Sans Syriac", "Noto Sans Thaana", "Noto Sans NKo",
++      "Noto Sans Adlam", "Noto Sans Vai", "Noto Sans Yi", "Noto Sans Coptic", "Noto Sans Cham",
++      "Noto Sans Tifinagh"
++    };
++  }
++  return {};
++}
++
++// 判断是否为基础字体（不应被处理）
++static bool IsBasicFont(const std::string& font_family) {
++  static const std::set<std::string> basic_fonts = {
++    // 系统特殊字体
++    "-webkit-standard",
++    "system-ui",
++
++    // 基础西文字体
++    "Arial",
++    "Courier New",
++    "Courier",
++    "Helvetica",
++    "Helvetica Neue",
++    "Roboto",
++    "Sans",
++    "Times New Roman",
++    "Times",
++
++    // CSS通用字体
++    "cursive",
++    "fantasy",
++    "monospace",
++    "sans-serif",
++    "serif",
++    "math",
++
++    // 系统字体别名
++    "BlinkMacSystemFont"
++  };
++
++  return basic_fonts.count(font_family) > 0;
++}
++
++// ombra: case-insensitive membership test against a canonical font list (CSS font
++// family names are case-insensitive).
++static bool FontInListCaseInsensitive(const std::vector<std::string>& list,
++                                      const std::string& family) {
++  for (const std::string& f : list) {
++    if (base::EqualsCaseInsensitiveASCII(f, family))
++      return true;
++  }
++  return false;
++}
++
++static const std::vector<std::string>* ExplicitLocalFontFamilies() {
++  const auto& profile = ungoogled::CurrentPersona();
++  return profile.has_explicit_font_list ? &profile.fonts : nullptr;
++}
++
++bool ShouldCheckNamedFamiliesForFontMetadata() {
++  // An import with no font list and no automatic policy keeps the native
++  // inventory. Explicit lists have already been applied by the browser.
++  return base::CommandLine::ForCurrentProcess()->HasSwitch(
++             switches::kFingerprint) &&
++         !ExplicitLocalFontFamilies();
++}
++
++static bool IsAllowedInstalledFont(const std::vector<std::string>& allowed,
++                                   const FontPlatformData& font) {
++  if (!font.Typeface()) {
++    return false;
++  }
++  SkString family;
++  font.Typeface()->getFamilyName(&family);
++  return FontInListCaseInsensitive(allowed, family.c_str());
++}
++
++const SimpleFontData* GetFontDataForCssFamily(
++    const FontDescription& description,
++    const FontFamily& css_family,
++    const AtomicString& platform_family) {
++  const auto* allowed =
++      css_family.FamilyIsGeneric() ? nullptr : ExplicitLocalFontFamilies();
++  if (allowed &&
++      !FontInListCaseInsensitive(*allowed, css_family.FamilyName().Utf8())) {
++    return nullptr;
++  }
++  const auto* font = FontCache::Get().GetFontData(description, platform_family);
++  if (allowed && font && !IsAllowedInstalledFont(*allowed, font->PlatformData())) {
++    return nullptr;
++  }
++  return font;
++}
++
++
++// ombra: metric-compatible substitute for a persona-OS font on a host that lacks it.
++// A Windows/macOS persona running on a Linux build has no Segoe UI / Calibri / etc. font
++// files, so a page that requests one would render absent or fall back -- the classic "font
++// list says Windows, advance-widths say Linux" tell. We ship metric-compatible open clones
++// (Carlito=Calibri, Arimo=Arial, Tinos=Times New Roman, Cousine=Courier New/Consolas,
++// Caladea=Cambria, Gelasio=Georgia, Selawik=Segoe UI) and map each persona font to its clone,
++// so the family renders PRESENT with the persona OS's advance widths. Returns "" when no
++// substitution is needed (the real host already has the fonts).
++// ombra: the host family a CSS generic (monospace, serif, ...) last resolved to through the font
++// settings, noted by FontSelector::FamilyNameFromSettings; cleared when the page named the family
++// itself. A cross-OS persona hides host families a page names, but a generic must still resolve to
++// the host's own: on macOS monospace IS Menlo, and hiding it sent "monospace" to Times. Only the
++// interned string's identity is kept and compared, never dereferenced.
++ABSL_CONST_INIT thread_local const StringImpl* g_generic_font_resolution = nullptr;
++
++AtomicString NoteGenericFontResolution(AtomicString family) {
++  g_generic_font_resolution = family.Impl();
++  return family;
++}
++
++bool CanAccessInstalledFontFamilyByName(const AtomicString& family) {
++  const auto* allowed = ExplicitLocalFontFamilies();
++  if (family.empty() ||
++      (allowed && !FontInListCaseInsensitive(*allowed, family.Utf8()))) {
++    return false;
++  }
++  // A previous generic lookup must not authorize a site's named request.
++  base::AutoReset<const StringImpl*> named_lookup(&g_generic_font_resolution,
++                                                 nullptr);
++  FontDescription description;
++  description.SetComputedSize(16);
++  const auto* font = FontCache::Get().GetFontData(
++      description, family, AlternateFontName::kNoAlternate);
++  if (!font || !font->PlatformData().Typeface()) {
++    return false;
++  }
++  // A substitute does not grant access to the installed family's metadata.
++  SkString installed_family;
++  font->PlatformData().Typeface()->getFamilyName(&installed_family);
++  return base::EqualsCaseInsensitiveASCII(installed_family.c_str(),
++                                          family.Utf8());
++}
++
++const SimpleFontData* GetInstalledFaceForFontMetadata(
++    const AtomicString& family,
++    const AtomicString& postscript_name) {
++  if (postscript_name.empty() || !CanAccessInstalledFontFamilyByName(family)) {
++    return nullptr;
++  }
++  // A granted enumeration entry supplies its family and unique face name.
++  // Keep this exact native lookup separate from the shared CSS name cache.
++  FontPlatformDataCache lookup;
++  FontCache& cache = FontCache::Get();
++  const auto* data = lookup.GetOrCreateFontPlatformData(
++      &cache, FontDescription(), FontFaceCreationParams(postscript_name),
++      AlternateFontName::kLocalUniqueFace);
++  if (!data || !data->Typeface()) {
++    return nullptr;
++  }
++  SkString actual_family;
++  SkString actual_postscript;
++  data->Typeface()->getFamilyName(&actual_family);
++  if (!base::EqualsCaseInsensitiveASCII(actual_family.c_str(), family.Utf8()) ||
++      !data->Typeface()->getPostScriptName(&actual_postscript) ||
++      postscript_name.Utf8() != actual_postscript.c_str()) {
++    return nullptr;
++  }
++  return cache.FontDataFromFontPlatformData(data);
++}
++
++// ombra: a Linux persona on a macOS/Windows host. The Linux families are not installed here, so each
++// one renders through a host family of its class and is PRESENT, as on the Linux machine the persona
++// claims (Kameleo's Linux profiles show them the same way). Where the Linux family is a metric twin
++// the stand-in is exact: Liberation Sans/Arimo/Nimbus Sans = Arial, Liberation Serif/Tinos/Nimbus
++// Roman = Times New Roman, Liberation Mono/Cousine/Nimbus Mono = Courier New.
++static std::string HostStandInForLinuxFont(const std::string& family) {
++  const std::string f = base::ToLowerASCII(family);
++  const auto has = [&f](const char* part) { return f.find(part) != std::string::npos; };
++  if (has("courier") || has("cousine") || has("liberation mono") || has("nimbus mono"))
++    return "Courier New";
++  // DejaVu Sans Mono, the Linux monospace, has an exact twin on a Mac: Menlo is derived from it.
++  if (has("mono") || has("typewriter") || has("typist"))
++#if BUILDFLAG(IS_MAC)
++    return "Menlo";
++#else
++    return "Courier New";
++#endif
++  if (has("serif") || has("roman") || has("tinos") || has("caladea") || has("c059") ||
++      has("p052") || has("bookman") || has("yrsa") || has("rasa"))
++    return "Times New Roman";
++  return "Arial";
++}
++
++static std::string MetricCompatibleSubstitute(const std::string& family,
++                                              const std::string& host_os) {
++  if (host_os != "linux")
++    return std::string();  // Windows/macOS hosts already have the real fonts.
++
++  struct Sub {
++    const char* persona_font;
++    const char* clone;
++  };
++  // Every clone named here is part of ombra's own Linux substitution font install
++  // (croscore/crosextra Arimo-Tinos-Cousine-Carlito-Caladea, Selawik, Gelasio, Anton, Oswald,
++  // Lato, Comic Neue, Inconsolata, DejaVu, Liberation, fonts-noto-core, IPA Gothic,
++  // WenQuanYi Zen Hei), so the substitute always resolves. A family with no entry falls
++  // through to the Arimo default below -- present with plausible sans metrics.
++  static const Sub kSubs[] = {
++      // --- Windows sans / UI ---
++      {"Segoe UI", "Selawik"}, {"Segoe UI Semibold", "Selawik"},
++      {"Segoe UI Semilight", "Selawik"}, {"Segoe UI Light", "Selawik"},
++      {"Segoe UI Black", "Selawik"}, {"Segoe UI Variable", "Selawik"},
++      {"Segoe UI Variable Display", "Selawik"}, {"Segoe UI Variable Text", "Selawik"},
++      {"Segoe UI Variable Small", "Selawik"},
++      {"Calibri", "Carlito"}, {"Calibri Light", "Carlito"},
++      {"Candara", "Carlito"}, {"Candara Light", "Carlito"},
++      {"Corbel", "Carlito"}, {"Corbel Light", "Carlito"},
++      {"Arial", "Arimo"}, {"Arial Black", "Arimo"},
++      {"Arial Narrow", "Liberation Sans Narrow"}, {"Arial Rounded MT Bold", "Arimo"},
++      {"Trebuchet MS", "Comic Neue"}, {"Verdana", "DejaVu Sans"},
++      {"Tahoma", "DejaVu Sans Condensed"},
++      {"Microsoft Sans Serif", "Arimo"}, {"MS Sans Serif", "Arimo"},
++      {"MS Reference Sans Serif", "Arimo"},
++      {"Franklin Gothic", "Arimo"}, {"Franklin Gothic Medium", "Arimo"},
++      {"Franklin Gothic Book", "Arimo"}, {"Franklin Gothic Demi", "Arimo"},
++      {"Franklin Gothic Heavy", "Oswald"},
++      {"Franklin Gothic Demi Cond", "Liberation Sans Narrow"},
++      {"Franklin Gothic Medium Cond", "Liberation Sans Narrow"},
++      {"Bahnschrift", "Arimo"}, {"Bahnschrift Light", "Arimo"},
++      {"Bahnschrift SemiBold", "Arimo"}, {"Bahnschrift SemiLight", "Arimo"},
++      {"Ebrima", "Arimo"}, {"Gadugi", "Arimo"},
++      {"Lucida Sans Unicode", "DejaVu Sans"}, {"Lucida Sans", "DejaVu Sans"},
++      {"Gill Sans MT", "Lato"}, {"Gill Sans MT Condensed", "Liberation Sans Narrow"},
++      {"Gill Sans MT Ext Condensed Bold", "Liberation Sans Narrow"},
++      {"Gill Sans Ultra Bold", "Anton"}, {"Gill Sans Ultra Bold Condensed", "Anton"},
++      {"Tw Cen MT", "Lato"}, {"Tw Cen MT Condensed", "Liberation Sans Narrow"},
++      {"Tw Cen MT Condensed Extra Bold", "Anton"},
++      {"Century Gothic", "Lato"}, {"Agency FB", "Liberation Sans Narrow"},
++      {"Eras Light ITC", "Lato"}, {"Eras Medium ITC", "Lato"},
++      {"Eras Demi ITC", "Lato"}, {"Eras Bold ITC", "Lato"},
++      {"Berlin Sans FB", "Lato"}, {"Bauhaus 93", "Anton"},
++      {"Maiandra GD", "Lato"}, {"Britannic Bold", "Oswald"},
++      {"Haettenschweiler", "Oswald"}, {"Impact", "Anton"},
++      {"Comic Sans MS", "Comic Neue"},
++      // --- Windows serif ---
++      {"Cambria", "Caladea"}, {"Cambria Math", "Caladea"}, {"Constantia", "Caladea"},
++      {"Palatino Linotype", "Caladea"}, {"Book Antiqua", "Caladea"},
++      {"Georgia", "Gelasio"},
++      {"Times New Roman", "Tinos"}, {"Times", "Tinos"},
++      // NOT "Bitstream Charter": on the Linux build host that family exists in fontconfig
++      // only as a Type1 .pfb (/usr/share/fonts/X11/Type1/c0648bt_.pfb), and Chrome's
++      // FreeType build cannot instantiate Type1 -- SkFontMgr_fontconfig returns nullptr, so
++      // the persona font measured ABSENT. MEASURED on the 150 Linux build, windows persona:
++      // all three rendered 888x83, byte-identical to the serif default, which is exactly the
++      // "this family does not exist" signature. The urw-base35 clones (URW Bookman, C059,
++      // P052, Z003) are the same trap -- also Type1. Noto Serif is TrueType, resolves
++      // (measured 1017x98), and is a wide old-style serif like Bookman/Century.
++      {"Bookman Old Style", "Noto Serif"}, {"Century Schoolbook", "Noto Serif"},
++      {"Century", "Noto Serif"}, {"Garamond", "DejaVu Serif"},
++      {"Goudy Old Style", "DejaVu Serif"}, {"Goudy Stout", "Anton"},
++      {"Bell MT", "DejaVu Serif"}, {"Calisto MT", "DejaVu Serif"},
++      {"Baskerville Old Face", "DejaVu Serif"}, {"Californian FB", "DejaVu Serif"},
++      {"Centaur", "DejaVu Serif"}, {"High Tower Text", "DejaVu Serif"},
++      {"Footlight MT Light", "DejaVu Serif"}, {"Modern No. 20", "DejaVu Serif"},
++      {"Perpetua", "DejaVu Serif"}, {"Perpetua Titling MT", "DejaVu Serif"},
++      {"Perpetua Titling MT Light", "DejaVu Serif"}, {"Lucida Bright", "DejaVu Serif"},
++      {"Lucida Fax", "DejaVu Serif"}, {"Bodoni MT", "DejaVu Serif"},
++      {"Bodoni MT Black", "DejaVu Serif"},
++      {"Bodoni MT Condensed", "DejaVu Serif Condensed"},
++      {"Bodoni MT Poster Compressed", "DejaVu Serif Condensed"},
++      {"Rockwell", "DejaVu Serif"}, {"Rockwell Condensed", "DejaVu Serif Condensed"},
++      {"Rockwell Extra Bold", "DejaVu Serif"},
++      {"Cooper Black", "DejaVu Serif"}, {"Elephant", "DejaVu Serif"},
++      {"Engravers MT", "DejaVu Serif"}, {"Castellar", "DejaVu Serif"},
++      {"Colonna MT", "DejaVu Serif"}, {"Felix Titling", "DejaVu Serif"},
++      {"Imprint MT Shadow", "DejaVu Serif"}, {"Copperplate Gothic", "DejaVu Serif"},
++      {"Copperplate Gothic Light", "DejaVu Serif"},
++      {"Bernard MT Condensed", "DejaVu Serif Condensed"},
++      {"Gloucester MT Extra Condensed", "DejaVu Serif Condensed"},
++      {"Old English Text MT", "DejaVu Serif"}, {"Wide Latin", "DejaVu Serif"},
++      {"Broadway", "DejaVu Serif"}, {"Onyx", "DejaVu Serif Condensed"},
++      {"Playbill", "DejaVu Serif Condensed"}, {"Stencil", "DejaVu Serif"},
++      {"Algerian", "DejaVu Serif"}, {"Harrington", "DejaVu Serif"},
++      {"Poor Richard", "DejaVu Serif"}, {"Showcard Gothic", "DejaVu Serif"},
++      {"Snap ITC", "DejaVu Serif"}, {"Ravie", "DejaVu Serif"},
++      {"Magneto", "DejaVu Serif"}, {"Niagara Solid", "DejaVu Serif Condensed"},
++      {"Niagara Engraved", "DejaVu Serif Condensed"},
++      // --- Windows script / handwriting (Comic Neue is the only cursive clone we ship) ---
++      {"Monotype Corsiva", "Comic Neue"}, {"Lucida Handwriting", "Comic Neue"},
++      {"Lucida Calligraphy", "Comic Neue"}, {"Brush Script MT", "Comic Neue"},
++      {"Freestyle Script", "Comic Neue"}, {"French Script MT", "Comic Neue"},
++      {"Kunstler Script", "Comic Neue"}, {"Palace Script MT", "Comic Neue"},
++      {"Edwardian Script ITC", "Comic Neue"}, {"Vladimir Script", "Comic Neue"},
++      {"Script MT Bold", "Comic Neue"}, {"Vivaldi", "Comic Neue"},
++      {"Rage Italic", "Comic Neue"}, {"Pristina", "Comic Neue"},
++      {"Parchment", "Comic Neue"}, {"Mistral", "Comic Neue"},
++      {"Informal Roman", "Comic Neue"}, {"Bradley Hand ITC", "Comic Neue"},
++      {"Viner Hand ITC", "Comic Neue"}, {"Blackadder ITC", "Comic Neue"},
++      {"Matura MT Script Capitals", "Comic Neue"}, {"Harlow Solid Italic", "Comic Neue"},
++      {"Segoe Print", "Comic Neue"}, {"Segoe Script", "Comic Neue"},
++      {"Ink Free", "Comic Neue"}, {"Gabriola", "Comic Neue"},
++      {"Curlz MT", "Comic Neue"}, {"Chiller", "Comic Neue"},
++      {"Jokerman", "Comic Neue"}, {"Juice ITC", "Comic Neue"},
++      {"Kristen ITC", "Comic Neue"}, {"Tempus Sans ITC", "Comic Neue"},
++      {"Forte", "Comic Neue"}, {"Gigi", "Comic Neue"},
++      {"Papyrus", "Comic Neue"}, {"Papyrus Condensed", "Comic Neue"},
++      // --- Windows monospace ---
++      {"Courier New", "Cousine"}, {"Courier", "Cousine"},
++      {"Consolas", "Inconsolata"}, {"Lucida Console", "Cousine"},
++      {"Lucida Sans Typewriter", "Cousine"},
++      {"Cascadia Code", "Cousine"}, {"Cascadia Mono", "Cousine"},
++      {"OCR A Extended", "Cousine"}, {"MS Serif", "Tinos"},
++      // --- Windows symbol / icon: clones with a matching (Latin-free) repertoire, so a width
++      // probe sees them exactly as it does on real Windows instead of seeing Arimo. ---
++      {"Symbol", "Noto Sans Symbols"}, {"Webdings", "Noto Sans Symbols2"},
++      {"Wingdings", "Noto Sans Symbols2"}, {"Wingdings 2", "Noto Sans Symbols2"},
++      {"Wingdings 3", "Noto Sans Symbols2"}, {"Marlett", "Noto Sans Symbols2"},
++      {"Segoe MDL2 Assets", "Noto Sans Symbols2"},
++      {"Segoe Fluent Icons", "Noto Sans Symbols2"},
++      {"HoloLens MDL2 Assets", "Noto Sans Symbols2"},
++      {"MS Reference Specialty", "Noto Sans Symbols2"},
++      {"Bookshelf Symbol 7", "Noto Sans Symbols2"},
++      {"MS Outlook", "Noto Sans Symbols2"}, {"MT Extra", "Noto Sans Math"},
++      {"Segoe UI Symbol", "Noto Sans Symbols"}, {"Segoe UI Emoji", "Noto Color Emoji"},
++      {"Segoe UI Historic", "Noto Sans Symbols2"},
++      // --- Windows CJK: the enumerated family must carry CJK glyphs or the fallback chain
++      // diverges from stock Chrome. WenQuanYi Zen Hei covers SC/TC/Hangul, IPA Gothic JP. ---
++      {"MS Gothic", "IPAGothic"}, {"MS PGothic", "IPAPGothic"},
++      {"MS UI Gothic", "IPAPGothic"}, {"\u30e1\u30a4\u30ea\u30aa", "IPAPGothic"},
++      {"Yu Gothic", "IPAGothic"}, {"Yu Gothic Light", "IPAGothic"},
++      {"Yu Gothic Medium", "IPAGothic"}, {"Yu Gothic UI", "IPAPGothic"},
++      {"Yu Gothic UI Light", "IPAPGothic"}, {"Yu Gothic UI Semibold", "IPAPGothic"},
++      {"Microsoft YaHei", "WenQuanYi Zen Hei"}, {"Microsoft YaHei Light", "WenQuanYi Zen Hei"},
++      {"Microsoft YaHei UI", "WenQuanYi Zen Hei"},
++      {"Microsoft YaHei UI Light", "WenQuanYi Zen Hei"},
++      {"Microsoft JhengHei", "WenQuanYi Zen Hei"},
++      {"Microsoft JhengHei Light", "WenQuanYi Zen Hei"},
++      {"Microsoft JhengHei UI", "WenQuanYi Zen Hei"},
++      {"Microsoft JhengHei UI Light", "WenQuanYi Zen Hei"},
++      {"SimSun", "WenQuanYi Zen Hei"}, {"NSimSun", "WenQuanYi Zen Hei Mono"},
++      {"SimSun-ExtB", "WenQuanYi Zen Hei"}, {"MingLiU-ExtB", "WenQuanYi Zen Hei"},
++      {"MingLiU_HKSCS-ExtB", "WenQuanYi Zen Hei"}, {"PMingLiU-ExtB", "WenQuanYi Zen Hei"},
++      {"Malgun Gothic", "WenQuanYi Zen Hei"},
++      // Localized family names DirectWrite also answers to (measured present under stock
++      // Chrome on a Windows host): SimSun, Microsoft YaHei, MS Gothic, MS PGothic.
++      {"\u5b8b\u4f53", "WenQuanYi Zen Hei"}, {"\u5fae\u8f6f\u96c5\u9ed1", "WenQuanYi Zen Hei"},
++      {"\uff2d\uff33 \u30b4\u30b7\u30c3\u30af", "IPAGothic"},
++      {"\uff2d\uff33 \uff30\u30b4\u30b7\u30c3\u30af", "IPAPGothic"},
++      // --- Windows complex-script UI fonts: these supply the glyph ranges a fallback probe
++      // exercises (U+20B9 rupee comes from the Nirmala UI class), so map by script. ---
++      {"Nirmala UI", "Noto Sans Devanagari"},
++      {"Leelawadee UI", "Noto Sans Thai"}, {"Leelawadee", "Noto Sans Thai"},
++      {"Myanmar Text", "Noto Sans Myanmar"}, {"Javanese Text", "Noto Sans Javanese"},
++      {"Mongolian Baiti", "Noto Sans Mongolian"},
++      {"Microsoft Himalaya", "Noto Serif Tibetan"},
++      {"Microsoft Uighur", "Noto Sans Arabic"},
++      {"Microsoft Tai Le", "Noto Sans Tai Le"},
++      {"Microsoft New Tai Lue", "Noto Sans New Tai Lue"},
++      {"Microsoft PhagsPa", "Noto Sans PhagsPa"},
++      {"Microsoft Yi Baiti", "Noto Sans Yi"},
++      {"MV Boli", "Noto Sans Thaana"}, {"Sylfaen", "Noto Sans Georgian"},
++      {"Sitka Text", "Noto Serif"}, {"Sitka Small", "Noto Serif"},
++      {"Sitka Display", "Noto Serif"}, {"Sitka Subheading", "Noto Serif"},
++      {"Sitka Heading", "Noto Serif"}, {"Sitka Banner", "Noto Serif"},
++  };
++  for (const Sub& sub : kSubs) {
++    if (base::EqualsCaseInsensitiveASCII(sub.persona_font, family))
++      return std::string(sub.clone);
++  }
++  // Any other persona font we lack an exact clone for: fall back to the sans clone so it is
++  // still PRESENT (better than an absent tell) with plausible sans metrics.
++  return std::string("Arimo");
++}
++
+ const FontPlatformData* FontCache::GetFontPlatformData(
+     const FontDescription& font_description,
+     const FontFaceCreationParams& creation_params,
+     AlternateFontName alternate_font_name) {
+   TRACE_EVENT0("fonts", "FontCache::GetFontPlatformData");
+ 
++  const auto* allowed = ExplicitLocalFontFamilies();
+ #if !BUILDFLAG(IS_MAC)
+   if (creation_params.CreationType() == FontFaceCreationType::kFamily &&
+-      creation_params.Family() == font_family_names::kSystemUi) {
++      creation_params.Family() == font_family_names::kSystemUi &&
++      !(allowed && alternate_font_name == AlternateFontName::kLocalUniqueFace)) {
+     return SystemFontPlatformData(font_description);
+   }
+ #endif
+ 
++  if (allowed) {
++    const auto* font = font_platform_data_cache_.GetOrCreateFontPlatformData(
++        this, font_description, creation_params, alternate_font_name);
++    // CSS local() names a face by full or PostScript name. The list contains
++    // families, so check the actual installed face returned by the platform.
++    if (font && alternate_font_name == AlternateFontName::kLocalUniqueFace &&
++        !IsAllowedInstalledFont(*allowed, *font)) {
++      return nullptr;
++    }
++    return font;
++  }
++
++  const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
++  // 字体指纹处理逻辑 - 不应用于最后手段字体
++  // ombra: an imported profile carries its donor machine's own font enumeration, and
++  // that is the whole point of importing one -- so --fingerprint-profile engages this path
++  // on its own. Fonts used to be gated on the --fingerprint SEED alone, so the SDK's
++  // flagship profile-only launch (deliberately seedless -- a seed next to a profile is the
++  // combination that fails strict scoring) applied every other profile field while leaving
++  // the host's real font list fully exposed. MEASURED on a Windows host with a profile
++  // claiming 293 fonts: no-persona 115, seed-only 62, profile-only 115 (byte-identical to
++  // host truth), profile+seed 104. A launch with NEITHER switch still takes the untouched
++  // host path below, exactly as before.
++  if ((command_line->HasSwitch(switches::kFingerprint) ||
++       command_line->HasSwitch(switches::kFingerprintProfile)) &&
++      creation_params.CreationType() == FontFaceCreationType::kFamily &&
++      alternate_font_name != AlternateFontName::kLastResort) {
++
++    const std::string requested_family = creation_params.Family().Utf8();
++
++    // 检测当前操作系统
++    const char* current_os =
++#if BUILDFLAG(IS_WIN)
++      "windows";
++#elif BUILDFLAG(IS_MAC)
++      "macos";
++#elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
++      "linux";
++#else
++      "linux";  // 默认
++#endif
++
++
++    // ombra: ONE case-insensitive parse of --fingerprint-platform via
++    // ungoogled::GetPersonaPlatform(). kUnset (switch absent, empty, or an
++    // unrecognized value) MUST fall back to the HOST os, exactly as the old
++    // .empty() check did -- an unflagged launch must keep host font behaviour.
++    const char* persona_platform_name =
++        ungoogled::PersonaPlatformName(ungoogled::GetPersonaPlatform());
++    std::string spoofed_platform = (persona_platform_name[0] == 0)
++                                       ? std::string(current_os)
++                                       : std::string(persona_platform_name);
++
++    std::vector<std::string> platform_fonts = GetPlatformFonts(spoofed_platform);
++    // ombra: an imported profile's detected-font list overrides the canonical
++    // platform set, so the page sees the donor machine's exact font enumeration.
++    const std::vector<std::string>& persona_fonts = ungoogled::CurrentPersona().fonts;
++    if (!persona_fonts.empty())
++      platform_fonts = persona_fonts;
++
++    if (spoofed_platform != current_os) {
++      // A CSS generic resolving to a host family (monospace -> Menlo on macOS) renders as on the host.
++      if (creation_params.Family().Impl() == g_generic_font_resolution) {
++        return font_platform_data_cache_.GetOrCreateFontPlatformData(
++            this, font_description, creation_params, alternate_font_name);
++      }
++      // Cross-OS persona: this host physically lacks the persona OS's fonts, so a requested
++      // persona font would otherwise render absent/mismatched. Render each persona font
++      // through a metric-compatible clone that IS installed here, so the family is present
++      // with the persona OS's advance widths (closes the render-vs-string font tell).
++      if (FontInListCaseInsensitive(platform_fonts, requested_family)) {
++        std::string substitute = MetricCompatibleSubstitute(requested_family, current_os);
++        if (substitute.empty() && spoofed_platform == "linux")
++          substitute = HostStandInForLinuxFont(requested_family);
++        if (!substitute.empty()) {
++          FontFaceCreationParams substitute_params(AtomicString(substitute.c_str()));
++          return font_platform_data_cache_.GetOrCreateFontPlatformData(
++              this, font_description, substitute_params, alternate_font_name);
++        }
++        return font_platform_data_cache_.GetOrCreateFontPlatformData(
++            this, font_description, creation_params, alternate_font_name);
++      }
++      // Mac-only members of the basic set: a Linux machine has neither, so a Linux persona does not.
++      if (spoofed_platform == "linux" &&
++          (base::EqualsCaseInsensitiveASCII(requested_family, "Helvetica Neue") ||
++           base::EqualsCaseInsensitiveASCII(requested_family, "BlinkMacSystemFont"))) {
++        return nullptr;
++      }
++      // Basic cross-platform families (Arial/Times/Courier/CSS generics) exist on every OS
++      // and resolve to the correct metric clone via fontconfig -- let them through.
++      if (IsBasicFont(requested_family)) {
++        return font_platform_data_cache_.GetOrCreateFontPlatformData(
++            this, font_description, creation_params, alternate_font_name);
++      }
++      // A host font outside the persona's set. Without an imported font list about half of them
++      // stay visible, chosen per family by the session seed: hiding every host font left a
++      // sparse set iphey flags ("inconsistent browser fingerprint (butterfly)"), and showing them
++      // all, as CloakBrowser does, gives every profile on the machine one font list. Per family,
++      // not per site (one machine has one font set), and deterministic -- the old probabilistic
++      // 95% hide was itself a cross-event inconsistency tell. An imported list stays exact.
++      // A Linux persona has its own families present (HostStandInForLinuxFont), so it keeps
++      // none of the host's, as Kameleo and CloakBrowser show it.
++      if (persona_fonts.empty() && spoofed_platform != "linux" &&
++          (ungoogled::GetFarbleSeed64("font:" + base::ToLowerASCII(requested_family)) & 1)) {
++        return font_platform_data_cache_.GetOrCreateFontPlatformData(
++            this, font_description, creation_params, alternate_font_name);
++      }
++      return nullptr;
++    } else {
++      // Same-OS persona: basic fonts pass through; everything else must be in the canonical
++      // platform set or it is reported absent, so the host's real (possibly unusual) font
++      // list never leaks.
++      if (IsBasicFont(requested_family)) {
++        return font_platform_data_cache_.GetOrCreateFontPlatformData(
++            this, font_description, creation_params, alternate_font_name);
++      }
++      if (!FontInListCaseInsensitive(platform_fonts, requested_family)) {
++        return nullptr;
++      }
++    }
++  }
++
++
+   return font_platform_data_cache_.GetOrCreateFontPlatformData(
+       this, font_description, creation_params, alternate_font_name);
+ }
+@@ -199,10 +909,15 @@
+ bool FontCache::IsPlatformFamilyMatchAvailable(
+     const FontDescription& font_description,
+     const AtomicString& family) {
+-  return GetFontPlatformData(
++  const auto* allowed = ExplicitLocalFontFamilies();
++  if (allowed && !FontInListCaseInsensitive(*allowed, family.Utf8())) {
++    return false;
++  }
++  const auto* font = GetFontPlatformData(
+       font_description,
+       FontFaceCreationParams(AdjustFamilyNameToAvoidUnsupportedFonts(family)),
+       AlternateFontName::kNoAlternate);
++  return font && (!allowed || IsAllowedInstalledFont(*allowed, *font));
+ }
+ 
+ bool FontCache::IsPlatformFontUniqueNameMatchAvailable(
+--- a/third_party/blink/renderer/platform/fonts/font_selector.cc
++++ b/third_party/blink/renderer/platform/fonts/font_selector.cc
+@@ -17,6 +17,10 @@
+ 
+ namespace blink {
+ 
++// ombra: defined in font_cache.cc -- remembers the host family a CSS generic resolved to, so a
++// cross-OS persona can hide that family when a page names it and still render the generic.
++AtomicString NoteGenericFontResolution(AtomicString family);
++
+ AtomicString FontSelector::FamilyNameFromSettings(
+     const GenericFontFamilySettings& settings,
+     const FontDescription& font_description,
+@@ -29,7 +33,7 @@
+       font_description.GenericFamily() != FontDescription::kWebkitBodyFamily &&
+       !generic_family.FamilyIsGeneric() &&
+       generic_family_name != font_family_names::kWebkitStandard)
+-    return g_empty_atom;
++    return NoteGenericFontResolution(g_empty_atom);
+ 
+   if (IsWebkitBodyFamily(font_description)) {
+     // TODO(yosin): We should make |use_counter| available for font threads.
+@@ -44,7 +48,7 @@
+     // -webkit-standard is set internally only with a kGenericFamily type in
+     // FontFallbackList::GetFontData. So that non-generic -webkit-standard has
+     // been specified on the page. Don't treat it as <generic-family> keyword.
+-    return g_empty_atom;
++    return NoteGenericFontResolution(g_empty_atom);
+   }
+ #if BUILDFLAG(IS_ANDROID)
+   // Noto Sans Math provides mathematical glyphs on Android but it does not
+@@ -72,24 +76,32 @@
+   UScriptCode script = font_description.GetScriptForFont();
+   if (font_description.GenericFamily() == FontDescription::kStandardFamily ||
+       font_description.GenericFamily() == FontDescription::kWebkitBodyFamily)
+-    return settings.Get(GenericFontFamily::kStandard, script);
++    return NoteGenericFontResolution(
++        settings.Get(GenericFontFamily::kStandard, script));
+   if (generic_family_name == font_family_names::kSerif)
+-    return settings.Get(GenericFontFamily::kSerif, script);
++    return NoteGenericFontResolution(
++        settings.Get(GenericFontFamily::kSerif, script));
+   if (generic_family_name == font_family_names::kSansSerif)
+-    return settings.Get(GenericFontFamily::kSansSerif, script);
++    return NoteGenericFontResolution(
++        settings.Get(GenericFontFamily::kSansSerif, script));
+   if (generic_family_name == font_family_names::kCursive)
+-    return settings.Get(GenericFontFamily::kCursive, script);
++    return NoteGenericFontResolution(
++        settings.Get(GenericFontFamily::kCursive, script));
+   if (generic_family_name == font_family_names::kFantasy)
+-    return settings.Get(GenericFontFamily::kFantasy, script);
++    return NoteGenericFontResolution(
++        settings.Get(GenericFontFamily::kFantasy, script));
+   if (generic_family_name == font_family_names::kMonospace)
+-    return settings.Get(GenericFontFamily::kFixed, script);
++    return NoteGenericFontResolution(
++        settings.Get(GenericFontFamily::kFixed, script));
+   if (generic_family_name == font_family_names::kWebkitStandard)
+-    return settings.Get(GenericFontFamily::kStandard, script);
++    return NoteGenericFontResolution(
++        settings.Get(GenericFontFamily::kStandard, script));
+   if (generic_family_name == font_family_names::kMath) {
+-    return settings.Get(GenericFontFamily::kMath, script);
++    return NoteGenericFontResolution(
++        settings.Get(GenericFontFamily::kMath, script));
+   }
+ #endif  // BUILDFLAG(IS_ANDROID)
+-  return g_empty_atom;
++  return NoteGenericFontResolution(g_empty_atom);
+ }
+ 
+ // static
+--- a/components/ungoogled/persona_profile.h
++++ b/components/ungoogled/persona_profile.h
+@@ -157,6 +157,8 @@
+   // measureText font enumeration: the family names reported present. Default-
+   // empty (the canonical platform set is used); an imported profile fills it.
+   std::vector<std::string> fonts;
++  // An explicit empty list withholds every family from Local Font Access.
++  bool has_explicit_font_list = false;
+ 
+   // ---- WebGL full getParameter table (driver/GPU-dependent; defaults are
+   // common Intel-class desktop values; overridable from an imported profile) ----
+--- a/components/ungoogled/persona_profile.cc
++++ b/components/ungoogled/persona_profile.cc
+@@ -292,6 +292,7 @@
+   }
+   if (const base::DictValue* fonts = d.FindDict("fonts")) {
+     if (const base::ListValue* detected = fonts->FindList("detected")) {
++      p->has_explicit_font_list = true;
+       if (!detected->empty()) {
+         p->fonts.clear();
+         for (const base::Value& item : *detected) {
+--- a/content/browser/font_access/font_enumeration_cache.cc
++++ b/content/browser/font_access/font_enumeration_cache.cc
+@@ -10,17 +10,20 @@
+ #include <string>
+ #include <utility>
+ 
++#include "base/containers/flat_set.h"
+ #include "base/i18n/icubridge/default_icu_locale.h"
+ #include "base/i18n/language_tag.h"
+ #include "base/i18n/rtl.h"
+ #include "base/memory/read_only_shared_memory_region.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/sequence_checker.h"
++#include "base/strings/string_util.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "base/task/task_traits.h"
+ #include "base/task/thread_pool.h"
+ #include "base/threading/sequence_bound.h"
+ #include "base/types/pass_key.h"
++#include "components/ungoogled/persona_profile.h"
+ #include "content/browser/font_access/font_enumeration_data_source.h"
+ #include "third_party/blink/public/common/font_access/font_enumeration_table.pb.h"
+ #include "third_party/blink/public/mojom/font_access/font_access.mojom.h"
+@@ -87,6 +90,24 @@
+     return;
+   }
+ 
++  const auto& profile = ungoogled::CurrentPersona();
++  if (profile.has_explicit_font_list) {
++    const auto allowed = base::MakeFlatSet<std::string>(
++        profile.fonts, {},
++        [](const std::string& family) { return base::ToLowerASCII(family); });
++    auto* fonts = table.mutable_fonts();
++    const auto excluded = std::remove_if(
++        fonts->begin(), fonts->end(), [&allowed](const auto& font) {
++          return !allowed.contains(base::ToLowerASCII(font.family()));
++        });
++    fonts->erase(excluded, fonts->end());
++    if (fonts->empty()) {
++      // An empty table serializes to zero bytes and cannot back a memory region.
++      data_.status = blink::mojom::FontEnumerationStatus::kEmpty;
++      return;
++    }
++  }
++
+   // Postscript names, according to spec, are expected to be encoded in a subset
+   // of ASCII. See:
+   // https://docs.microsoft.com/en-us/typography/opentype/spec/name This is why
+--- a/third_party/blink/public/mojom/font_access/font_access.mojom
++++ b/third_party/blink/public/mojom/font_access/font_access.mojom
+@@ -19,6 +19,8 @@
+   kNotVisible,
+   // The site doesn't have permission for the requested operation.
+   kPermissionDenied,
++  // The enumeration succeeded with no fonts to share.
++  kEmpty,
+ };
+ 
+ // Bag of data representing a font, used to pass structured data from
+--- a/third_party/blink/renderer/modules/font_access/font_access.cc
++++ b/third_party/blink/renderer/modules/font_access/font_access.cc
+@@ -5,6 +5,7 @@
+ #include "third_party/blink/renderer/modules/font_access/font_access.h"
+ 
+ #include <algorithm>
++#include <map>
+ 
+ #include "base/feature_list.h"
+ #include "base/numerics/safe_conversions.h"
+@@ -22,6 +23,8 @@
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/modules/font_access/font_metadata.h"
+ #include "third_party/blink/renderer/platform/bindings/script_state.h"
++#include "third_party/blink/renderer/platform/fonts/css_local_font_policy.h"
++#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+ 
+ namespace blink {
+ 
+@@ -119,8 +122,8 @@
+   if (RejectPromiseIfNecessary(status, resolver))
+     return;
+ 
+-  // Return an empty font list if user has denied the permission request.
+-  if (status == FontEnumerationStatus::kPermissionDenied) {
++  if (status == FontEnumerationStatus::kPermissionDenied ||
++      status == FontEnumerationStatus::kEmpty) {
+     HeapVector<Member<FontMetadata>> entries;
+     resolver->Resolve(std::move(entries));
+     return;
+@@ -152,6 +155,8 @@
+   table.ParseFromString(base::as_string_view(mapped_mem));
+ 
+   HeapVector<Member<FontMetadata>> entries;
++  const bool check_families = ShouldCheckNamedFamiliesForFontMetadata();
++  std::map<std::string, bool> visible_families;
+   for (const auto& element : table.fonts()) {
+     // If the optional postscript name filter is set in QueryOptions,
+     // only allow items that match.
+@@ -160,6 +165,16 @@
+       continue;
+     }
+ 
++    if (check_families) {
++      auto [family, inserted] = visible_families.try_emplace(element.family());
++      if (inserted) {
++        family->second = CanAccessInstalledFontFamilyByName(
++            AtomicString::FromUtf8(element.family()));
++      }
++      if (!family->second) {
++        continue;
++      }
++    }
+     auto entry = FontEnumerationEntry{
+         .postscript_name = String::FromUtf8(element.postscript_name()),
+         .full_name = String::FromUtf8(element.full_name()),
+@@ -176,6 +191,7 @@
+                                           ScriptPromiseResolverBase* resolver) {
+   switch (status) {
+     case FontEnumerationStatus::kOk:
++    case FontEnumerationStatus::kEmpty:
+     case FontEnumerationStatus::kPermissionDenied:
+       break;
+     case FontEnumerationStatus::kUnimplemented:
+--- a/third_party/blink/renderer/modules/font_access/font_metadata.cc
++++ b/third_party/blink/renderer/modules/font_access/font_metadata.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "third_party/blink/renderer/modules/font_access/font_metadata.h"
+ 
++#include <array>
+ #include <memory>
+ #include <utility>
+ 
+@@ -13,6 +14,7 @@
+ #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
+ #include "third_party/blink/renderer/core/fileapi/blob.h"
+ #include "third_party/blink/renderer/platform/bindings/script_state.h"
++#include "third_party/blink/renderer/platform/fonts/css_local_font_policy.h"
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
+ #include "third_party/blink/renderer/platform/fonts/font_global_context.h"
+ #include "third_party/blink/renderer/platform/fonts/font_unique_name_lookup.h"
+@@ -53,14 +55,15 @@
+       ->GetTaskRunner(TaskType::kFontLoading)
+       ->PostTask(FROM_HERE,
+                  BindOnce(&FontMetadata::BlobImpl, WrapPersistent(resolver),
+-                          postscript_name_));
++                          postscript_name_, family_));
+ 
+   return promise;
+ }
+ 
+ // static
+ void FontMetadata::BlobImpl(ScriptPromiseResolver<Blob>* resolver,
+-                            const String& postscript_name) {
++                            const String& postscript_name,
++                            const String& family) {
+   if (!resolver->GetScriptState()->ContextIsValid())
+     return;
+ 
+@@ -70,6 +73,11 @@
+   const SimpleFontData* font_data =
+       FontCache::Get().GetFontData(description, AtomicString(postscript_name),
+                                    AlternateFontName::kLocalUniqueFace);
++  const bool retry_by_family = !font_data;
++  if (retry_by_family) {
++    font_data = GetInstalledFaceForFontMetadata(AtomicString(family),
++                                                AtomicString(postscript_name));
++  }
+   if (!font_data) {
+     ScriptState::Scope scope(resolver->GetScriptState());
+     resolver->Reject(V8ThrowException::CreateTypeError(
+@@ -86,6 +94,16 @@
+   int ttc_index = 0;
+   std::unique_ptr<SkStreamAsset> stream = typeface->openStream(&ttc_index);
+ 
++  if (retry_by_family && stream) {
++    // A collection stream may contain other installed families. This grant
++    // only recovered the single face identified by the enumeration entry.
++    std::array<char, 4> tag;
++    if (ttc_index != 0 || stream->peek(tag.data(), tag.size()) != tag.size() ||
++        tag == std::array{'t', 't', 'c', 'f'}) {
++      stream.reset();
++    }
++  }
++
+   if (!(stream && stream->getMemoryBase())) {
+     // TODO(https://crbug.com/1086840): openStream rarely fails, but it happens
+     // sometimes. A potential remediation is to synthesize a font from tables
+--- a/third_party/blink/renderer/modules/font_access/font_metadata.h
++++ b/third_party/blink/renderer/modules/font_access/font_metadata.h
+@@ -58,7 +58,8 @@
+ 
+  private:
+   static void BlobImpl(ScriptPromiseResolver<Blob>* resolver,
+-                       const String& postscript_name);
++                       const String& postscript_name,
++                       const String& family);
+   String postscript_name_;
+   String full_name_;
+   String family_;
+--- a/third_party/blink/renderer/platform/BUILD.gn
++++ b/third_party/blink/renderer/platform/BUILD.gn
+@@ -709,6 +709,7 @@
+     "fonts/bitmap_glyphs_block_list.h",
+     "fonts/canvas_rotation_in_vertical.h",
+     "fonts/character_range.h",
++    "fonts/css_local_font_policy.h",
+     "fonts/custom_font_data.h",
+     "fonts/font.cc",
+     "fonts/font.h",
+--- /dev/null
++++ b/third_party/blink/renderer/platform/fonts/css_local_font_policy.h
+@@ -0,0 +1,34 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_CSS_LOCAL_FONT_POLICY_H_
++#define THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_CSS_LOCAL_FONT_POLICY_H_
++
++#include "third_party/blink/renderer/platform/platform_export.h"
++#include "third_party/blink/renderer/platform/wtf/forward.h"
++
++namespace blink {
++
++class FontDescription;
++class FontFamily;
++class SimpleFontData;
++
++// The CSS family retains the distinction between an authored name and a
++// generic keyword whose platform family comes from the browser's settings.
++PLATFORM_EXPORT const SimpleFontData* GetFontDataForCssFamily(
++    const FontDescription& description,
++    const FontFamily& css_family,
++    const AtomicString& platform_family);
++
++// Explicit lists are already applied to the installed inventory by the browser.
++PLATFORM_EXPORT bool ShouldCheckNamedFamiliesForFontMetadata();
++PLATFORM_EXPORT bool CanAccessInstalledFontFamilyByName(
++    const AtomicString& family);
++PLATFORM_EXPORT const SimpleFontData* GetInstalledFaceForFontMetadata(
++    const AtomicString& family,
++    const AtomicString& postscript_name);
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_PLATFORM_FONTS_CSS_LOCAL_FONT_POLICY_H_
+--- a/third_party/blink/renderer/platform/fonts/font_fallback_list.cc
++++ b/third_party/blink/renderer/platform/fonts/font_fallback_list.cc
+@@ -31,6 +31,7 @@
+ #include "base/timer/elapsed_timer.h"
+ #include "third_party/blink/renderer/platform/font_family_names.h"
+ #include "third_party/blink/renderer/platform/fonts/alternate_font_family.h"
++#include "third_party/blink/renderer/platform/fonts/css_local_font_policy.h"
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
+ #include "third_party/blink/renderer/platform/fonts/font_cache_key.h"
+ #include "third_party/blink/renderer/platform/fonts/font_description.h"
+@@ -155,8 +156,8 @@
+     if (!font_selector_) {
+       // Don't query system fonts for empty font family name.
+       if (!curr_family->FamilyName().empty()) {
+-        if (auto* result = FontCache::Get().GetFontData(
+-                font_description, curr_family->FamilyName())) {
++        if (auto* result = GetFontDataForCssFamily(
++                font_description, *curr_family, curr_family->FamilyName())) {
+           return result;
+         }
+       }
+@@ -167,8 +168,8 @@
+         font_selector_->GetFontData(font_description, *curr_family);
+     // Don't query system fonts for empty font family name.
+     if (!result && !curr_family->FamilyName().empty()) {
+-      result = FontCache::Get().GetFontData(font_description,
+-                                            curr_family->FamilyName());
++      result = GetFontDataForCssFamily(font_description, *curr_family,
++                                       curr_family->FamilyName());
+     }
+     if (result) {
+       return result;
+--- a/third_party/blink/renderer/core/css/css_font_selector.cc
++++ b/third_party/blink/renderer/core/css/css_font_selector.cc
+@@ -39,6 +39,7 @@
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
++#include "third_party/blink/renderer/platform/fonts/css_local_font_policy.h"
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
+ #include "third_party/blink/renderer/platform/fonts/font_selector_client.h"
+ #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+@@ -252,8 +253,8 @@
+     return nullptr;
+   }
+ 
+-  const SimpleFontData* font_data =
+-      FontCache::Get().GetFontData(request_description, settings_family_name);
++  const SimpleFontData* font_data = GetFontDataForCssFamily(
++      request_description, font_family, settings_family_name);
+   if (font_data && request_description.HasSizeAdjust()) {
+     DCHECK(RuntimeEnabledFeatures::CSSFontSizeAdjustEnabled());
+     if (auto adjusted_size =
+@@ -261,8 +262,8 @@
+                 font_data, request_description)) {
+       FontDescription size_adjusted_description(request_description);
+       size_adjusted_description.SetAdjustedSize(adjusted_size.value());
+-      font_data = FontCache::Get().GetFontData(size_adjusted_description,
+-                                               settings_family_name);
++      font_data = GetFontDataForCssFamily(size_adjusted_description,
++                                          font_family, settings_family_name);
+     }
+   }
+ 
+--- a/third_party/blink/renderer/core/css/offscreen_font_selector.cc
++++ b/third_party/blink/renderer/core/css/offscreen_font_selector.cc
+@@ -6,6 +6,7 @@
+ 
+ #include "build/build_config.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
++#include "third_party/blink/renderer/platform/fonts/css_local_font_policy.h"
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
+ #include "third_party/blink/renderer/platform/fonts/font_selector_client.h"
+ 
+@@ -52,7 +53,7 @@
+     return nullptr;
+   }
+ 
+-  return FontCache::Get().GetFontData(font_description, settings_family_name);
++  return GetFontDataForCssFamily(font_description, font_family, settings_family_name);
+ }
+ 
+ void OffscreenFontSelector::Trace(Visitor* visitor) const {

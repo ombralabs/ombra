@@ -70,6 +70,8 @@ Gemfile.lock
 
 # Rust
 Cargo.lock
+!cursory-rs/Cargo.lock
+!patch/crates/*/Cargo.lock
 target/
 
 # Generated reports and local runs

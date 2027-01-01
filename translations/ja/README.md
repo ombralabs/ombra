@@ -948,7 +948,7 @@ for _ in range(15):
 
 ### Ombra は無料ですか？ライセンスキーは必要ですか？
 
-このリポジトリ内の SDK ソースコードは Apache License 2.0 のオープンソースです。現行エンジンビルドおよびローカルの Ombra Desktop プロファイルマネージャーは無料で自律動作し、アカウント、ライセンスキー、ハードウェア ID、プロファイル数制限はありません。`license_key` と `OMBRA_LICENSE_KEY` は旧ライセンスビルドでのみ必要です。
+はい。Ombra（SDK（`sdks/`）、サンプル、ドキュメント、ツール、およびコンパイル済み Ombra Chromium エンジンビルドを含む）は [GNU Affero General Public License v3.0 only](../../LICENSE)（`AGPL-3.0-only`）のオープンソースであり、アカウント、ライセンスキー、ハードウェア ID、セッション数やプロファイル数の制限はありません。AGPL-3.0 のコピーレフト義務なしでプロプライエタリ製品、クローズドソース SaaS、または商用再配布を行う場合は、Ombra Labs（`admin@ombrabrowser.dev`）から別途 [商用ライセンス](../../COMMERCIAL-LICENSE.md) を取得できます。Ombra Desktop は [`ombralabs/manager`](https://github.com/ombralabs/manager) にて `GPL-3.0-only` でオープンソース公開されています。`license_key` と `OMBRA_LICENSE_KEY` は旧ライセンスビルドでのみ必要です。
 
 ### SDK を使うのに Ombra Desktop のインストールは必要ですか？
 
@@ -984,7 +984,13 @@ Ombra は、認可された自動化、QA テスト、監視、調査研究、�
 
 ## ライセンス
 
-このリポジトリ内の SDK ソースコードは [Apache License 2.0](../../LICENSE) の下でライセンスされています。Ombra Desktop は [`ombralabs/manager`](https://github.com/ombralabs/manager) で `GPL-3.0-only` の下に別途開発されています。Apache License 2.0 は Ombra の商標および Ombra Chromium エンジンに対する権利を付与するものではありません。商標およびサードパーティの条件については [NOTICE](../../NOTICE) を参照してください。
+Ombra はデュアルライセンスを採用しています：
+
+- **オープンソース（`AGPL-3.0-only`）**：SDK（`sdks/`）、サンプル、ドキュメント、ツール、およびコンパイル済み Ombra Chromium エンジンビルドは [GNU Affero General Public License v3.0 only](../../LICENSE)（`AGPL-3.0-only`）の下でライセンスされています。
+- **商用ライセンス**：AGPL-3.0 のコピーレフト義務なしでプロプライエタリ製品、クローズドソース SaaS/API、または OEM 組み込みを行う場合は、Ombra Labs（`admin@ombrabrowser.dev`）から別途商用ライセンスを取得してください（[COMMERCIAL-LICENSE.md](../../COMMERCIAL-LICENSE.md) を参照）。
+- **Ombra Desktop**：[`ombralabs/manager`](https://github.com/ombralabs/manager) にて GNU General Public License v3.0 only（`GPL-3.0-only`）の下で別途開発されています。
+
+商標およびサードパーティの条件については [NOTICE](../../NOTICE) を、コントリビューター契約については [CLA.md](../../CLA.md) を参照してください。
 
 ## リンク
 

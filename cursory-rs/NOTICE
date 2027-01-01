@@ -1,0 +1,65 @@
+cursory-rs
+==========
+
+A Rust port of Cursory (https://github.com/Vinyzu/cursory), by way of its
+TypeScript port cursory-js (https://github.com/JWriter20/cursory-js).
+
+Original work © Vinyzu, licensed under the GNU Lesser General Public License v3.0
+or later (Cursory is retroactively dual-licensed LGPLv3-or-later / GPLv3-or-later;
+this port is distributed under LGPLv3-or-later). cursory-js © Jake Writer, likewise
+under LGPLv3-or-later. This port is a reimplementation of the same algorithms in
+Rust. Apart from two files, no Python or TypeScript source is redistributed:
+tests/fixtures/parity.json is cursory-js's test/fixtures/parity.json, unchanged, and
+scripts/generate_fixtures.py is adapted from cursory-js's
+scripts/generate-parity-fixtures.py; both stay under LGPL-3.0-or-later. LICENSE is
+the LGPL-3.0, COPYING the GPL-3.0 it supplements.
+
+Bundled data
+------------
+
+data/trajectories.json.gz is the recorded-trajectory database from Cursory 2.0.1,
+redistributed byte for byte under the same licence (see UPSTREAM for its hash).
+The recordings behind it are credited by the original author to:
+
+  - Margit Antal, Norbert Fejer and Krisztian Buza, for SapiMouse
+    (https://ieeexplore.ieee.org/document/9465583)
+  - MIMIC-LOGICS, for Mouse-Synthesizer
+    (https://github.com/MIMIC-LOGICS/Mouse-Synthesizer)
+
+Derived from numpy
+------------------
+
+To reproduce the original's output for a given seed, this port reimplements the
+parts of numpy that Cursory's results depend on: the PCG64 bit generator and
+SeedSequence, the ziggurat normal sampler and its constant tables
+(src/ziggurat_tables.rs, copied from numpy v2.3.5
+numpy/random/src/distributions/ziggurat_constants.h), Lemire's bounded-integer
+method, weighted choice and pairwise summation. © 2005-2025 NumPy Developers,
+BSD-3-Clause. numpy's random module is additionally © 2019 Kevin Sheppard,
+dual-licensed under the NCSA and BSD-3-Clause licences. numpy's PCG64 is
+© 2014 Melissa O'Neill and © 2015 Robert Kern, MIT licensed.
+
+The licence texts that must accompany these copies and derivations are in
+LICENSES/, copied unchanged from the numpy v2.3.5 tag:
+
+  - LICENSES/numpy-LICENSE.txt (LICENSE.txt): BSD-3-Clause, © 2005-2025 NumPy
+    Developers. Covers numpy as a whole, so the algorithms reimplemented here and
+    the tables in src/ziggurat_tables.rs.
+  - LICENSES/numpy-random-LICENSE.md (numpy/random/LICENSE.md): the random module
+    (Generator, SeedSequence, bounded integers, the ziggurat sampler) is also
+    © 2019 Kevin Sheppard, dual-licensed NCSA and BSD-3-Clause.
+  - LICENSES/numpy-distributions-LICENSE.md
+    (numpy/random/src/distributions/LICENSE.md): the licence numpy keeps beside
+    ziggurat_constants.h: NumPy's BSD-3-Clause and the MIT licence of Julia
+    (© 2009-2019 Jeff Bezanson, Stefan Karpinski, Viral B. Shah and other
+    contributors), from which numpy's ziggurat methods were derived.
+  - LICENSES/pcg64-LICENSE.md (numpy/random/src/pcg64/LICENSE.md): PCG64, MIT,
+    © 2014 Melissa O'Neill; numpy's pcg64.h also carries © 2015 Robert Kern.
+
+Derived from CPython
+--------------------
+
+numeric::hypot follows CPython's math.hypot (vector_norm in Modules/mathmodule.c),
+© Python Software Foundation, PSF License v2. The licence text is
+LICENSES/cpython-LICENSE.txt, copied unchanged from the CPython v3.11.8 tag
+(LICENSE).

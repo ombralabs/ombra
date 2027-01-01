@@ -1,0 +1,58 @@
+# Ombra — Chromium 159, Windows x64 cross build on Linux.
+# Disable enable_ombra_humanize_debug for release builds.
+
+# --- De-Google (from ungoogled-chromium's flags.gn; kept explicit so this file is self-contained) ---
+clang_use_chrome_plugins = false
+disable_fieldtrial_testing_config = true
+enable_hangout_services_extension = false
+# WebRTC candidates are controlled by 100-webrtc-leak.
+enable_mdns = true
+enable_remoting = false
+enable_reporting = false
+enable_service_discovery = false
+# Widevine EME *plumbing* only — Ombra does NOT bundle Google's proprietary CDM blob. This makes
+# requestMediaKeySystemAccess('com.widevine.alpha') resolvable instead of a no-Widevine tell.
+enable_widevine = true
+exclude_unwind_tables = true
+google_api_key = ""
+google_default_client_id = ""
+google_default_client_secret = ""
+safe_browsing_mode = 0
+use_official_google_api_keys = false
+use_unofficial_version_number = false
+
+# --- Target + toolchain ---
+target_os = "win"
+target_cpu = "x64"
+is_clang = true
+clang_base_path = "//third_party/llvm-build/Release+Asserts"
+rust_sysroot_absolute = ""            # build rust std from source (no prebuilt absolute sysroot)
+
+# --- Release configuration ---
+is_debug = false
+is_official_build = false
+is_component_build = false            # single, shippable binary
+symbol_level = 0
+blink_symbol_level = 0
+chrome_pgo_phase = 0                  # no downloaded PGO profiles
+use_remoteexec = false
+use_mold = false                      # mold (default for non-official Linux links, the host tools included) is a CIPD
+                                      # download the tarball lacks; lld from the clang package links instead
+enable_precompiled_headers = false    # on by default when not official; clang-cl's /Yc beside Chromium's -fmodule-name
+                                      # fails ("missing 'export module' declaration"); ungoogled-windows builds official
+
+# --- Media / codecs (match a normal desktop browser) ---
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+
+# --- Cross-build hygiene ---
+dawn_use_built_dxc = false
+treat_warnings_as_errors = false
+fatal_linker_warnings = false
+v8_drumbrake_bounds_checks = true
+dcheck_always_on = false   # upstream DCHECKs can crash the tab under CDP on edge inputs
+# Humanized input: --fingerprint-humanize-debug writes JSON lines for diagnostics (patch 135);
+# set to false for release builds.
+enable_ombra_humanize_debug = true
+# chrome://credits with the bundled libraries (spec 4.3): the credits page is generated in official builds only by default.
+generate_about_credits = true

@@ -38,6 +38,38 @@ jobs:
       - name: Run checker unit tests
         run: python -m unittest discover -s tools -p "test_*.py" -v
 
+  patches:
+    name: Chromium patches, tooling, and Rust crates
+    if: ${{ github.repository_visibility == 'public' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Verify patch series and marker manifest (Layer 0)
+        run: python patch/scripts/verify_patches.py
+
+      - name: Run patch tooling unit tests
+        run: |
+          python -m unittest discover -s patch/scripts/linux/tests -p "test_*.py" -v
+          python -m unittest discover -s patch/scripts/mac/tests -p "test_*.py" -v
+
+      - name: Test cursory-rs
+        working-directory: cursory-rs
+        run: cargo test --locked --release
+
+      - name: Test ombra-humanize
+        working-directory: patch/crates/ombra-humanize
+        run: cargo test --locked --release
+
+      - name: Test ombra-captcha
+        working-directory: patch/crates/ombra-captcha
+        run: cargo test --locked --release
+
   checks:
     name: Fingerprint benchmark and probe self-tests
     if: ${{ github.repository_visibility == 'public' }}

@@ -1,0 +1,20 @@
+[package]
+name = "ombra-humanize"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+license = "AGPL-3.0-only"
+publish = false
+description = "Persona and input planners behind Ombra's humanized CDP input"
+
+# Only crates that Chromium vendors in //third_party/rust, so GN can build this crate directly.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# The scroll table of each OS ships inside the crate as JSON (data/).
+serde_json = "1"
+
+# Integration tests only (tests/): the browser build never sees these. cursory-rs is LGPL-3.0-or-later
+# and is loaded by the browser at run time; tests call it through the same C ABI.
+[dev-dependencies]
+cursory = { path = "../../../cursory-rs" }
+serde_json = { version = "1", features = ["float_roundtrip"] }

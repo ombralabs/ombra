@@ -1,0 +1,55 @@
+ombra: --fingerprint-locale as the manager-facing name of --accept-lang
+
+The profile manager speaks CloakBrowser's switch names: --fingerprint-timezone (the literal lives
+in 000) and --fingerprint-locale. The latter is aliased onto stock --accept-lang in
+ChromeMainDelegate::BasicStartupComplete, the earliest callback, so the language prefs (Accept-Language
+header, navigator.languages) and 092's ICU locale all read one value. An explicit --accept-lang wins.
+As CloakBrowser does, a regional tag brings its base language when the list lacks it
+("en-US" -> "en-US,en"; "de-DE,de" stays as given), so one tag from the manager yields Chrome's usual pair.
+
+--- a/chrome/app/chrome_main_delegate.cc
++++ b/chrome/app/chrome_main_delegate.cc
+@@ -33,6 +33,7 @@
+ #include "base/process/process_handle.h"
+ #include "base/profiler/thread_group_profiler.h"
+ #include "base/rand_util.h"
++#include "base/strings/string_split.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/sys_string_conversions.h"
+ #include "base/strings/utf_string_conversions.h"
+@@ -1232,6 +1233,35 @@
+ #if !defined(BUILDING_CHROME_RENDERER)
+   const bool is_browser = !command_line.HasSwitch(switches::kProcessType);
+
++  // ombra: --fingerprint-locale=<Accept-Language list> is the manager-facing name (the one
++  // CloakBrowser uses) for stock --accept-lang, which sets the language prefs behind the
++  // Accept-Language header and navigator.languages and, through 092, the renderers' ICU locale.
++  // Aliased in this earliest callback so every later reader of --accept-lang sees it; an explicit
++  // --accept-lang wins. As in CloakBrowser (and Chrome's own locale pairs), a regional tag brings
++  // its base language along when the list does not already carry it: "en-US" -> "en-US,en".
++  if (command_line.HasSwitch("fingerprint-locale") &&
++      !command_line.HasSwitch(switches::kAcceptLang)) {
++    std::vector<std::string> tags = base::SplitString(
++        command_line.GetSwitchValueASCII("fingerprint-locale"), ",",
++        base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
++    std::vector<std::string> expanded;
++    const auto has = [](const std::vector<std::string>& v, const std::string& x) {
++      return std::ranges::find(v, x) != v.end();
++    };
++    for (const std::string& tag : tags) {
++      if (!has(expanded, tag))
++        expanded.push_back(tag);
++      const size_t dash = tag.find('-');
++      if (dash == std::string::npos)
++        continue;
++      const std::string base_lang = tag.substr(0, dash);
++      if (!has(tags, base_lang) && !has(expanded, base_lang))
++        expanded.push_back(base_lang);
++    }
++    base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
++        switches::kAcceptLang, base::JoinString(expanded, ","));
++  }
++
+   // ombra: the in-browser AI agent (--agent-llm-url) drives Chrome's Actor framework, which
+   // is gated behind features::kGlicActor -- left off at runtime by this build's variations config.
+   // When the agent is configured, auto-enable the feature (merging into any existing

@@ -948,7 +948,7 @@ Nu. SDK-ul conectează clientul oficial Playwright (sau Puppeteer) la Ombra Chro
 
 ### Este Ombra gratuit și am nevoie de o cheie de licență?
 
-Codul sursă al SDK-ului din acest depozit este open source sub licența Apache License 2.0. Build-urile actuale ale motorului și managerul local de profiluri Ombra Desktop rulează gratuit și autonom — fără cont, cheie de licență, ID hardware sau limită a numărului de profiluri. `license_key` și `OMBRA_LICENSE_KEY` sunt necesare doar pentru build-urile vechi cu licență.
+Da. Ombra — inclusiv SDK-urile (`sdks/`), exemplele, documentația, instrumentele și build-urile compilate ale motorului Ombra Chromium — este open source sub [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`), fără cont, cheie de licență, ID hardware sau limită de sesiuni ori profiluri. Pentru produse proprietare, SaaS cu cod închis sau redistribuire comercială fără obligațiile copyleft ale AGPL-3.0, Ombra Labs oferă o [licență comercială](../../COMMERCIAL-LICENSE.md) separată (`admin@ombrabrowser.dev`). Ombra Desktop este open source sub `GPL-3.0-only` în [`ombralabs/manager`](https://github.com/ombralabs/manager). `license_key` și `OMBRA_LICENSE_KEY` sunt necesare doar pentru build-urile vechi cu licență.
 
 ### Trebuie să instalez Ombra Desktop pentru a folosi SDK-ul?
 
@@ -984,7 +984,13 @@ Ghidul de contribuție se află în [CONTRIBUTING.md](../../CONTRIBUTING.md), st
 
 ## Licență
 
-Codul sursă al SDK-ului din acest depozit este licențiat sub [Apache License 2.0](../../LICENSE). Ombra Desktop este dezvoltat separat în [`ombralabs/manager`](https://github.com/ombralabs/manager) sub `GPL-3.0-only`. Licența Apache 2.0 nu acordă drepturi asupra mărcilor comerciale Ombra sau motorului Ombra Chromium — consultă [NOTICE](../../NOTICE) pentru termenii privind mărcile comerciale și terții.
+Ombra folosește licențiere duală:
+
+- **Open Source (`AGPL-3.0-only`)**: SDK-urile (`sdks/`), exemplele, documentația, instrumentele și build-urile compilate ale motorului Ombra Chromium sunt licențiate sub [GNU Affero General Public License v3.0 only](../../LICENSE) (`AGPL-3.0-only`).
+- **Licență comercială**: pentru produse proprietare, SaaS/API cu cod închis sau integrare OEM fără obligațiile copyleft ale AGPL-3.0, solicită o licență comercială separată de la Ombra Labs (`admin@ombrabrowser.dev`) — vezi [COMMERCIAL-LICENSE.md](../../COMMERCIAL-LICENSE.md).
+- **Ombra Desktop**: dezvoltat separat în [`ombralabs/manager`](https://github.com/ombralabs/manager) sub GNU General Public License v3.0 only (`GPL-3.0-only`).
+
+Consultă [NOTICE](../../NOTICE) pentru termenii privind mărcile comerciale și terții, și [CLA.md](../../CLA.md) pentru acordul contribuitorilor.
 
 ## Linkuri
 

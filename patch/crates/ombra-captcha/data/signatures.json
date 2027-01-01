@@ -1,0 +1,199 @@
+{
+  "version": "2026.10.20-2",
+  "vendors": [
+    {
+      "id": "recaptcha",
+      "frames": [
+        {
+          "url": {"hosts": ["google.com", "recaptcha.net"], "all": ["/recaptcha/", "/anchor?"]},
+          "role": "widget",
+          "variants": [
+            {"url": {"all": ["/enterprise/", "size=invisible"]}, "variant": "enterprise-invisible", "invisible": true},
+            {"url": {"all": ["/enterprise/"]}, "variant": "enterprise-checkbox"},
+            {"url": {"all": ["size=invisible"]}, "variant": "v3", "invisible": true, "script": "v3"},
+            {"url": {"all": ["size=invisible"]}, "variant": "v2-invisible", "invisible": true}
+          ],
+          "defaultVariant": "v2-checkbox",
+          "task": "checkbox",
+          "click": {"x": 27, "y": 37},
+          "pair": {"name": true},
+          "widget": {
+            "present": "#recaptcha-anchor",
+            "checked": "#recaptcha-anchor[aria-checked=\"true\"]",
+            "blockSelector": ".rc-anchor-error-msg",
+            "blockText": ["try again later", "automated queries", "unusual traffic"]
+          }
+        },
+        {
+          "url": {"hosts": ["google.com", "recaptcha.net"], "all": ["/recaptcha/", "/bframe?"]},
+          "role": "challenge",
+          "defaultVariant": "v2-invisible",
+          "pair": {"name": true},
+          "challenge": {
+            "tasks": [
+              {"selector": ".rc-imageselect-table-33", "task": "image-grid-3x3"},
+              {"selector": ".rc-imageselect-table-44", "task": "image-grid-4x4"},
+              {"selector": ".rc-imageselect-table-42", "task": "image-grid-4x2"},
+              {"selector": ".rc-audiochallenge-response-field", "task": "audio"}
+            ],
+            "prompt": ".rc-imageselect-desc-wrapper, .rc-imageselect-desc-no-canonical",
+            "payload": ".rc-imageselect-tile img",
+            "dynamicSelector": ".rc-imageselect-desc-wrapper, .rc-imageselect-desc-no-canonical",
+            "dynamicText": ["none left"],
+            "rejections": [".rc-imageselect-incorrect-response", ".rc-imageselect-error-select-more",
+                           ".rc-imageselect-error-dynamic-more", ".rc-imageselect-error-select-something"],
+            "blocked": ".rc-doscaptcha-header"
+          }
+        }
+      ],
+      "scripts": [
+        {"id": "v3", "url": {"hosts": ["google.com", "recaptcha.net", "gstatic.com"], "all": ["/recaptcha/", "render="],
+                             "any": ["/api.js?", "/enterprise.js?"], "none": ["render=explicit", "render=onload"]}}
+      ],
+      "tokens": ["textarea[name=\"g-recaptcha-response\"]"]
+    },
+    {
+      "id": "turnstile",
+      "frames": [
+        {
+          "url": {"hosts": ["challenges.cloudflare.com"], "all": ["/cdn-cgi/challenge-platform/", "turnstile"]},
+          "role": "widget",
+          "defaultVariant": "widget",
+          "task": "checkbox",
+          "click": {"x": 30, "y": 32},
+          "widget": {"present": "body", "minHeight": 30}
+        }
+      ],
+      "tokens": ["input[name=\"cf-turnstile-response\"]"],
+      "challengePage": {"status": [403, 503], "header": {"name": "cf-mitigated", "equals": "challenge"},
+                        "variant": "challenge-page", "task": "managed"}
+    },
+    {
+      "id": "hcaptcha",
+      "frames": [
+        {
+          "url": {"hosts": ["hcaptcha.com"], "all": ["/captcha/v1/", "#frame=checkbox"]},
+          "role": "widget",
+          "variants": [{"url": {"all": ["size=invisible"]}, "variant": "invisible", "invisible": true}],
+          "defaultVariant": "checkbox",
+          "task": "checkbox",
+          "click": {"x": 31, "y": 38},
+          "pair": {"param": "id"},
+          "widget": {"present": "#checkbox", "checked": "#checkbox[aria-checked=\"true\"]"}
+        },
+        {
+          "url": {"hosts": ["hcaptcha.com"], "all": ["/captcha/v1/", "#frame=challenge"]},
+          "role": "challenge",
+          "defaultVariant": "invisible",
+          "pair": {"param": "id"},
+          "challenge": {
+            "tasks": [
+              {"selector": ".task-image", "task": "image-grid", "count": true},
+              {"selector": ".challenge-view canvas", "task": "image-area"}
+            ],
+            "prompt": ".prompt-text",
+            "payload": ".task-image .image, .challenge-view canvas"
+          }
+        }
+      ],
+      "tokens": ["textarea[name=\"h-captcha-response\"]"]
+    },
+    {
+      "id": "smartcaptcha",
+      "frames": [
+        {
+          "url": {"hosts": ["smartcaptcha.cloud.yandex.ru", "smartcaptcha.yandexcloud.net"], "none": ["/advanced"]},
+          "role": "widget",
+          "defaultVariant": "checkbox",
+          "task": "checkbox",
+          "click": {"x": 30, "y": 30},
+          "widget": {"present": "body"}
+        },
+        {
+          "url": {"hosts": ["smartcaptcha.cloud.yandex.ru", "smartcaptcha.yandexcloud.net"], "all": ["/advanced"]},
+          "role": "challenge",
+          "defaultVariant": "invisible",
+          "challenge": {"tasks": [{"selector": "input[type=text], textarea", "task": "text"},
+                                  {"selector": "img", "task": "image-area"}]}
+        }
+      ],
+      "tokens": ["input[name=\"smart-token\"]"]
+    },
+    {
+      "id": "geetest",
+      "containers": [
+        {
+          "selector": ".geetest_captcha:not(.geetest_bind):has(.geetest_holder)",
+          "variant": "v4",
+          "button": ".geetest_captcha.geetest_nextReady .geetest_holder .geetest_btn_click",
+          "challenge": ".geetest_box",
+          "solved": ".geetest_captcha.geetest_lock_success",
+          "tasks": [
+            {"selector": ".geetest_subitem.geetest_slide", "task": "slider"},
+            {"selector": ".geetest_subitem.geetest_nine", "task": "icon-grid-3x3"},
+            {"selector": ".geetest_subitem.geetest_match", "task": "icon-swap"},
+            {"selector": ".geetest_subitem.geetest_winlinze", "task": "icon-gobang"},
+            {"selector": ".geetest_ques_tips img[src*=\"original_icon_pic\"]", "task": "icon-click"},
+            {"selector": ".geetest_ques_tips img[src*=\"original_word_pic\"]", "task": "text-click"},
+            {"selector": ".geetest_subitem.geetest_click", "task": "text-order"}
+          ]
+        },
+        {
+          "selector": ".geetest_captcha.geetest_bind",
+          "variant": "v4",
+          "shown": ".geetest_box, .geetest_bind_box",
+          "challenge": ".geetest_box",
+          "solved": ".geetest_captcha.geetest_lock_success, .geetest_captcha.geetest_success",
+          "tasks": [
+            {"selector": ".geetest_subitem.geetest_slide", "task": "slider"},
+            {"selector": ".geetest_subitem.geetest_nine", "task": "icon-grid-3x3"},
+            {"selector": ".geetest_subitem.geetest_match", "task": "icon-swap"},
+            {"selector": ".geetest_subitem.geetest_winlinze", "task": "icon-gobang"},
+            {"selector": ".geetest_ques_tips img[src*=\"original_icon_pic\"]", "task": "icon-click"},
+            {"selector": ".geetest_ques_tips img[src*=\"original_word_pic\"]", "task": "text-click"},
+            {"selector": ".geetest_subitem.geetest_click", "task": "text-order"}
+          ]
+        },
+        {
+          "selector": ".geetest_holder:not(.geetest_captcha .geetest_holder):not(.geetest_popup_wrap .geetest_holder):not(.geetest_fullpage_click .geetest_holder):not(.geetest_panel .geetest_holder):not(.geetest_popup)",
+          "variant": "v3",
+          "task": "checkbox",
+          "button": ".geetest_holder:is(.geetest_ready, .geetest_start_detect, .geetest_detect, .geetest_wait_compute) .geetest_radar_btn",
+          "challenge": ".geetest_fullpage_click.geetest_float .geetest_fullpage_click_box, .geetest_holder.geetest_popup .geetest_popup_box",
+          "solved": ".geetest_holder.geetest_radar_success",
+          "tasks": [{"selector": ".geetest_fullpage_click .geetest_slider_button, .geetest_holder.geetest_popup .geetest_slider_button", "task": "slider"}],
+          "token": ".geetest_form input[name=\"geetest_validate\"]"
+        },
+        {
+          "selector": "body > .geetest_panel",
+          "variant": "v3",
+          "shown": ".geetest_panel_box",
+          "challenge": ".geetest_panel_box",
+          "tasks": [{"selector": ".geetest_panel_box.geetest_panelshowslide", "task": "slider"}],
+          "token": ".geetest_form input[name=\"geetest_validate\"]"
+        }
+      ]
+    },
+    {"id": "arkose", "frames": [{"url": {"hosts": ["arkoselabs.com", "funcaptcha.com"]}, "role": "widget"}]},
+    {"id": "datadome", "frames": [{"url": {"hosts": ["geo.captcha-delivery.com"], "any": ["/captcha/", "/interstitial/"]}, "role": "widget"}]},
+    {"id": "awswaf", "containers": [{"selector": "awswaf-captcha, .amzn-captcha-modal"}]},
+    {"id": "human", "containers": [{"selector": "#px-captcha", "task": "press-hold"}]},
+    {"id": "tencent", "frames": [{"url": {"hosts": ["turing.captcha.qcloud.com", "t.captcha.qq.com", "captcha.gtimg.com"]}, "role": "widget"}]},
+    {"id": "yidun", "containers": [{"selector": ".yidun, .yidun_popup"}]},
+    {"id": "dingxiang", "containers": [{"selector": ".dx_captcha, #dx_captcha"}]},
+    {"id": "friendlycaptcha", "containers": [{"selector": ".frc-captcha, frc-widget"}]},
+    {"id": "altcha", "containers": [{"selector": "altcha-widget"}]},
+    {"id": "mtcaptcha", "frames": [{"url": {"hosts": ["service.mtcaptcha.com"]}, "role": "widget"}],
+     "containers": [{"selector": ".mtcaptcha"}]},
+    {"id": "vaptcha", "containers": [{"selector": ".vaptcha-container, .vaptcha-init-main"}]},
+    {"id": "cap", "containers": [{"selector": "cap-widget"}]},
+    {"id": "alibaba", "containers": [{"selector": "#aliyunCaptcha-window-popup, #aliyunCaptcha-captcha-body"}]}
+  ],
+  "blocks": [
+    {"vendor": "cloudflare", "status": [403, 429, 503], "header": {"name": "cf-ray"},
+     "text": ["attention required", "you have been blocked", "error 10", "access denied"]},
+    {"vendor": "akamai", "status": [403], "header": {"name": "server", "contains": "akamaighost"}, "text": ["access denied"]},
+    {"vendor": "unknown", "status": [403, 429],
+     "text": ["access denied", "you have been blocked", "too many requests", "доступ ограничен", "доступ к сайту ограничен"]}
+  ]
+}

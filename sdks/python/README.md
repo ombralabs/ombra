@@ -263,3 +263,7 @@ OMBRA_REAL_BROWSER_TEST=1 pytest -v tests -m real_browser
 ### Native engine paths
 
 Engine `158.0.8127.37-3` and newer use `Ombra.app/Contents/MacOS/Ombra` on macOS, `ombra` on Linux and `ombra.exe` on Windows. The SDK also resolves historical `Chromium.app/Contents/MacOS/Chromium`, macOS DMG installs with `Ombra.app/Contents/MacOS/Chromium`, and `chrome` / `chrome.exe` layouts. Existing version caches and checksum receipts stay in place; an installation containing conflicting executables or build metadata is rejected. Archive names and signature verification are unchanged.
+
+## License
+
+Licensed under the [GNU Affero General Public License v3.0 only](https://github.com/ombralabs/ombra/blob/main/LICENSE) (`AGPL-3.0-only`). For proprietary, closed-source SaaS, or OEM use without AGPL-3.0 copyleft obligations, a separate [Commercial License](https://github.com/ombralabs/ombra/blob/main/COMMERCIAL-LICENSE.md) is available (`admin@ombrabrowser.dev`). See [NOTICE](https://github.com/ombralabs/ombra/blob/main/NOTICE) for trademark and third-party notices.

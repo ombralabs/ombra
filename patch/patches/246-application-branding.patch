@@ -1,0 +1,209 @@
+Ombra desktop application name, window identity and native icons
+
+The macOS engine archive and its helpers use Chromium's executable and framework
+paths. Use the short product name for display names and the Windows version resource.
+
+--- a/chrome/BUILD.gn
++++ b/chrome/BUILD.gn
+@@ -644,13 +644,18 @@
+     }
+   }
+ 
++  _app_icon_dir = "app/theme/$branding_path_component/mac"
++  if (branding_path_component == "chromium") {
++    # A build without the Ombra artwork must not silently use Chromium's icon.
++    _app_icon_dir += "/ombra"
++  }
+   bundle_data("chrome_app_icon") {
+-    sources = [ "app/theme/$branding_path_component/mac/app.icns" ]
++    sources = [ "$_app_icon_dir/app.icns" ]
+     outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
+   }
+ 
+   bundle_data("chrome_asset_catalog") {
+-    sources = [ "app/theme/$branding_path_component/mac/Assets.car" ]
++    sources = [ "$_app_icon_dir/Assets.car" ]
+     outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
+   }
+ 
+@@ -909,7 +914,7 @@
+   compile_plist("chrome_helper_app_alerts_plist_strings") {
+     format = "binary1"
+     plist_templates = [ "app/helper-alerts-InfoPlist.strings" ]
+-    substitutions = [ "CHROMIUM_FULL_NAME=$chrome_product_full_name" ]
++    substitutions = [ "CHROMIUM_SHORT_NAME=$chrome_product_short_name" ]
+     output_name = "$target_gen_dir/helper_alerts_infoplist_strings/base.lproj/InfoPlist.strings"
+   }
+ 
+--- a/chrome/app/app-Info.plist
++++ b/chrome/app/app-Info.plist
+@@ -5,7 +5,7 @@
+ 	<key>CFBundleDevelopmentRegion</key>
+ 	<string>en</string>
+ 	<key>CFBundleDisplayName</key>
+-	<string>${EXECUTABLE_NAME}</string>
++	<string>${CHROMIUM_SHORT_NAME}</string>
+ 	<key>CFBundleDocumentTypes</key>
+ 	<array>
+ 		<dict>
+--- a/chrome/app/chrome_main_delegate.cc
++++ b/chrome/app/chrome_main_delegate.cc
+@@ -439,7 +439,7 @@
+   if (print_product_version) {
+     printf("%s\n", CHROME_VERSION_STRING);
+   } else {
+-    printf("%s %s %s\n", PRODUCT_FULLNAME_STRING, CHROME_VERSION_STRING,
++    printf("%s %s %s\n", PRODUCT_SHORTNAME_STRING, CHROME_VERSION_STRING,
+            chrome::GetChannelName(chrome::WithExtendedStable(true)).c_str());
+   }
+   fflush(stdout);
+--- a/chrome/app/chrome_version.rc.version
++++ b/chrome/app/chrome_version.rc.version
+@@ -27,12 +27,12 @@
+         BLOCK "040904b0"
+         BEGIN
+             VALUE "CompanyName", "@COMPANY_FULLNAME@"
+-            VALUE "FileDescription", "@PRODUCT_FULLNAME@"
++            VALUE "FileDescription", "@PRODUCT_SHORTNAME@"
+             VALUE "FileVersion", "@MAJOR@.@MINOR@.@BUILD@.@PATCH@"
+             VALUE "InternalName", "@INTERNAL_NAME@"
+             VALUE "LegalCopyright", "@COPYRIGHT@"
+             VALUE "OriginalFilename", "@ORIGINAL_FILENAME@"
+-            VALUE "ProductName", "@PRODUCT_FULLNAME@"
++            VALUE "ProductName", "@PRODUCT_SHORTNAME@"
+             VALUE "ProductVersion", "@MAJOR@.@MINOR@.@BUILD@.@PATCH@"
+             VALUE "CompanyShortName", "@COMPANY_SHORTNAME@"
+             VALUE "ProductShortName", "@PRODUCT_SHORTNAME@"
+--- a/chrome/app/chromium_strings.grd
++++ b/chrome/app/chromium_strings.grd
+@@ -294,10 +294,10 @@
+         </then>
+         <else>
+           <message name="IDS_PRODUCT_NAME" desc="The Chrome application name" translateable="false">
+-            Chromium
++            Ombra
+           </message>
+           <message name="IDS_SHORT_PRODUCT_NAME" desc="The Chrome application short name." translateable="false">
+-            Chromium
++            Ombra
+           </message>
+         </else>
+       </if>
+@@ -1203,7 +1203,7 @@
+ 
+       <if expr="is_macosx">
+         <message name="IDS_APP_MENU_PRODUCT_NAME" desc="The application's short name, used for the Mac's application menu, activity monitor, etc. This should be less than 16 characters. Example: Chrome, not Google Chrome." translateable="false">
+-          Chromium
++          Ombra
+         </message>
+         <message name="IDS_HELPER_NAME" desc="The helper application's name.  Should contain the Chrome application name (IDS_PRODUCT_NAME). Example: Google Chrome Helper.">
+           Chromium Helper
+--- a/chrome/app/helper-alerts-InfoPlist.strings
++++ b/chrome/app/helper-alerts-InfoPlist.strings
+@@ -3,6 +3,6 @@
+ <plist version="1.0">
+ <dict>
+ 	<key>CFBundleDisplayName</key>
+-	<string>${CHROMIUM_FULL_NAME}</string>
++	<string>${CHROMIUM_SHORT_NAME}</string>
+ </dict>
+ </plist>
+--- a/chrome/app/theme/chromium/BRANDING
++++ b/chrome/app/theme/chromium/BRANDING
+@@ -1,9 +1,9 @@
+ COMPANY_FULLNAME=The Chromium Authors
+ COMPANY_SHORTNAME=The Chromium Authors
+ PRODUCT_FULLNAME=Chromium
+-PRODUCT_SHORTNAME=Chromium
+-PRODUCT_INSTALLER_FULLNAME=Chromium Installer
+-PRODUCT_INSTALLER_SHORTNAME=Chromium Installer
++PRODUCT_SHORTNAME=Ombra
++PRODUCT_INSTALLER_FULLNAME=Ombra Installer
++PRODUCT_INSTALLER_SHORTNAME=Ombra Installer
+ COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Chromium Authors. All rights reserved.
+ MAC_BUNDLE_ID=org.chromium.Chromium
+ MAC_CREATOR_CODE=Cr24
+--- a/chrome/browser/ui/views/chrome_views_delegate.cc
++++ b/chrome/browser/ui/views/chrome_views_delegate.cc
+@@ -14,12 +14,13 @@
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/profiles/profile_manager.h"
+ #include "chrome/browser/ui/browser_window_state.h"
++#include "chrome/grit/branded_strings.h"
+ #include "components/keep_alive_registry/keep_alive_registry.h"
+ #include "components/keep_alive_registry/keep_alive_types.h"
+ #include "components/keep_alive_registry/scoped_keep_alive.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/prefs/scoped_user_pref_update.h"
+-#include "components/version_info/version_info.h"
++#include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/mojom/window_show_state.mojom.h"
+ #include "ui/display/display.h"
+ #include "ui/display/screen.h"
+@@ -223,5 +224,5 @@
+ }
+ 
+ std::string ChromeViewsDelegate::GetApplicationName() {
+-  return std::string(version_info::GetProductName());
++  return l10n_util::GetStringUTF8(IDS_PRODUCT_NAME);
+ }
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -19245,6 +19245,13 @@
+     <message name="IDS_ON_DEVICE_MODEL_CATEGORY_LIVE_TRANSCRIPTION_DESCRIPTION" translateable="false" desc="Short description for the live transcription on-device AI capability in Settings.">
+       Transcribes speech to text in real time
+     </message>
++    <!-- Keep the translated "About PRODUCT_NAME" template and its locale-specific word order. -->
++    <message name="IDS_OMBRA_ABOUT_TITLE" desc="Heading on the Ombra About page.">
++      About <ph name="PRODUCT_NAME">Ombra<ex>Ombra</ex></ph>
++    </message>
++    <message name="IDS_OMBRA_ABOUT_MENU" desc="Menu item opening the About page, with a keyboard mnemonic.">
++      About <ph name="PRODUCT_NAME">&amp;Ombra<ex>Ombra</ex></ph>
++    </message>
+   </messages>
+ </release>
+ </grit>
+--- a/chrome/browser/background/extensions/background_mode_manager.cc
++++ b/chrome/browser/background/extensions/background_mode_manager.cc
+@@ -993,7 +993,7 @@
+   std::vector<std::unique_ptr<StatusIconMenuModel>> new_submenus;
+ 
+   std::unique_ptr<StatusIconMenuModel> menu(new StatusIconMenuModel(this));
+-  menu->AddItem(IDC_ABOUT, l10n_util::GetStringUTF16(IDS_ABOUT));
++  menu->AddItem(IDC_ABOUT, l10n_util::GetStringUTF16(IDS_OMBRA_ABOUT_MENU));
+   menu->AddItemWithStringId(IDC_TASK_MANAGER, IDS_TASK_MANAGER);
+   menu->AddSeparator(ui::NORMAL_SEPARATOR);
+ 
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -2352,7 +2352,7 @@
+ #if BUILDFLAG(IS_CHROMEOS)
+   AddItem(IDC_ABOUT, l10n_util::GetStringUTF16(IDS_ABOUT));
+ #else
+-  AddItemWithStringIdAndVectorIcon(this, IDC_ABOUT, IDS_ABOUT,
++  AddItemWithStringIdAndVectorIcon(this, IDC_ABOUT, IDS_OMBRA_ABOUT_MENU,
+                                    features::IsRoundedIconsEnabled()
+                                        ? vector_icons::kInfoIcon
+                                        : vector_icons::kInfoRefreshOldIcon);
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -336,7 +336,7 @@
+       {"aboutUpgradeUpdating", IDS_SETTINGS_UPGRADE_UPDATING},
+       {"aboutUpgradeUpdatingPercent", IDS_SETTINGS_UPGRADE_UPDATING_PERCENT},
+       {"aboutGetHelpUsingChrome", IDS_SETTINGS_GET_HELP_USING_CHROME},
+-      {"aboutPageTitle", IDS_SETTINGS_ABOUT_PROGRAM},
++      {"aboutPageTitle", IDS_OMBRA_ABOUT_TITLE},
+       {"aboutProductTitle", IDS_PRODUCT_NAME},
+       {"aboutLearnMoreUpdatingErrors",
+        IDS_SETTINGS_ABOUT_PAGE_LEARN_MORE_UPDATE_ERRORS},
+--- a/base/version_info/nix/version_extra_utils.cc
++++ b/base/version_info/nix/version_extra_utils.cc
+@@ -116,7 +116,7 @@
+   if (!name.empty()) {
+     return name;
+   }
+-  return "chromium-browser.desktop";
++  return "ombra.desktop";
+ #endif
+ }
+ 

@@ -186,3 +186,7 @@ dotnet pack src/Ombra -c Release
 - Uses `DispatchProxy` for `IBrowser` and `IBrowserContext` lifecycle/default-viewport adaptation, keeping forward binary compatibility across `Microsoft.Playwright` `1.60.x`–`1.x` releases without wrapping `IPage`.
 - Obeys all stealth invariants (`SI-01`–`SI-12`): attaches via `ConnectOverCDPAsync(..., IsLocal = true, NoDefaults = true)`, defaults new pages/contexts to `ViewportSize.NoViewport`, and never injects init scripts, `Runtime.enable`, `--enable-automation`, proxy credentials on CLI, or `Emulation` overrides.
 - Resolves native `Ombra.app/Contents/MacOS/Ombra`, `ombra`, and `ombra.exe` engine layouts as well as historical Chromium layouts, rejecting ambiguous executables or conflicting `ombra-build.json` metadata.
+
+## License
+
+Licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). For proprietary, closed-source SaaS, or OEM use without AGPL-3.0 copyleft obligations, a separate [Commercial License](../../COMMERCIAL-LICENSE.md) is available (`admin@ombrabrowser.dev`). See [NOTICE](NOTICE) for trademark and third-party notices.

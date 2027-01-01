@@ -1,0 +1,529 @@
+--- a/components/ungoogled/farble_seed.cc
++++ b/components/ungoogled/farble_seed.cc
+@@ -47,6 +47,13 @@
+   return enabled;
+ }
+ 
++bool ExtendedPixelNoiseEnabled() {
++  static const bool opted_in =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("fingerprint-pixel-noise");
++  return opted_in && FingerprintNoiseEnabled() &&
++         !base::CommandLine::ForCurrentProcess()->HasSwitch("cc-no-farble");
++}
++
+ bool CanvasNoiseEnabled() {
+   static const bool canvas_noise_allowed = [] {
+     const base::CommandLine* cmd = base::CommandLine::ForCurrentProcess();
+--- a/components/ungoogled/farble_seed.h
++++ b/components/ungoogled/farble_seed.h
+@@ -33,6 +33,10 @@
+ COMPONENT_EXPORT(UNGOOGLED)
+ bool FingerprintNoiseEnabled();
+ 
++// Enables pixel noise for WebGL and legacy non-2D export paths.
++COMPONENT_EXPORT(UNGOOGLED)
++bool ExtendedPixelNoiseEnabled();
++
+ // Whether CANVAS 2D readback noise is active (getImageData, and toDataURL of a 2D context).
+ // Equal to FingerprintNoiseEnabled() unless --disable-canvas-noise is passed, which turns
+ // canvas 2D noise off ON ITS OWN and leaves WebGL readPixels -- and every other farbled
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -4033,7 +4033,8 @@
+       switches::kDisableFingerprintNoise,
+       switches::kDisableGpuStringSpoof,
+       switches::kDisableCanvasNoise,
+-      "fingerprint-pixel-noise",  // ombra: pixel noise is opt-in (static_bitmap_image.cc)
++      "cc-no-farble",
++      "fingerprint-pixel-noise",  // ombra: opt in to non-2D pixel noise
+       switches::kCanvasBridgeUrl,
+       switches::kCanvasBridgeAuth,
+       switches::kCanvasBridgeMode,
+--- a/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
++++ b/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
+@@ -262,7 +262,8 @@
+   if (!buffer) {
+     return false;
+   }
+-  return buffer->EncodeImage(mime_type, quality, encoded_image);
++  // The canvas snapshot already carries its origin's pixels for every encoder.
++  return buffer->EncodeImage(mime_type, quality, encoded_image, std::nullopt);
+ }
+ 
+ // Before the blob itself is created, we need to encode the image.
+--- a/third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.cc
++++ b/third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.cc
+@@ -4,11 +4,17 @@
+ 
+ #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h"
+ 
++#include <vector>
++
++#include "base/allocator/partition_allocator/src/partition_alloc/partition_alloc_public_constants.h"
++#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/notimplemented.h"
+ #include "base/notreached.h"
++#include "components/ungoogled/farble_seed.h"
++#include "components/ungoogled/ungoogled_switches.h"
+ #include "components/viz/common/resources/shared_image_format_utils.h"
+ #include "gpu/command_buffer/common/shared_image_usage.h"
+ #include "gpu/config/gpu_feature_info.h"
+@@ -16,6 +22,7 @@
+ #include "third_party/blink/public/platform/platform.h"
+ #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_image_encode_options.h"
++#include "third_party/blink/renderer/core/execution_context/execution_context.h"
+ #include "third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.h"
+ #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context.h"
+ #include "third_party/blink/renderer/core/html/canvas/unique_font_selector.h"
+@@ -27,6 +34,8 @@
+ #include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
+ #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+ #include "third_party/blink/renderer/platform/heap/thread_state.h"
++#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
++#include "third_party/skia/include/core/SkData.h"
+ #include "third_party/skia/include/core/SkSurface.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+ 
+@@ -165,6 +174,60 @@
+   return RenderingContext() && RenderingContext()->IsRenderingContext2D();
+ }
+ 
++scoped_refptr<StaticBitmapImage> CanvasRenderingContextHost::PrepareSnapshotForExport(
++    scoped_refptr<StaticBitmapImage> image,
++    bool from_2d_context) const {
++  if (!image)
++    return nullptr;
++
++  const PaintImage paint = image->PaintImageForCurrentFrame();
++  if (!paint || paint.IsPaintWorklet())
++    return image;
++  const SkImageInfo info = SkImageInfo::Make(
++      image->width(), image->height(), kRGBA_8888_SkColorType,
++      kUnpremul_SkAlphaType, paint.GetSkImageInfo().refColorSpace());
++  const size_t size = info.computeMinByteSize();
++  if (!size || size > partition_alloc::MaxAllocationSize())
++    return image;
++
++  CanvasRenderingContext* context = RenderingContext();
++  std::vector<uint8_t> bridge_pixels;
++  if (context && context->ReadBridgePixels(&bridge_pixels, info.width(),
++                                            info.height()) &&
++      bridge_pixels.size() == size) {
++    return StaticBitmapImage::Create(
++        SkData::MakeWithCopy(bridge_pixels.data(), size), info,
++        image->GetHdrMetadata(), image->Orientation());
++  }
++
++  const auto* command_line = base::CommandLine::ForCurrentProcess();
++  if (!command_line->HasSwitch(switches::kFingerprint) ||
++      command_line->HasSwitch("cc-no-farble") ||
++      !(from_2d_context ? ungoogled::CanvasNoiseEnabled()
++                        : ungoogled::ExtendedPixelNoiseEnabled())) {
++    return image;
++  }
++
++  // The pixel filter supports normalized 8-bit channels. Preserve higher precision exports.
++  if (paint.GetSkImageInfo().bytesPerPixel() > 4)
++    return image;
++
++  const auto* execution = GetTopExecutionContext();
++  const auto* origin = execution ? execution->GetSecurityOrigin() : nullptr;
++  const uint64_t seed = ungoogled::GetFarbleSeed64(
++      origin ? origin->RegistrableDomain().Utf8() : std::string());
++  // Encode a private copy; presentation and subsequent drawing use the original.
++  auto pixels = SkData::MakeUninitialized(size);
++  if (!pixels || !paint.readPixels(info, pixels->writable_data(),
++                                    info.minRowBytes(), 0, 0)) {
++    return image;
++  }
++  StaticBitmapImage::ShuffleSubchannelColorData(pixels->writable_data(), info,
++                                                0, 0, seed);
++  return StaticBitmapImage::Create(std::move(pixels), info,
++                                   image->GetHdrMetadata(), image->Orientation());
++}
++
+ bool CanvasRenderingContextHost::IsImageBitmapRenderingContext() const {
+   return RenderingContext() &&
+          RenderingContext()->IsImageBitmapRenderingContext();
+--- a/third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h
++++ b/third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h
+@@ -128,6 +128,9 @@
+   bool IsWebGL() const;
+   bool IsWebGPU() const;
+   bool IsRenderingContext2D() const;
++  scoped_refptr<StaticBitmapImage> PrepareSnapshotForExport(
++      scoped_refptr<StaticBitmapImage> image,
++      bool from_2d_context) const;
+   bool IsImageBitmapRenderingContext() const;
+ 
+   PlainTextPainter& GetPlainTextPainter();
+--- a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
++++ b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
+@@ -32,10 +32,8 @@
+ #include <limits>
+ #include <memory>
+ #include <utility>
+-#include <vector>
+ 
+ #include "base/auto_reset.h"
+-#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/location.h"
+@@ -46,14 +44,8 @@
+ #include "base/numerics/safe_conversions.h"
+ #include "base/trace_event/trace_event.h"
+ #include "base/trace_event/typed_macros.h"
+-#include "base/allocator/partition_allocator/src/partition_alloc/partition_alloc_constants.h"
+-#include "third_party/skia/include/core/SkData.h"
+-#include "third_party/skia/include/core/SkImage.h"
+-#include "components/ungoogled/ungoogled_switches.h"
+-#include "components/ungoogled/farble_seed.h"
+ #include "build/build_config.h"
+ #include "cc/layers/texture_layer.h"
+-#include "cc/paint/paint_image_builder.h"
+ #include "cc/trees/layer_tree_host.h"
+ #include "services/metrics/public/cpp/ukm_recorder.h"
+ #include "services/metrics/public/cpp/ukm_source_id.h"
+@@ -80,7 +72,6 @@
+ #include "third_party/blink/renderer/core/event_type_names.h"
+ #include "third_party/blink/renderer/core/fileapi/file.h"
+ #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+-#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/core/frame/local_frame_client.h"
+ #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+@@ -1472,7 +1463,11 @@
+     image_bitmap = CreateTransparentImage();
+   }
+ 
+-  return image_bitmap;
++  // A transferred canvas gets its context type from the producer of this frame.
++  const bool from_2d_context = HasOffscreenCanvasFrame()
++                                   ? OffscreenCanvasFrame()->IsFrom2DContext()
++                                   : IsRenderingContext2D();
++  return PrepareSnapshotForExport(std::move(image_bitmap), from_2d_context);
+ }
+ 
+ String HTMLCanvasElement::ToDataURLInternal(
+@@ -1487,94 +1482,13 @@
+       ImageEncoderUtils::ToEncodingMimeType(mime_type);
+ 
+   scoped_refptr<StaticBitmapImage> image_bitmap = Snapshot(source_buffer);
+-  // canvas-bridge: replace the local snapshot with the remote render (skips
+-  // the local farble below; the bridge pixels are ground truth).
+-  bool from_bridge = false;
+   if (image_bitmap) {
+-    std::vector<uint8_t> bridge_px;
+-    if (CanvasRenderingContext* ctx = RenderingContext();
+-        ctx && ctx->ReadBridgePixels(&bridge_px, image_bitmap->width(),
+-                                     image_bitmap->height())) {
+-      SkImageInfo bi = SkImageInfo::Make(
+-          image_bitmap->width(), image_bitmap->height(),
+-          kRGBA_8888_SkColorType, kUnpremul_SkAlphaType);
+-      sk_sp<SkData> bd =
+-          SkData::MakeWithCopy(bridge_px.data(), bridge_px.size());
+-      if (sk_sp<SkImage> bimg =
+-              SkImages::RasterFromData(bi, bd, bi.minRowBytes())) {
+-        image_bitmap = StaticBitmapImage::Create(
+-            PaintImageBuilder::WithDefault()
+-                .set_id(PaintImage::GetNextId())
+-                .set_image(bimg, PaintImage::GetNextContentId())
+-                .TakePaintImage(),
+-            image_bitmap->Orientation());
+-        from_bridge = true;
+-      }
+-    }
+-  }
+-  if (image_bitmap) {
+-    // Fingerprint protection: modify a copy of the pixel data before
+-    // creating the ImageDataBuffer when the fingerprint switch is enabled.
+-    const base::CommandLine* command_line =
+-        base::CommandLine::ForCurrentProcess();
+-    if (!from_bridge && (command_line->HasSwitch(switches::kFingerprint) && !command_line->HasSwitch("cc-no-farble")) &&
+-        // ombra: this snapshot path is rendering-context agnostic -- a WebGL canvas's
+-        // toDataURL() lands here too. Only the 2D case follows the canvas-noise toggle;
+-        // everything else stays on the process-wide gate.
+-        ((RenderingContext() && RenderingContext()->IsRenderingContext2D())
+-             ? ungoogled::CanvasNoiseEnabled()
+-             : ungoogled::FingerprintNoiseEnabled())) {
+-      // Per-site farbling: derive the seed from this canvas's eTLD+1.
+-      const SecurityOrigin* origin =
+-          GetExecutionContext() ? GetExecutionContext()->GetSecurityOrigin()
+-                                : nullptr;
+-      uint64_t effective_seed = ungoogled::GetFarbleSeed64(
+-          origin ? origin->RegistrableDomain().Utf8() : std::string());
+-      SkImageInfo image_info = SkImageInfo::Make(
+-          image_bitmap->width(), image_bitmap->height(),
+-          kRGBA_8888_SkColorType, kUnpremul_SkAlphaType);
+-
+-      size_t row_bytes = image_info.minRowBytes();
+-      size_t buffer_size = image_info.computeMinByteSize();
+-
+-      if (buffer_size > 0 && buffer_size <= partition_alloc::MaxDirectMapped()) {
+-        std::vector<uint8_t> pixel_buffer(buffer_size);
+-
+-        PaintImage original_paint_image =
+-            image_bitmap->PaintImageForCurrentFrame();
+-        if (original_paint_image.readPixels(image_info, pixel_buffer.data(),
+-                                            row_bytes, 0, 0)) {
+-          // Apply fingerprint protection to the copy (originals untouched).
+-          StaticBitmapImage::ShuffleSubchannelColorData(pixel_buffer.data(),
+-                                                        image_info, 0, 0,
+-                                                        effective_seed);
+-
+-          sk_sp<SkData> modified_data =
+-              SkData::MakeWithCopy(pixel_buffer.data(), buffer_size);
+-          if (modified_data) {
+-            sk_sp<SkImage> modified_sk_image =
+-                SkImages::RasterFromData(image_info, modified_data, row_bytes);
+-            if (modified_sk_image) {
+-              PaintImage modified_paint_image =
+-                  PaintImageBuilder::WithDefault()
+-                      .set_id(PaintImage::GetNextId())
+-                      .set_image(modified_sk_image,
+-                                 PaintImage::GetNextContentId())
+-                      .TakePaintImage();
+-              image_bitmap = StaticBitmapImage::Create(
+-                  modified_paint_image, image_bitmap->Orientation());
+-            }
+-          }
+-        }
+-      }
+-    }
+-
+     std::unique_ptr<ImageDataBuffer> data_buffer =
+         ImageDataBuffer::Create(image_bitmap);
+     if (!data_buffer)
+       return String("data:,");
+ 
+-    String data_url = data_buffer->ToDataURL(encoding_mime_type, quality);
++    String data_url = data_buffer->ToDataURL(encoding_mime_type, quality, std::nullopt);
+     base::TimeDelta elapsed_time = base::TimeTicks::Now() - start_time;
+     float sqrt_pixels =
+         std::sqrt(image_bitmap->width()) * std::sqrt(image_bitmap->height());
+--- a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
++++ b/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
+@@ -603,7 +603,8 @@
+   }
+ 
+   base::TimeTicks start_time = base::TimeTicks::Now();
+-  scoped_refptr<StaticBitmapImage> image_bitmap = context_->GetImage();
++  scoped_refptr<StaticBitmapImage> image_bitmap =
++      PrepareSnapshotForExport(context_->GetImage(), IsRenderingContext2D());
+   if (image_bitmap) {
+     auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<Blob>>(
+         script_state, exception_state.GetContext());
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -6099,7 +6099,7 @@
+       uint64_t read_pixels_seed = ungoogled::GetFarbleSeed64(
+           read_pixels_origin ? read_pixels_origin->RegistrableDomain().Utf8()
+                              : std::string());
+-      if (ungoogled::FingerprintNoiseEnabled())
++      if (ungoogled::ExtendedPixelNoiseEnabled())
+         // bottom_up: readPixels returns the drawing buffer with row 0 at the BOTTOM, while
+         // toDataURL encodes a top-down snapshot of the same buffer. Keying both on the same
+         // absolute canvas y is what makes the two exits agree.
+--- a/third_party/blink/renderer/platform/graphics/exported_canvas_resource.cc
++++ b/third_party/blink/renderer/platform/graphics/exported_canvas_resource.cc
+@@ -40,7 +40,8 @@
+     viz::TransferableResource::ResourceSource resource_source,
+     const gfx::HDRMetadata& hdr_metadata,
+     base::WeakPtr<WebGraphicsContext3DProviderWrapper> provider,
+-    bool accelerated_raster)
++    bool accelerated_raster,
++    bool from_2d_context)
+     : owning_thread_ref_(base::PlatformThread::CurrentRef()),
+       owning_thread_task_runner_(
+           ThreadScheduler::Current()->CleanupTaskRunner()),
+@@ -50,7 +51,8 @@
+       resource_source_(resource_source),
+       accelerated_raster_(accelerated_raster),
+       context_provider_wrapper_(provider),
+-      use_legacy_external_canvas_resource_bitmap_path_(false) {
++      use_legacy_external_canvas_resource_bitmap_path_(false),
++      from_2d_context_(from_2d_context) {
+   wait_sync_token_ = base::BindRepeating(
+       [](scoped_refptr<CanvasResourceSharedImage> resource,
+          gpu::SyncToken sync_token) { resource->WaitSyncToken(sync_token); },
+--- a/third_party/blink/renderer/platform/graphics/exported_canvas_resource.h
++++ b/third_party/blink/renderer/platform/graphics/exported_canvas_resource.h
+@@ -26,7 +26,8 @@
+       viz::TransferableResource::ResourceSource resource_source,
+       const gfx::HDRMetadata& hdr_metadata,
+       base::WeakPtr<WebGraphicsContext3DProviderWrapper> provider,
+-      bool accelerated_raster);
++      bool accelerated_raster,
++      bool from_2d_context = false);
+ 
+   explicit ExportedCanvasResource(
+       scoped_refptr<gpu::ClientSharedImage> client_si,
+@@ -43,6 +44,7 @@
+   gfx::Size Size() const;
+   bool OriginClean() const;
+   void SetOriginClean(bool clean);
++  bool IsFrom2DContext() const { return from_2d_context_; }
+   scoped_refptr<StaticBitmapImage> Bitmap();
+   void EndDisplayCompositorAccess(gpu::SharedImageExportResult export_result,
+                                   bool is_lost);
+@@ -80,6 +82,7 @@
+   viz::ReleaseCallback release_callback_;
+ 
+   const bool use_legacy_external_canvas_resource_bitmap_path_;
++  const bool from_2d_context_ = false;
+ };
+ 
+ }  // namespace blink
+--- a/third_party/blink/renderer/platform/graphics/image_data_buffer.cc
++++ b/third_party/blink/renderer/platform/graphics/image_data_buffer.cc
+@@ -37,6 +37,7 @@
+ #include "base/logging.h"
+ #include "base/memory/ptr_util.h"
+ #include "base/types/optional_util.h"
++#include "components/ungoogled/farble_seed.h"
+ #include "components/ungoogled/ungoogled_switches.h"
+ #include "third_party/blink/renderer/platform/graphics/static_bitmap_image.h"
+ #include "third_party/blink/renderer/platform/image-encoders/image_encoder_utils.h"
+@@ -153,13 +154,15 @@
+ bool ImageDataBuffer::EncodeImage(const ImageEncodingMimeType mime_type,
+                                   const double& quality,
+                                   Vector<unsigned char>* encoded_image,
+-                                  uint64_t effective_seed) const {
++                                  std::optional<uint64_t> effective_seed) const {
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-  if ((command_line->HasSwitch(switches::kFingerprint) && !command_line->HasSwitch("cc-no-farble"))) {
++  if (effective_seed && ungoogled::ExtendedPixelNoiseEnabled() &&
++      command_line->HasSwitch(switches::kFingerprint) &&
++      !command_line->HasSwitch("cc-no-farble")) {
+     // shuffle subchannel color data within the pixmap, keyed by the per-site
+     // seed threaded in from the caller (0 = global fallback).
+     StaticBitmapImage::ShuffleSubchannelColorData(
+-        pixmap_.writable_addr(), pixmap_.info(), 0, 0, effective_seed);
++        pixmap_.writable_addr(), pixmap_.info(), 0, 0, *effective_seed);
+   }
+   std::optional<skhdr::Metadata> hdr_metadata =
+       ImageEncoderUtils::ToSkHdrMetadata(hdr_metadata_);
+@@ -169,13 +172,14 @@
+ }
+ 
+ String ImageDataBuffer::ToDataURL(const ImageEncodingMimeType mime_type,
+-                                  const double& quality) const {
++                                  const double& quality,
++                                  std::optional<uint64_t> effective_seed) const {
+   DCHECK(is_valid_);
+   Vector<unsigned char> result;
+   std::optional<skhdr::Metadata> hdr_metadata =
+       ImageEncoderUtils::ToSkHdrMetadata(hdr_metadata_);
+   if (!ImageEncoder::Encode(&result, pixmap_, base::OptionalToPtr(hdr_metadata),
+-                            mime_type, quality)) {
++                            mime_type, quality, effective_seed)) {
+     return "data:,";
+   }
+   return StrCat({"data:", ImageEncoderUtils::MimeTypeName(mime_type),
+--- a/third_party/blink/renderer/platform/graphics/image_data_buffer.h
++++ b/third_party/blink/renderer/platform/graphics/image_data_buffer.h
+@@ -30,6 +30,7 @@
+ 
+ #include <cstdint>
+ #include <memory>
++#include <optional>
+ 
+ #include "base/containers/span.h"
+ #include "base/memory/scoped_refptr.h"
+@@ -56,11 +57,12 @@
+       const gfx::HDRMetadata& hdr_metadata = gfx::HDRMetadata());
+ 
+   String ToDataURL(const ImageEncodingMimeType mime_type,
+-                   const double& quality) const;
++                   const double& quality,
++                   std::optional<uint64_t> effective_seed = 0) const;
+   bool EncodeImage(const ImageEncodingMimeType mime_type,
+                    const double& quality,
+                    Vector<unsigned char>* encoded_image,
+-                   uint64_t effective_seed = 0) const;
++                   std::optional<uint64_t> effective_seed = 0) const;
+ 
+   base::span<const uint8_t> PixelData() const;
+ 
+--- a/third_party/blink/renderer/platform/graphics/static_bitmap_image.cc
++++ b/third_party/blink/renderer/platform/graphics/static_bitmap_image.cc
+@@ -139,17 +139,6 @@
+   // while the full read received 43 of 16384.
+   auto w = info.width(), h = info.height();
+ 
+-  // ombra (2026-10-06): pixel noise is OFF unless --fingerprint-pixel-noise. The reference
+-  // engine (Kameleo) serves the real pixels, and the noise is itself what detectors look for:
+-  // pixelscan draws a solid WebGL box and compares readPixels() with a fixed hash ("Masking
+-  // detected"). Every exit -- getImageData, toDataURL/toBlob, convertToBlob, readPixels --
+-  // comes through here; --disable-fingerprint-noise / --disable-canvas-noise still turn it off.
+-  static const bool kPixelNoise =
+-      base::CommandLine::ForCurrentProcess()->HasSwitch("fingerprint-pixel-noise");
+-  if (!kPixelNoise) {
+-    return;
+-  }
+-
+   // skip tiny images; info.width()/height() can also be 0
+   if ((w < 8) || (h < 8)) {
+     return;
+--- a/third_party/blink/renderer/platform/image-encoders/image_encoder.cc
++++ b/third_party/blink/renderer/platform/image-encoders/image_encoder.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "third_party/blink/renderer/platform/image-encoders/image_encoder.h"
+ 
++#include "components/ungoogled/farble_seed.h"
++
+ #include "base/notreached.h"
+ #include "build/build_config.h"
+ 
+@@ -54,11 +56,12 @@
+                           const skhdr::Metadata* hdr_metadata,
+                           ImageEncodingMimeType mime_type,
+                           double quality,
+-                          uint64_t effective_seed) {
+-  if (RuntimeEnabledFeatures::FingerprintingCanvasImageDataNoiseEnabled()) {
++                          std::optional<uint64_t> effective_seed) {
++  if (effective_seed && ungoogled::ExtendedPixelNoiseEnabled() &&
++      RuntimeEnabledFeatures::FingerprintingCanvasImageDataNoiseEnabled()) {
+     // shuffle subchannel color data within the pixmap, keyed by the per-site
+     // seed threaded in from the caller (0 = global fallback).
+-    StaticBitmapImage::ShuffleSubchannelColorData(src.writable_addr(), src.info(), 0, 0, effective_seed);
++    StaticBitmapImage::ShuffleSubchannelColorData(src.writable_addr(), src.info(), 0, 0, *effective_seed);
+   }
+   switch (mime_type) {
+     case kMimeTypeJpeg: {
+--- a/third_party/blink/renderer/platform/image-encoders/image_encoder.h
++++ b/third_party/blink/renderer/platform/image-encoders/image_encoder.h
+@@ -6,6 +6,7 @@
+ #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_IMAGE_ENCODERS_IMAGE_ENCODER_H_
+ 
+ #include <cstdint>
++#include <optional>
+ 
+ #include "base/check_op.h"
+ #include "base/memory/raw_ptr.h"
+@@ -72,7 +73,7 @@
+                      const skhdr::Metadata* hdr_metadata,
+                      ImageEncodingMimeType mime_type,
+                      double quality,
+-                     uint64_t effective_seed = 0);
++                     std::optional<uint64_t> effective_seed = 0);
+ 
+   static int MaxDimension(ImageEncodingMimeType mime_type);
+ 
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+@@ -1077,7 +1077,7 @@
+       resource, resource->GetSharedImage(), resource->sync_token(),
+       viz::TransferableResource::ResourceSource::kCanvas,
+       color_params_.GetGfxHdrMetadata(), context_provider_wrapper_,
+-      shared_image_provider_->IsAccelerated());
++      shared_image_provider_->IsAccelerated(), true);
+   exported_resource->SetOriginClean(OriginClean());
+   return exported_resource;
+ }

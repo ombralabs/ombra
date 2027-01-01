@@ -1,0 +1,49 @@
+# Ombra build args — macOS arm64.
+# Release code paths, static, no symbols. The de-Google and media blocks mirror args.linux.gn / args.win.gn.
+
+# --- De-Google (same values as config/args.gn) ---
+clang_use_chrome_plugins = false
+disable_fieldtrial_testing_config = true
+enable_hangout_services_extension = false
+enable_mdns = true
+enable_remoting = false
+enable_reporting = false
+enable_service_discovery = false
+enable_widevine = true
+google_api_key = ""
+google_default_client_id = ""
+google_default_client_secret = ""
+safe_browsing_mode = 0
+use_official_google_api_keys = false
+use_unofficial_version_number = false
+
+# --- Target ---
+target_os = "mac"
+target_cpu = "arm64"
+rust_sysroot_absolute = ""
+rust_crubit_root = "//third_party/rust-toolchain"
+
+# --- Developer build ---
+is_debug = false
+is_component_build = false
+# Chromium 159 ships Clang/LLD 24 and supports the macOS 27 SDK directly.
+dcheck_always_on = false   # upstream DCHECKs can crash the tab under CDP on edge inputs
+symbol_level = 0
+blink_symbol_level = 0
+chrome_pgo_phase = 0
+use_remoteexec = false
+concurrent_links = 1
+treat_warnings_as_errors = false
+# Humanized input: --fingerprint-humanize-debug writes JSON lines for the QA stand (patch 135).
+enable_ombra_humanize_debug = true
+# chrome://credits with cursory-rs (LGPL, patch 137): the credits page is generated in
+# official builds only by default.
+generate_about_credits = true
+fatal_linker_warnings = false
+
+# --- Media / codecs ---
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+
+# config/args.gn also sets enable_nacl = false; that argument no longer exists in 150 and
+# gn rejects unknown arguments, so it is deliberately absent here.

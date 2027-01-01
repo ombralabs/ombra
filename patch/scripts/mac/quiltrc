@@ -1,0 +1,10 @@
+# quilt settings for the Ombra series (used by scripts/mac/q; QUILT_PATCHES is set there).
+# Same diff format as the imported patches: a/ b/ prefixes, no timestamps, no "Index:" lines.
+QUILT_PC=.pc
+QUILT_NO_DIFF_INDEX=1
+QUILT_NO_DIFF_TIMESTAMPS=1
+QUILT_DIFF_ARGS="-p ab --no-timestamps --no-index --color=auto"
+QUILT_REFRESH_ARGS="-p ab --no-timestamps --no-index"
+QUILT_PUSH_ARGS="--color=auto"
+QUILT_SERIES_ARGS="--color=auto"
+QUILT_PATCHES_ARGS="--color=auto"

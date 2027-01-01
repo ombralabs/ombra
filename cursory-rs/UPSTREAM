@@ -1,0 +1,11 @@
+Cursory        2.0.1  PyPI sdist sha256 273010ad732c5c8d6be9633ba3b708dd080414ebb453d88a193d4a6e1e85703d
+               git    https://github.com/Vinyzu/cursory de2df2d ("Prepare Release v2.0.1"; there is no v2.0.1 tag)
+cursory-js     2.0.2  https://github.com/JWriter20/cursory-js tag v2.0.2 = 766dd8faf83f4ec5aa960e5b73ee40d6b0a83aad
+dataset        data/trajectories.json.gz sha256 1bf3af168719a580e2c5d6fb439f894f9bfff72fc90147149cc531dee80b6203 (2356 records)
+numpy          2.3.5  ziggurat tables; fixtures recorded with numpy 2.3.5 on CPython 3.11
+fixtures       tests/fixtures/parity.json           cursory-js v2.0.2 test/fixtures/parity.json (149 cases)
+               tests/fixtures/parity-extended.json  scripts/generate_fixtures.py --cases 600
+
+Moving to a new upstream release: update the pins above, copy the new dataset, regenerate
+parity-extended.json with the new cursory, take cursory-js's new parity.json if there is one,
+then `cargo test --release` must pass with the tolerances in tests/parity.rs.
