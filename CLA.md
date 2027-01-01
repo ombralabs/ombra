@@ -37,5 +37,8 @@ You agree to notify Ombra Labs promptly of any facts or circumstances of which Y
 
 ## 6. How to Sign
 
-- **Individual contributors:** Accept the CLA when prompted by the repository's CLA check on your first pull request, or confirm acceptance in writing on your pull request.
+- **Individual contributors:** Comment the following line on your first pull request (our automated CLA check records your acceptance):
+  ```text
+  I have read the CLA Document and I hereby sign the CLA
+  ```
 - **Corporate contributors:** To execute a Corporate CLA covering multiple employees, email **admin@ombrabrowser.dev** with your organization name, authorized signatory, and covered GitHub accounts.
