@@ -2,10 +2,12 @@
 
 ## README translations
 
-Keep the canonical English README at the repository root. Put each translation
-in `translations/<locale>/README.md`, using the language tag as the directory
-name (for example, `ru`, `zh-Hans`, or `zh-Hant`). When adding or moving a
-translation, update the relative links in every README's language menu.
+Keep the canonical English README at the repository root and the canonical
+English checks guide at `checks/README.md`. Put each translation in
+`translations/<locale>/README.md` and `translations/<locale>/CHECKS.md`, using
+the language tag as the directory name (for example, `ru`, `zh-Hans`, or
+`zh-Hant`). When adding or moving a translation, update the relative links in
+every README's and CHECKS's language menu.
 
 Store charts, diagrams, and screenshots with language-specific text in
 `translations/<locale>/assets/`. For example, a Russian chart goes in

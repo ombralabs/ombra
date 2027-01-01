@@ -4,6 +4,9 @@ Start here if you are integrating Ombra from a script, adding a language SDK, or
 
 | Document | Read it when |
 |---|---|
+| [Configuration & Humanize](configuration.md) | You are configuring humanized input, fingerprints, profiles, env vars, Docker, or AI agents |
+| [Troubleshooting](troubleshooting.md) | You hit issues on Linux, in containers, on macOS, or on protected targets |
+| [Checks & Benchmarks](../checks/README.md) | You want benchmark results, covered fingerprint surfaces, or to run local/external verification |
 | [Architecture](architecture.md) | You need to know which component owns what, or how a launch actually works |
 | [Ombra Desktop (`ombralabs/manager`)](https://github.com/ombralabs/manager/blob/main/docs/README.md) | You work with the local desktop profile manager, encryption keys, or an existing desktop vault |
 | [SDK contract](sdk-contract.md) | You are implementing or reviewing an SDK |
