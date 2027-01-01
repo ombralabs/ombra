@@ -1,0 +1,225 @@
+name: cla
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  statuses: write
+
+concurrency:
+  group: cla-signatures
+  cancel-in-progress: false
+
+jobs:
+  cla-check:
+    name: Ombra CLA
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request != null)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify CLA signatures
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const SIGN_PHRASE = "I have read the CLA Document and I hereby sign the CLA";
+            const CLA_URL = `https://github.com/${context.repo.owner}/${context.repo.repo}/blob/main/CLA.md`;
+            const BRANCH = "cla-signatures";
+            const FILE_PATH = "signatures.json";
+            const MARKER = "<!-- ombra-cla-check -->";
+            const { owner, repo } = context.repo;
+
+            const isBot = (user) =>
+              !user || user.type === "Bot" || user.login.endsWith("[bot]");
+
+            let isSignComment = false;
+            let commenter = null;
+            if (context.eventName === "issue_comment") {
+              const raw = (context.payload.comment?.body || "").trim();
+              const normalized = raw.replace(/\.+$/, "").trim().toLowerCase();
+              const matchesSign = normalized === SIGN_PHRASE.toLowerCase();
+              const matchesRecheck = normalized === "recheck";
+              if (!matchesSign && !matchesRecheck) {
+                core.info("Comment is not a CLA signature or recheck command; skipping.");
+                return;
+              }
+              commenter = context.payload.comment.user;
+              isSignComment = matchesSign && !isBot(commenter);
+            }
+
+            const pull_number =
+              context.eventName === "pull_request_target"
+                ? context.payload.pull_request.number
+                : context.payload.issue.number;
+
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number });
+            if (pr.state !== "open") {
+              core.info(`PR #${pull_number} is ${pr.state}; skipping.`);
+              return;
+            }
+
+            async function loadLedger() {
+              const { data } = await github.rest.repos.getContent({
+                owner,
+                repo,
+                path: FILE_PATH,
+                ref: BRANCH,
+              });
+              const content = Buffer.from(data.content, "base64").toString("utf8");
+              return { sha: data.sha, doc: JSON.parse(content) };
+            }
+
+            function hasSigned(doc, user) {
+              const loginLower = user.login.toLowerCase();
+              return (doc.signedContributors || []).some(
+                (entry) =>
+                  (entry.userId && entry.userId === user.id) ||
+                  (entry.login && entry.login.toLowerCase() === loginLower)
+              );
+            }
+
+            let ledger = await loadLedger();
+
+            if (isSignComment && commenter && !hasSigned(ledger.doc, commenter)) {
+              ledger.doc.signedContributors = ledger.doc.signedContributors || [];
+              ledger.doc.signedContributors.push({
+                login: commenter.login,
+                userId: commenter.id,
+                prNumber: pull_number,
+                signedAt: new Date().toISOString(),
+                claVersion: ledger.doc.claVersion || "1",
+              });
+              const encoded = Buffer.from(
+                JSON.stringify(ledger.doc, null, 2) + "\n",
+                "utf8"
+              ).toString("base64");
+              await github.rest.repos.createOrUpdateFileContents({
+                owner,
+                repo,
+                branch: BRANCH,
+                path: FILE_PATH,
+                sha: ledger.sha,
+                message: `chore(cla): record CLA signature for @${commenter.login} (#${pull_number})`,
+                content: encoded,
+              });
+              core.info(`Recorded CLA signature for @${commenter.login}`);
+              ledger = await loadLedger();
+            }
+
+            const commits = await github.paginate(github.rest.pulls.listCommits, {
+              owner,
+              repo,
+              pull_number,
+              per_page: 100,
+            });
+
+            const requiredUsers = new Map();
+            const unlinkedCommits = [];
+
+            if (!isBot(pr.user)) {
+              requiredUsers.set(pr.user.login.toLowerCase(), pr.user);
+            }
+            for (const c of commits) {
+              if (!c.author) {
+                unlinkedCommits.push(c.sha.slice(0, 7));
+              } else if (!isBot(c.author)) {
+                requiredUsers.set(c.author.login.toLowerCase(), c.author);
+              }
+            }
+
+            const unsigned = [];
+            for (const user of requiredUsers.values()) {
+              if (!hasSigned(ledger.doc, user)) {
+                unsigned.push(user.login);
+              }
+            }
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: pull_number,
+              per_page: 100,
+            });
+            const existing = comments.find((c) => (c.body || "").includes(MARKER));
+
+            if (unsigned.length === 0 && unlinkedCommits.length === 0) {
+              await github.rest.repos.createCommitStatus({
+                owner,
+                repo,
+                sha: pr.head.sha,
+                state: "success",
+                context: "Ombra CLA",
+                description: "All contributors have signed the Ombra Labs CLA.",
+                target_url: CLA_URL,
+              });
+              if (existing) {
+                await github.rest.issues.updateComment({
+                  owner,
+                  repo,
+                  comment_id: existing.id,
+                  body: `${MARKER}\nAll contributors have signed the [Ombra Labs CLA](${CLA_URL}). Thank you!`,
+                });
+              }
+              core.info("All contributors have signed the CLA.");
+              return;
+            }
+
+            const lines = [
+              MARKER,
+              `Thank you for your contribution! Before we can merge this pull request, please read the [Ombra Labs CLA](${CLA_URL}).`,
+              "",
+            ];
+            if (unsigned.length > 0) {
+              lines.push(
+                `To sign, reply to this pull request with a comment containing:`,
+                "",
+                "```text",
+                SIGN_PHRASE,
+                "```",
+                "",
+                `Missing CLA signature(s): ${unsigned.map((u) => "@" + u).join(", ")}`
+              );
+            }
+            if (unlinkedCommits.length > 0) {
+              lines.push(
+                "",
+                `Commit(s) not linked to a GitHub account: ${unlinkedCommits.map((s) => "`" + s + "`").join(", ")}. Please associate the commit email with your GitHub account or amend the commit author, then comment \`recheck\`.`
+              );
+            }
+            const body = lines.join("\n");
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: pull_number,
+                body,
+              });
+            }
+
+            await github.rest.repos.createCommitStatus({
+              owner,
+              repo,
+              sha: pr.head.sha,
+              state: "failure",
+              context: "Ombra CLA",
+              description: "Waiting for CLA signature.",
+              target_url: CLA_URL,
+            });
+            core.setFailed(
+              `Missing CLA signatures (${unsigned.join(", ") || "none"}) or unlinked commits (${unlinkedCommits.join(", ") || "none"}).`
+            );
