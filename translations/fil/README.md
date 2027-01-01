@@ -160,19 +160,17 @@ Patakbuhin nang lokal: `node checks/benchmark/run.mjs --headless --runs 5` (idag
 
 ## Paghahambing
 
-| Tampok | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
-|---|---|---|---|---|---|---|
-| Engine ng browser | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
-| Open source (engine + SDK) | Oo (`Apache-2.0`) | Oo (`MIT`) | Oo (`Apache-2.0`) | Oo (`MPL-2.0`) | MIT SDK, closed binary | **Oo (`AGPL-3.0-only` + Commercial)** |
-| Mga account / key / limitasyon sa session | Wala | Wala | Wala | Wala | Pagsusuri ng lisensya / limitasyon sa tier | **Wala** |
-| Antas ng modipikasyon | Wala | JS injection sa loob ng pahina | Patch sa CDP / client | C++ source (Firefox) | C++ source (Chromium) | **C++ source (Chromium)** |
-| Automation API | Playwright | Playwright | Na-patch na Playwright | Playwright (Firefox) | Playwright / Puppeteer | **Opisyal na Playwright at Puppeteer** |
-| Magkatugmang fingerprint `seed` | Hindi | Hindi | Hindi | Oo | Oo | **Oo, bawat profile at eTLD+1** |
-| Native na `humanize` sa loob ng browser | Hindi | Hindi | Hindi | Cursor helper | Client wrapper | **Naka-built-in sa proseso ng browser** |
-| Pagsugpo sa leak ng `Runtime.enable` / CDP | Hindi | Hindi | Oo | N/A (Firefox) | Oo | **Engine patch + mga invariant ng SDK** |
-| Mga authenticated na proxy nang walang CLI leak | Hindi | Hindi | Hindi | Hindi | Bahagya | **Lokal na loopback relay** |
-| Offline na tagapamahala ng profile (GUI) | Hindi | Hindi | Hindi | Hindi | Hindi | **Ombra Desktop (macOS, Linux, Windows)** |
-| Paglipat mula sa Playwright | — | Pagpalit ng import | Pagpalit ng client | Pagpalit ng engine | Pagpalit ng import | **Pagpalit ng import at `launch()`** |
+| | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **Engine** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
+| **Mga patch sa C++** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% open source** | ✅ `AGPL-3.0` | ❌ Sarado | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **Walang susi o limit** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **Opisyal na Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Magkatugmang `seed`** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **In-browser `humanize`** | ✅ Native | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Proxy auth relay** | ✅ | ⚠️ Bahagya | ❌ | ❌ | ❌ |
+| **Offline GUI manager** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
 
 ## Mga SDK at ecosystem
 

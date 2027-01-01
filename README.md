@@ -160,19 +160,17 @@ Run locally: `node checks/benchmark/run.mjs --headless --runs 5` (add `--externa
 
 ## Comparison
 
-| Feature | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
-|---|---|---|---|---|---|---|
-| Browser engine | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
-| Open source (engine + SDK) | Yes (`Apache-2.0`) | Yes (`MIT`) | Yes (`Apache-2.0`) | Yes (`MPL-2.0`) | MIT SDK, closed binary | **Yes (`AGPL-3.0-only` + Commercial)** |
-| Accounts / keys / session limits | None | None | None | None | License check / tier limits | **None** |
-| Modification level | None | In-page JS injection | CDP / client patch | C++ source (Firefox) | C++ source (Chromium) | **C++ source (Chromium)** |
-| Automation API | Playwright | Playwright | Patched Playwright | Playwright (Firefox) | Playwright / Puppeteer | **Official Playwright & Puppeteer** |
-| Coherent fingerprint `seed` | No | No | No | Yes | Yes | **Yes, per profile and eTLD+1** |
-| Native in-browser `humanize` | No | No | No | Cursor helper | Client wrapper | **Built into browser process** |
-| `Runtime.enable` / CDP leak suppression | No | No | Yes | N/A (Firefox) | Yes | **Engine patch + SDK invariants** |
-| Authenticated proxy without CLI leak | No | No | No | No | Partial | **Local loopback relay** |
-| Offline GUI profile manager | No | No | No | No | No | **Ombra Desktop (macOS, Linux, Windows)** |
-| Migration from Playwright | — | Import change | Client swap | Engine switch | Import change | **Import and `launch()` swap** |
+| | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **Engine** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
+| **C++ source patches** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% open source** | ✅ `AGPL-3.0` | ❌ Closed binary | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **No keys or limits** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **Official Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Coherent `seed`** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **In-browser `humanize`** | ✅ Native | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Proxy auth relay** | ✅ | ⚠️ Partial | ❌ | ❌ | ❌ |
+| **Offline GUI manager** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
 
 ## SDKs and ecosystem
 

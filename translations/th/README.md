@@ -160,19 +160,17 @@ Ombra มาพร้อมชุดการตรวจสอบที่ท�
 
 ## การเปรียบเทียบ
 
-| คุณสมบัติ | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
-|---|---|---|---|---|---|---|
-| เอนจินเบราว์เซอร์ | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
-| โอเพนซอร์ส (เอนจิน + SDK) | ใช่ (`Apache-2.0`) | ใช่ (`MIT`) | ใช่ (`Apache-2.0`) | ใช่ (`MPL-2.0`) | SDK แบบ MIT, ไบนารีปิดซอร์ส | **ใช่ (`AGPL-3.0-only` + Commercial)** |
-| บัญชี / คีย์ / จำกัดเซสชัน | ไม่มี | ไม่มี | ไม่มี | ไม่มี | ตรวจสอบไลเซนส์ / จำกัดตามแพ็กเกจ | **ไม่มี** |
-| ระดับการปรับแต่ง | ไม่มี | ฉีด JS ในหน้าเว็บ | แพตช์ CDP / ไคลเอนต์ | ซอร์สโค้ด C++ (Firefox) | ซอร์สโค้ด C++ (Chromium) | **ซอร์สโค้ด C++ (Chromium)** |
-| API ระบบอัตโนมัติ | Playwright | Playwright | Playwright ที่แพตช์แล้ว | Playwright (Firefox) | Playwright / Puppeteer | **Playwright และ Puppeteer อย่างเป็นทางการ** |
-| ฟิงเกอร์พรินต์ที่สอดคล้องตาม `seed` | ไม่ | ไม่ | ไม่ | ใช่ | ใช่ | **ใช่ แยกตามโปรไฟล์และ eTLD+1** |
-| `humanize` เนทีฟในเบราว์เซอร์ | ไม่ | ไม่ | ไม่ | ตัวช่วยเคอร์เซอร์ | ตัวห่อหุ้มฝั่งไคลเอนต์ | **ฝังในโพรเซสของเบราว์เซอร์** |
-| การระงับการรั่วไหล `Runtime.enable` / CDP | ไม่ | ไม่ | ใช่ | N/A (Firefox) | ใช่ | **แพตช์เอนจิน + ข้อกำหนด SDK** |
-| พร็อกซีแบบยืนยันตัวตนโดยไม่รั่วใน CLI | ไม่ | ไม่ | ไม่ | ไม่ | บางส่วน | **รีเลย์ loopback ในเครื่อง** |
-| ตัวจัดการโปรไฟล์ออฟไลน์ (GUI) | ไม่ | ไม่ | ไม่ | ไม่ | ไม่ | **Ombra Desktop (macOS, Linux, Windows)** |
-| การย้ายจาก Playwright | — | เปลี่ยน import | เปลี่ยนไคลเอนต์ | เปลี่ยนเอนจิน | เปลี่ยน import | **เปลี่ยน import และ `launch()`** |
+| | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **เอนจิน** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
+| **แพตช์ระดับ C++** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **โอเพ่นซอร์ส 100%** | ✅ `AGPL-3.0` | ❌ ไบนารีปิด | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **ไม่มีคีย์ / ไม่จำกัด** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **Playwright & Puppeteer ทางการ** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **`seed` สอดคล้องกัน** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **`humanize` ในเบราว์เซอร์** | ✅ เนทีฟ | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **รีเลย์พร็อกซีพร้อมยืนยันตัวตน** | ✅ | ⚠️ บางส่วน | ❌ | ❌ | ❌ |
+| **ตัวจัดการ GUI ออฟไลน์** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
 
 ## SDK และระบบนิเวศ
 

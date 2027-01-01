@@ -160,19 +160,17 @@ Ombra는 전송(`L0`), 신원(`L1`), 핑거프린트 탐지기(`L2`: CreepJS, Fi
 
 ## 비교
 
-| 기능 | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
-|---|---|---|---|---|---|---|
-| 브라우저 엔진 | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
-| 오픈 소스 (엔진 + SDK) | 지원 (`Apache-2.0`) | 지원 (`MIT`) | 지원 (`Apache-2.0`) | 지원 (`MPL-2.0`) | MIT SDK, 바이너리 비공개 | **지원 (`AGPL-3.0-only` + 상용)** |
-| 계정 / 키 / 세션 제한 | 없음 | 없음 | 없음 | 없음 | 라이선스 확인 / 등급 제한 | **없음** |
-| 수정 수준 | 없음 | 페이지 내 JS 인젝션 | CDP / 클라이언트 패치 | C++ 소스 (Firefox) | C++ 소스 (Chromium) | **C++ 소스 (Chromium)** |
-| 자동화 API | Playwright | Playwright | 패치된 Playwright | Playwright (Firefox) | Playwright / Puppeteer | **공식 Playwright 및 Puppeteer** |
-| 일관된 핑거프린트 `seed` | 미지원 | 미지원 | 미지원 | 지원 | 지원 | **지원 (프로필 및 eTLD+1별)** |
-| 브라우저 내 네이티브 `humanize` | 미지원 | 미지원 | 미지원 | 커서 헬퍼 | 클라이언트 래퍼 | **브라우저 프로세스 내장** |
-| `Runtime.enable` / CDP 유출 억제 | 미지원 | 미지원 | 지원 | 해당 없음 (Firefox) | 지원 | **엔진 패치 + SDK 불변 규칙** |
-| CLI 유출 없는 인증 프록시 | 미지원 | 미지원 | 미지원 | 미지원 | 부분 지원 | **로컬 루프백 릴레이** |
-| 오프라인 GUI 프로필 관리자 | 미지원 | 미지원 | 미지원 | 미지원 | 미지원 | **Ombra Desktop (macOS, Linux, Windows)** |
-| Playwright에서 마이그레이션 | — | 임포트 변경 | 클라이언트 교체 | 엔진 변경 | 임포트 변경 | **임포트와 `launch()` 교체** |
+| | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **엔진** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
+| **C++ 소스 패치** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% 오픈소스** | ✅ `AGPL-3.0` | ❌ 비공개 바이너리 | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **키 / 세션 제한 없음** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **공식 Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ 포크 | ⚠️ Playwright |
+| **일관된 `seed`** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **브라우저 내장 `humanize`** | ✅ 네이티브 | ⚠️ 래퍼 | ⚠️ 헬퍼 | ❌ | ❌ |
+| **인증 프록시 릴레이** | ✅ | ⚠️ 부분 | ❌ | ❌ | ❌ |
+| **오프라인 GUI 관리자** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
 
 ## SDK 및 생태계
 

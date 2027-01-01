@@ -160,19 +160,17 @@ Ombra には、トランスポート（`L0`）、アイデンティティ（`L1`
 
 ## 比較
 
-| 機能 | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
-|---|---|---|---|---|---|---|
-| ブラウザエンジン | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
-| オープンソース（エンジン + SDK） | あり（`Apache-2.0`） | あり（`MIT`） | あり（`Apache-2.0`） | あり（`MPL-2.0`） | MIT SDK、バイナリ非公開 | **あり（`AGPL-3.0-only` + 商用）** |
-| アカウント / キー / セッション上限 | なし | なし | なし | なし | ライセンス認証 / プラン上限 | **なし** |
-| 変更レイヤー | なし | ページ内 JS インジェクション | CDP / クライアントパッチ | C++ ソース（Firefox） | C++ ソース（Chromium） | **C++ ソース（Chromium）** |
-| 自動化 API | Playwright | Playwright | パッチ版 Playwright | Playwright（Firefox） | Playwright / Puppeteer | **公式 Playwright および Puppeteer** |
-| 一貫したフィンガープリント `seed` | なし | なし | なし | あり | あり | **あり（プロファイルおよび eTLD+1 単位）** |
-| ブラウザ内ネイティブ `humanize` | なし | なし | なし | カーソル補助 | クライアントラッパー | **ブラウザプロセスに組み込み** |
-| `Runtime.enable` / CDP リーク抑制 | なし | なし | あり | 対象外（Firefox） | あり | **エンジンパッチ + SDK 不変条件** |
-| CLI リークなしの認証付きプロキシ | なし | なし | なし | なし | 部分的 | **ローカルループバックリレー** |
-| オフライン GUI プロファイルマネージャー | なし | なし | なし | なし | なし | **Ombra Desktop（macOS、Linux、Windows）** |
-| Playwright からの移行 | — | インポート変更 | クライアント置換 | エンジン変更 | インポート変更 | **インポートと `launch()` の差し替え** |
+| | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **エンジン** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
+| **C++ ソースパッチ** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% オープンソース** | ✅ `AGPL-3.0` | ❌ 非公開バイナリ | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **キー・回数制限なし** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **公式 Playwright / Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ フォーク | ⚠️ Playwright |
+| **一貫した `seed`** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **ブラウザ内蔵 `humanize`** | ✅ ネイティブ | ⚠️ ラッパー | ⚠️ ヘルパー | ❌ | ❌ |
+| **認証プロキシ中継** | ✅ | ⚠️ 一部 | ❌ | ❌ | ❌ |
+| **オフライン GUI マネージャー** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
 
 ## SDK とエコシステム
 

@@ -160,19 +160,17 @@ Chạy cục bộ: `node checks/benchmark/run.mjs --headless --runs 5` (thêm `-
 
 ## So sánh
 
-| Tính năng | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
-|---|---|---|---|---|---|---|
-| Engine trình duyệt | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
-| Mã nguồn mở (engine + SDK) | Có (`Apache-2.0`) | Có (`MIT`) | Có (`Apache-2.0`) | Có (`MPL-2.0`) | SDK MIT, nhị phân đóng | **Có (`AGPL-3.0-only` + Thương mại)** |
-| Tài khoản / khóa / giới hạn phiên | Không | Không | Không | Không | Kiểm tra bản quyền / hạn mức | **Không** |
-| Cấp độ chỉnh sửa | Không có | Chèn JS trong trang | Vá CDP / client | Mã nguồn C++ (Firefox) | Mã nguồn C++ (Chromium) | **Mã nguồn C++ (Chromium)** |
-| API tự động hóa | Playwright | Playwright | Playwright đã vá | Playwright (Firefox) | Playwright / Puppeteer | **Playwright & Puppeteer chính thức** |
-| `seed` fingerprint nhất quán | Không | Không | Không | Có | Có | **Có, theo hồ sơ và eTLD+1** |
-| `humanize` gốc trong trình duyệt | Không | Không | Không | Trợ giúp con trỏ | Lớp bọc phía client | **Tích hợp trong tiến trình trình duyệt** |
-| Triệt tiêu rò rỉ `Runtime.enable` / CDP | Không | Không | Có | Không áp dụng (Firefox) | Có | **Bản vá engine + các bất biến SDK** |
-| Proxy xác thực không lộ qua CLI | Không | Không | Không | Không | Một phần | **Bộ chuyển tiếp loopback cục bộ** |
-| Trình quản lý hồ sơ GUI ngoại tuyến | Không | Không | Không | Không | Không | **Ombra Desktop (macOS, Linux, Windows)** |
-| Chuyển đổi từ Playwright | — | Đổi import | Đổi client | Đổi engine | Đổi import | **Đổi import và `launch()`** |
+| | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **Nhân trình duyệt** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
+| **Vá mã nguồn C++** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% mã nguồn mở** | ✅ `AGPL-3.0` | ❌ Đóng | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **Không khóa / giới hạn** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **Playwright & Puppeteer chính thức** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **`seed` nhất quán** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **`humanize` trong trình duyệt** | ✅ Tích hợp | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Relay proxy có xác thực** | ✅ | ⚠️ Một phần | ❌ | ❌ | ❌ |
+| **Trình quản lý GUI ngoại tuyến** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
 
 ## SDK và hệ sinh thái
 

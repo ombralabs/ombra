@@ -160,19 +160,17 @@ Yerel olarak çalıştırın: `node checks/benchmark/run.mjs --headless --runs 5
 
 ## Karşılaştırma
 
-| Özellik | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
-|---|---|---|---|---|---|---|
-| Tarayıcı motoru | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
-| Açık kaynak (motor + SDK) | Evet (`Apache-2.0`) | Evet (`MIT`) | Evet (`Apache-2.0`) | Evet (`MPL-2.0`) | MIT SDK, kapalı ikili dosya | **Evet (`AGPL-3.0-only` + Commercial)** |
-| Hesap / anahtar / oturum sınırı | Yok | Yok | Yok | Yok | Lisans kontrolü / kademe sınırları | **Yok** |
-| Değişiklik düzeyi | Yok | Sayfa içi JS enjeksiyonu | CDP / istemci yaması | C++ kaynak kodu (Firefox) | C++ kaynak kodu (Chromium) | **C++ kaynak kodu (Chromium)** |
-| Otomasyon API'si | Playwright | Playwright | Yamalı Playwright | Playwright (Firefox) | Playwright / Puppeteer | **Resmi Playwright ve Puppeteer** |
-| Tutarlı parmak izi `seed` değeri | Hayır | Hayır | Hayır | Evet | Evet | **Evet, profil ve eTLD+1 başına** |
-| Tarayıcı içi yerleşik `humanize` | Hayır | Hayır | Hayır | İmleç yardımcısı | İstemci sarmalayıcısı | **Tarayıcı sürecinde yerleşik** |
-| `Runtime.enable` / CDP sızıntı bastırma | Hayır | Hayır | Evet | Geçersiz (Firefox) | Evet | **Motor yaması + SDK değişmezleri** |
-| CLI sızıntısı olmadan kimlik doğrulamalı proxy | Hayır | Hayır | Hayır | Hayır | Kısmi | **Yerel loopback aktarıcı** |
-| Çevrimdışı profil yöneticisi (GUI) | Hayır | Hayır | Hayır | Hayır | Hayır | **Ombra Desktop (macOS, Linux, Windows)** |
-| Playwright'tan geçiş | — | İçe aktarma değişikliği | İstemci değişimi | Motor değişimi | İçe aktarma değişikliği | **İçe aktarma ve `launch()` değişimi** |
+| | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **Motor** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
+| **C++ kaynak yamaları** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **%100 açık kaynak** | ✅ `AGPL-3.0` | ❌ Kapalı | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **Anahtar / limit yok** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **Resmi Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Tutarlı `seed`** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Tarayıcı içi `humanize`** | ✅ Yerel | ⚠️ Wrapper | ⚠️ Yardımcı | ❌ | ❌ |
+| **Proxy kimlik rölesi** | ✅ | ⚠️ Kısmi | ❌ | ❌ | ❌ |
+| **Çevrimdışı GUI yöneticisi** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
 
 ## SDK ve ekosistem
 

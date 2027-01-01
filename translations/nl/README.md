@@ -160,19 +160,17 @@ Lokaal uitvoeren: `node checks/benchmark/run.mjs --headless --runs 5` (voeg `--e
 
 ## Vergelijking
 
-| Functie | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
-|---|---|---|---|---|---|---|
-| Browserengine | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
-| Open source (engine + SDK) | Ja (`Apache-2.0`) | Ja (`MIT`) | Ja (`Apache-2.0`) | Ja (`MPL-2.0`) | MIT SDK, gesloten binary | **Ja (`AGPL-3.0-only` + Commercial)** |
-| Accounts / sleutels / sessielimieten | Geen | Geen | Geen | Geen | Licentiecontrole / limieten | **Geen** |
-| Modificatieniveau | Geen | JS-injectie in de pagina | CDP- / clientpatch | C++-broncode (Firefox) | C++-broncode (Chromium) | **C++-broncode (Chromium)** |
-| Automatiserings-API | Playwright | Playwright | Gepatchte Playwright | Playwright (Firefox) | Playwright / Puppeteer | **Officiële Playwright en Puppeteer** |
-| Coherente fingerprint-`seed` | Nee | Nee | Nee | Ja | Ja | **Ja, per profiel en eTLD+1** |
-| Native in-browser `humanize` | Nee | Nee | Nee | Cursorhelper | Clientwrapper | **Ingebouwd in het browserproces** |
-| Onderdrukking van `Runtime.enable` / CDP-lekken | Nee | Nee | Ja | N.v.t. (Firefox) | Ja | **Enginepatch + SDK-invarianten** |
-| Geauthenticeerde proxy zonder CLI-lek | Nee | Nee | Nee | Nee | Gedeeltelijk | **Lokale loopback-relay** |
-| Offline profielbeheerder (GUI) | Nee | Nee | Nee | Nee | Nee | **Ombra Desktop (macOS, Linux, Windows)** |
-| Migratie vanaf Playwright | — | Importwijziging | Client wisselen | Engine wisselen | Importwijziging | **Import en `launch()` vervangen** |
+| | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **Engine** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
+| **C++-broncodepatches** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% open source** | ✅ `AGPL-3.0` | ❌ Gesloten | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **Geen sleutels of limieten** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **Officiële Playwright & Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **Coherente `seed`** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Ingebouwde `humanize`** | ✅ Native | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Proxy-auth-relay** | ✅ | ⚠️ Deels | ❌ | ❌ | ❌ |
+| **Offline GUI-beheerder** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
 
 ## SDK's en ecosysteem
 

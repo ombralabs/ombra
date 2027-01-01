@@ -160,19 +160,17 @@ Rulare locală: `node checks/benchmark/run.mjs --headless --runs 5` (adaugă `--
 
 ## Comparație
 
-| Funcționalitate | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
-|---|---|---|---|---|---|---|
-| Motor browser | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
-| Open source (motor + SDK) | Da (`Apache-2.0`) | Da (`MIT`) | Da (`Apache-2.0`) | Da (`MPL-2.0`) | MIT SDK, binar închis | **Da (`AGPL-3.0-only` + Commercial)** |
-| Conturi / chei / limite de sesiuni | Nu | Nu | Nu | Nu | Verificare licență / limite | **Nu** |
-| Nivel de modificare | Niciunul | Injecție JS în pagină | Patch CDP / client | Cod sursă C++ (Firefox) | Cod sursă C++ (Chromium) | **Cod sursă C++ (Chromium)** |
-| API de automatizare | Playwright | Playwright | Playwright modificat | Playwright (Firefox) | Playwright / Puppeteer | **Playwright și Puppeteer oficial** |
-| `seed` coerent al amprentei | Nu | Nu | Nu | Da | Da | **Da, per profil și eTLD+1** |
-| `humanize` nativ în browser | Nu | Nu | Nu | Helper de cursor | Wrapper client | **Integrat în procesul browserului** |
-| Suprimare `Runtime.enable` / scurgeri CDP | Nu | Nu | Da | N/A (Firefox) | Da | **Patch în motor + invarianți SDK** |
-| Proxy autentificat fără scurgere în CLI | Nu | Nu | Nu | Nu | Parțial | **Releu loopback local** |
-| Manager de profiluri offline (GUI) | Nu | Nu | Nu | Nu | Nu | **Ombra Desktop (macOS, Linux, Windows)** |
-| Migrare de la Playwright | — | Schimbarea importului | Schimbarea clientului | Schimbarea motorului | Schimbarea importului | **Înlocuirea importului și a `launch()`** |
+| | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **Motor** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
+| **Patch-uri sursă C++** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% open source** | ✅ `AGPL-3.0` | ❌ Închis | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **Fără chei sau limite** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **Playwright și Puppeteer oficiale** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **`seed` coerent** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **`humanize` nativ** | ✅ Integrat | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Releu proxy cu auth** | ✅ | ⚠️ Parțial | ❌ | ❌ | ❌ |
+| **Manager GUI offline** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
 
 ## SDK-uri și ecosistem
 

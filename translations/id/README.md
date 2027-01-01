@@ -160,19 +160,17 @@ Jalankan secara lokal: `node checks/benchmark/run.mjs --headless --runs 5` (tamb
 
 ## Perbandingan
 
-| Fitur | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
-|---|---|---|---|---|---|---|
-| Mesin browser | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
-| Open source (mesin + SDK) | Ya (`Apache-2.0`) | Ya (`MIT`) | Ya (`Apache-2.0`) | Ya (`MPL-2.0`) | SDK MIT, biner tertutup | **Ya (`AGPL-3.0-only` + Commercial)** |
-| Akun / kunci / batas sesi | Tidak ada | Tidak ada | Tidak ada | Tidak ada | Pemeriksaan lisensi / batas paket | **Tidak ada** |
-| Tingkat modifikasi | Tidak ada | Injeksi JS di halaman | Patch CDP / klien | Kode sumber C++ (Firefox) | Kode sumber C++ (Chromium) | **Kode sumber C++ (Chromium)** |
-| API otomatisasi | Playwright | Playwright | Playwright yang dipatch | Playwright (Firefox) | Playwright / Puppeteer | **Playwright & Puppeteer resmi** |
-| `seed` fingerprint koheren | Tidak | Tidak | Tidak | Ya | Ya | **Ya, per profil dan eTLD+1** |
-| `humanize` native di browser | Tidak | Tidak | Tidak | Helper kursor | Pembungkus klien | **Terintegrasi di proses browser** |
-| Peredaman `Runtime.enable` / kebocoran CDP | Tidak | Tidak | Ya | N/A (Firefox) | Ya | **Patch mesin + invarian SDK** |
-| Proksi terautentikasi tanpa kebocoran CLI | Tidak | Tidak | Tidak | Tidak | Sebagian | **Relay loopback lokal** |
-| Manajer profil offline (GUI) | Tidak | Tidak | Tidak | Tidak | Tidak | **Ombra Desktop (macOS, Linux, Windows)** |
-| Migrasi dari Playwright | — | Ubah impor | Ganti klien | Ganti mesin | Ubah impor | **Ganti impor dan `launch()`** |
+| | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **Mesin** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
+| **Patch kode C++** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% open source** | ✅ `AGPL-3.0` | ❌ Tertutup | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **Tanpa kunci / batas** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **Playwright & Puppeteer resmi** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **`seed` konsisten** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **`humanize` bawaan** | ✅ Native | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Relay proxy berautentikasi** | ✅ | ⚠️ Sebagian | ❌ | ❌ | ❌ |
+| **Manajer GUI offline** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
 
 ## SDK dan ekosistem
 

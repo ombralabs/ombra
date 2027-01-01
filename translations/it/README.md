@@ -160,19 +160,17 @@ Esecuzione locale: `node checks/benchmark/run.mjs --headless --runs 5` (aggiungi
 
 ## Confronto
 
-| Funzionalità | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
-|---|---|---|---|---|---|---|
-| Motore del browser | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
-| Open source (motore + SDK) | Sì (`Apache-2.0`) | Sì (`MIT`) | Sì (`Apache-2.0`) | Sì (`MPL-2.0`) | SDK MIT, binario chiuso | **Sì (`AGPL-3.0-only` + Commercial)** |
-| Account / chiavi / limiti di sessione | Nessuno | Nessuno | Nessuno | Nessuno | Verifica licenza / limiti piano | **Nessuno** |
-| Livello di modifica | Nessuno | Iniezione JS nella pagina | Patch CDP / client | Codice sorgente C++ (Firefox) | Codice sorgente C++ (Chromium) | **Codice sorgente C++ (Chromium)** |
-| API di automazione | Playwright | Playwright | Playwright patchato | Playwright (Firefox) | Playwright / Puppeteer | **Playwright e Puppeteer ufficiali** |
-| `seed` coerente del fingerprint | No | No | No | Sì | Sì | **Sì, per profilo ed eTLD+1** |
-| `humanize` nativo nel browser | No | No | No | Helper cursore | Wrapper client | **Integrato nel processo del browser** |
-| Soppressione di `Runtime.enable` / leak CDP | No | No | Sì | N/A (Firefox) | Sì | **Patch del motore + invarianti SDK** |
-| Proxy autenticati senza leak da CLI | No | No | No | No | Parziale | **Relay loopback locale** |
-| Gestore di profili offline (GUI) | No | No | No | No | No | **Ombra Desktop (macOS, Linux, Windows)** |
-| Migrazione da Playwright | — | Cambio di import | Cambio di client | Cambio di motore | Cambio di import | **Sostituzione di import e `launch()`** |
+| | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **Motore** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
+| **Patch C++ sorgente** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% open source** | ✅ `AGPL-3.0` | ❌ Chiuso | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **Nessuna chiave o limite** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **Playwright & Puppeteer ufficiali** | ✅ | ✅ | ⚠️ Firefox | ❌ Fork | ⚠️ Playwright |
+| **`seed` coerente** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **`humanize` nativo** | ✅ Integrato | ⚠️ Wrapper | ⚠️ Helper | ❌ | ❌ |
+| **Relay proxy con auth** | ✅ | ⚠️ Parziale | ❌ | ❌ | ❌ |
+| **Gestore GUI offline** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
 
 ## SDK ed ecosistema
 

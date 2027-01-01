@@ -160,19 +160,17 @@ Ombra 隨附可重複執行的驗證套件，涵蓋傳輸層（`L0`）、身分�
 
 ## 比較
 
-| 功能特性 | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
-|---|---|---|---|---|---|---|
-| 瀏覽器引擎 | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
-| 開源（引擎 + SDK） | 是（`Apache-2.0`） | 是（`MIT`） | 是（`Apache-2.0`） | 是（`MPL-2.0`） | MIT SDK，閉源執行檔 | **是（`AGPL-3.0-only` + 商業授權）** |
-| 帳號／金鑰／工作階段限制 | 無 | 無 | 無 | 無 | 授權檢查／分級上限 | **無** |
-| 修改層級 | 無 | 頁面內 JS 注入 | CDP／用戶端修補 | C++ 原始碼（Firefox） | C++ 原始碼（Chromium） | **C++ 原始碼（Chromium）** |
-| 自動化 API | Playwright | Playwright | 修補版 Playwright | Playwright（Firefox） | Playwright / Puppeteer | **官方 Playwright 與 Puppeteer** |
-| 一致性指紋 `seed` | 否 | 否 | 否 | 是 | 是 | **是，依設定檔與 eTLD+1** |
-| 瀏覽器內原生 `humanize` | 否 | 否 | 否 | 游標輔助工具 | 用戶端封裝層 | **內建於瀏覽器處理程序** |
-| `Runtime.enable`／CDP 外洩抑制 | 否 | 否 | 是 | 不適用（Firefox） | 是 | **引擎修補 + SDK 不變量** |
-| 無 CLI 外洩的驗證代理 | 否 | 否 | 否 | 否 | 部分支援 | **本機迴路中繼** |
-| 離線 GUI 設定檔管理器 | 否 | 否 | 否 | 否 | 否 | **Ombra Desktop（macOS、Linux、Windows）** |
-| 從 Playwright 遷移 | — | 變更匯入 | 更換用戶端 | 更換引擎 | 變更匯入 | **替換匯入與 `launch()`** |
+| | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **瀏覽器核心** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
+| **C++ 原始碼修補** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% 開源** | ✅ `AGPL-3.0` | ❌ 閉源二進位 | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **無金鑰 / 無限制** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **官方 Playwright 與 Puppeteer** | ✅ | ✅ | ⚠️ 僅 Firefox | ❌ 分支版 | ⚠️ Playwright |
+| **一致的 `seed` 指紋** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **內建 `humanize` 模擬** | ✅ 原生 | ⚠️ 包裝層 | ⚠️ 輔助工具 | ❌ | ❌ |
+| **驗證代理中繼（無 CLI 外洩）** | ✅ | ⚠️ 部分 | ❌ | ❌ | ❌ |
+| **離線 GUI 設定檔管理器** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
 
 ## SDK 與生態系
 

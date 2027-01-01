@@ -160,19 +160,17 @@ Ombra एक दोहराई जा सकने वाली सत्या
 
 ## तुलना
 
-| विशेषता | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
-|---|---|---|---|---|---|---|
-| ब्राउज़र इंजन | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
-| ओपन सोर्स (इंजन + SDK) | हाँ (`Apache-2.0`) | हाँ (`MIT`) | हाँ (`Apache-2.0`) | हाँ (`MPL-2.0`) | MIT SDK, क्लोज़्ड बाइनरी | **हाँ (`AGPL-3.0-only` + Commercial)** |
-| खाते / कुंजियाँ / सेशन सीमाएँ | कोई नहीं | कोई नहीं | कोई नहीं | कोई नहीं | लाइसेंस जाँच / प्लान सीमाएँ | **कोई नहीं** |
-| संशोधन स्तर | कोई नहीं | इन-पेज JS इंजेक्शन | CDP / क्लाइंट पैच | C++ सोर्स (Firefox) | C++ सोर्स (Chromium) | **C++ सोर्स (Chromium)** |
-| ऑटोमेशन API | Playwright | Playwright | पैच किया गया Playwright | Playwright (Firefox) | Playwright / Puppeteer | **आधिकारिक Playwright और Puppeteer** |
-| सुसंगत फ़िंगरप्रिंट `seed` | नहीं | नहीं | नहीं | हाँ | हाँ | **हाँ, प्रति प्रोफ़ाइल और eTLD+1** |
-| ब्राउज़र में नेटिव `humanize` | नहीं | नहीं | नहीं | कर्सर हेल्पर | क्लाइंट रैपर | **ब्राउज़र प्रोसेस में अंतर्निहित** |
-| `Runtime.enable` / CDP लीक दमन | नहीं | नहीं | हाँ | N/A (Firefox) | हाँ | **इंजन पैच + SDK इनवेरिएंट्स** |
-| CLI लीक के बिना प्रमाणीकृत प्रॉक्सी | नहीं | नहीं | नहीं | नहीं | आंशिक | **लोकल लूपबैक रिले** |
-| ऑफ़लाइन GUI प्रोफ़ाइल मैनेजर | नहीं | नहीं | नहीं | नहीं | नहीं | **Ombra Desktop (macOS, Linux, Windows)** |
-| Playwright से माइग्रेशन | — | इम्पोर्ट बदलें | क्लाइंट बदलें | इंजन बदलें | इम्पोर्ट बदलें | **इम्पोर्ट और `launch()` बदलें** |
+| | **Ombra** | CloakBrowser | Camoufox | Patchright | playwright-stealth |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **इंजन** | **Chromium** | Chromium | Firefox | Chromium | Chromium |
+| **C++ सोर्स पैच** | ✅ | ✅ | ✅ | ❌ CDP | ❌ JS |
+| **100% ओपन सोर्स** | ✅ `AGPL-3.0` | ❌ बंद बाइनरी | ✅ `MPL-2.0` | ✅ `Apache-2.0` | ✅ `MIT` |
+| **कोई कुंजी / सीमा नहीं** | ✅ | ❌ | ✅ | ✅ | ✅ |
+| **आधिकारिक Playwright व Puppeteer** | ✅ | ✅ | ⚠️ Firefox | ❌ फ़ॉर्क | ⚠️ Playwright |
+| **सुसंगत `seed`** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **इन-ब्राउज़र `humanize`** | ✅ नेटिव | ⚠️ रैपर | ⚠️ हेल्पर | ❌ | ❌ |
+| **प्रॉक्सी ऑथ रिले** | ✅ | ⚠️ आंशिक | ❌ | ❌ | ❌ |
+| **ऑफ़लाइन GUI मैनेजर** | ✅ Desktop | ❌ | ❌ | ❌ | ❌ |
 
 ## SDK और इकोसिस्टम
 
