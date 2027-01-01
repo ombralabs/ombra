@@ -1,3 +1,4 @@
+# Runs only GitHub REST API calls (never checks out fork code); allowed via repo Actions policy #45441.
 name: cla
 
 on:
