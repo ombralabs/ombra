@@ -174,31 +174,6 @@ Ombra มาพร้อมชุดการตรวจสอบที่ท�
 | ตัวจัดการโปรไฟล์ออฟไลน์ (GUI) | ไม่ | ไม่ | ไม่ | ไม่ | ไม่ | **Ombra Desktop (macOS, Linux, Windows)** |
 | การย้ายจาก Playwright | — | เปลี่ยน import | เปลี่ยนไคลเอนต์ | เปลี่ยนเอนจิน | เปลี่ยน import | **เปลี่ยน import และ `launch()`** |
 
-## หลักการทำงาน
-
-```mermaid
-flowchart LR
-    Script["สคริปต์ของคุณ<br/>Playwright · Puppeteer"]
-    SDK["Ombra SDK<br/>launch() + สะพานเชื่อม CDP"]
-    Relay["รีเลย์พร็อกซีในเครื่อง<br/>เมื่อต้องยืนยันตัวตน"]
-    Engine["Ombra Chromium<br/>เอนจินที่แพตช์ระดับ C++"]
-    Client["ไคลเอนต์เนทีฟ<br/>Playwright · Puppeteer"]
-    Profile[("โปรไฟล์<br/>seed · คุกกี้ · สตอเรจ")]
-
-    Script -->|"launch()"| SDK
-    SDK -->|"ตรวจสอบ + เปิดเอนจิน"| Engine
-    SDK -.->|"ยืนยันตัวตนพร็อกซี"| Relay
-    Relay -.-> Engine
-    SDK -->|"เชื่อมต่อผ่าน CDP"| Client
-    Script -->|"page API"| Client
-    Client -->|"CDP ผ่าน loopback"| Engine
-    Engine --> Profile
-```
-
-เมื่อเรียก `launch()` ตัว SDK จะตรวจสอบเอนจิน (Ed25519 + SHA-256), ล็อกไดเรกทอรีโปรไฟล์, เปิดรีเลย์ loopback ในหน่วยความจำหากพร็อกซีใช้ข้อมูลรับรอง, เปิด Ombra Chromium โดยผูกกับ `127.0.0.1` อย่างเคร่งครัด และเชื่อมต่อไคลเอนต์ Playwright หรือ Puppeteer อย่างเป็นทางการโดยไม่มี init-script, ไม่เรียก `Runtime.enable` และไม่เขียนทับผ่าน `Emulation.*` หลังจากเปิดใช้งานแล้ว สคริปต์ของคุณจะสื่อสารกับ Chromium โดยตรง
-
-ดูรายละเอียดข้อกำหนดและวงจรการทำงานได้ที่ [สถาปัตยกรรม](../../docs/architecture.md) และ [สัญญา SDK (`v0.2`)](../../docs/sdk-contract.md)
-
 ## SDK และระบบนิเวศ
 
 | คอมโพเนนต์ | สถานะ | เอกสารและแพ็กเกจ |

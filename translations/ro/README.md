@@ -174,31 +174,6 @@ Rulare locală: `node checks/benchmark/run.mjs --headless --runs 5` (adaugă `--
 | Manager de profiluri offline (GUI) | Nu | Nu | Nu | Nu | Nu | **Ombra Desktop (macOS, Linux, Windows)** |
 | Migrare de la Playwright | — | Schimbarea importului | Schimbarea clientului | Schimbarea motorului | Schimbarea importului | **Înlocuirea importului și a `launch()`** |
 
-## Cum funcționează
-
-```mermaid
-flowchart LR
-    Script["Scriptul tău<br/>Playwright · Puppeteer"]
-    SDK["Ombra SDK<br/>launch() + punte CDP"]
-    Relay["Releu proxy local<br/>când este necesară autentificarea"]
-    Engine["Ombra Chromium<br/>motor cu patch-uri C++"]
-    Client["Client nativ<br/>Playwright · Puppeteer"]
-    Profile[("Profil<br/>seed · cookie-uri · stocare")]
-
-    Script -->|"launch()"| SDK
-    SDK -->|"verificare + pornire"| Engine
-    SDK -.->|"autentificare proxy"| Relay
-    Relay -.-> Engine
-    SDK -->|"conectare prin CDP"| Client
-    Script -->|"API de pagină"| Client
-    Client -->|"CDP loopback"| Engine
-    Engine --> Profile
-```
-
-La apelul `launch()`, SDK-ul verifică motorul (Ed25519 + SHA-256), blochează directorul profilului, pornește un releu loopback în memorie dacă proxy-ul folosește credențiale, pornește Ombra Chromium legat strict la `127.0.0.1` și atașează clientul oficial Playwright sau Puppeteer fără scripturi init, fără apeluri `Runtime.enable` și fără suprascrieri `Emulation.*`. După lansare, scriptul tău comunică direct cu Chromium.
-
-Consultă [Arhitectura](../../docs/architecture.md) și [Contractul SDK (`v0.2`)](../../docs/sdk-contract.md) pentru detalii despre invarianți și ciclul de viață.
-
 ## SDK-uri și ecosistem
 
 | Componentă | Stare | Documentație și pachete |

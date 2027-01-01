@@ -174,31 +174,6 @@ Yerel olarak çalıştırın: `node checks/benchmark/run.mjs --headless --runs 5
 | Çevrimdışı profil yöneticisi (GUI) | Hayır | Hayır | Hayır | Hayır | Hayır | **Ombra Desktop (macOS, Linux, Windows)** |
 | Playwright'tan geçiş | — | İçe aktarma değişikliği | İstemci değişimi | Motor değişimi | İçe aktarma değişikliği | **İçe aktarma ve `launch()` değişimi** |
 
-## Nasıl çalışır
-
-```mermaid
-flowchart LR
-    Script["Betiğiniz<br/>Playwright · Puppeteer"]
-    SDK["Ombra SDK<br/>launch() + CDP köprüsü"]
-    Relay["Yerel proxy aktarıcı<br/>kimlik doğrulama gerektiğinde"]
-    Engine["Ombra Chromium<br/>C++ yamalı motor"]
-    Client["Resmi istemci<br/>Playwright · Puppeteer"]
-    Profile[("Profil<br/>seed · çerezler · depolama")]
-
-    Script -->|"launch()"| SDK
-    SDK -->|"doğrula + başlat"| Engine
-    SDK -.->|"proxy kimlik doğrulama"| Relay
-    Relay -.-> Engine
-    SDK -->|"CDP üzerinden bağlan"| Client
-    Script -->|"sayfa API'si"| Client
-    Client -->|"loopback CDP"| Engine
-    Engine --> Profile
-```
-
-`launch()` çağrıldığında SDK motoru doğrular (Ed25519 + SHA-256), profil dizinini kilitler, proxy kimlik bilgileri kullanıyorsa bellek içi bir loopback aktarıcı başlatır, Ombra Chromium'u yalnızca `127.0.0.1` adresine bağlı olarak çalıştırır ve sıfır başlangıç betiği, sıfır `Runtime.enable` çağrısı ve sıfır `Emulation.*` geçersiz kılma ile resmi Playwright veya Puppeteer istemcisini bağlar. Başlatma sonrasında betiğiniz doğrudan Chromium ile konuşur.
-
-Değişmezler ve yaşam döngüsü ayrıntıları için [Mimari](../../docs/architecture.md) ve [SDK sözleşmesi (`v0.2`)](../../docs/sdk-contract.md) belgelerine bakın.
-
 ## SDK ve ekosistem
 
 | Bileşen | Durum | Belgeler ve paketler |

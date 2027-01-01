@@ -174,31 +174,6 @@ Ombra поставляется с воспроизводимым набором 
 | Офлайн-менеджер профилей (GUI) | Нет | Нет | Нет | Нет | Нет | **Ombra Desktop (macOS, Linux, Windows)** |
 | Миграция с Playwright | — | Замена импорта | Замена клиента | Смена движка | Замена импорта | **Замена импорта и `launch()`** |
 
-## Как это работает
-
-```mermaid
-flowchart LR
-    Script["Ваш скрипт<br/>Playwright · Puppeteer"]
-    SDK["Ombra SDK<br/>launch() + CDP-мост"]
-    Relay["Локальный ретранслятор<br/>если нужна авторизация прокси"]
-    Engine["Ombra Chromium<br/>движок с C++-патчами"]
-    Client["Нативный клиент<br/>Playwright · Puppeteer"]
-    Profile[("Профиль<br/>seed · cookies · storage")]
-
-    Script -->|"launch()"| SDK
-    SDK -->|"проверка + запуск"| Engine
-    SDK -.->|"авторизация прокси"| Relay
-    Relay -.-> Engine
-    SDK -->|"подключение по CDP"| Client
-    Script -->|"API страниц"| Client
-    Client -->|"локальный CDP"| Engine
-    Engine --> Profile
-```
-
-При вызове `launch()` SDK проверяет подпись Ed25519 и SHA-256 движка, блокирует каталог профиля, поднимает локальный loopback-ретранслятор для прокси с авторизацией, запускает Ombra Chromium строго на `127.0.0.1` и подключает официальный Playwright или Puppeteer без init-скриптов, без `Runtime.enable` и без `Emulation.*`-переопределений. Дальше ваш код работает напрямую с Chromium.
-
-Подробности жизненного цикла и инвариантов — в [архитектуре](../../docs/architecture.md) и [контракте SDK (`v0.2`)](../../docs/sdk-contract.md).
-
 ## SDK и экосистема
 
 | Компонент | Статус | Документация и пакеты |

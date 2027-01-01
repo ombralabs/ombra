@@ -174,31 +174,6 @@ Executar localmente: `node checks/benchmark/run.mjs --headless --runs 5` (adicio
 | Gerenciador de perfis offline (GUI) | Não | Não | Não | Não | Não | **Ombra Desktop (macOS, Linux, Windows)** |
 | Migração do Playwright | — | Troca de import | Troca de cliente | Troca de motor | Troca de import | **Troca de import e `launch()`** |
 
-## Como funciona
-
-```mermaid
-flowchart LR
-    Script["Seu script<br/>Playwright · Puppeteer"]
-    SDK["Ombra SDK<br/>launch() + ponte CDP"]
-    Relay["Relay de proxy local<br/>quando há autenticação"]
-    Engine["Ombra Chromium<br/>motor com patches em C++"]
-    Client["Cliente nativo<br/>Playwright · Puppeteer"]
-    Profile[("Perfil<br/>seed · cookies · armazenamento")]
-
-    Script -->|"launch()"| SDK
-    SDK -->|"verificar + iniciar"| Engine
-    SDK -.->|"autenticação do proxy"| Relay
-    Relay -.-> Engine
-    SDK -->|"conectar via CDP"| Client
-    Script -->|"API da página"| Client
-    Client -->|"CDP loopback"| Engine
-    Engine --> Profile
-```
-
-Ao chamar `launch()`, o SDK verifica o motor (Ed25519 + SHA-256), bloqueia o diretório do perfil, inicia um relay de loopback em memória se o proxy usar credenciais, inicia o Ombra Chromium vinculado estritamente a `127.0.0.1` e conecta o cliente oficial do Playwright ou Puppeteer sem scripts de inicialização, sem chamadas `Runtime.enable` e sem sobrescritas `Emulation.*`. Após a inicialização, seu script fala diretamente com o Chromium.
-
-Consulte [Arquitetura](../../docs/architecture.md) e o [contrato do SDK (`v0.2`)](../../docs/sdk-contract.md) para detalhes de invariantes e ciclo de vida.
-
 ## SDKs e ecossistema
 
 | Componente | Status | Documentação e pacotes |

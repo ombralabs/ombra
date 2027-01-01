@@ -174,31 +174,6 @@ Jalankan secara lokal: `node checks/benchmark/run.mjs --headless --runs 5` (tamb
 | Manajer profil offline (GUI) | Tidak | Tidak | Tidak | Tidak | Tidak | **Ombra Desktop (macOS, Linux, Windows)** |
 | Migrasi dari Playwright | — | Ubah impor | Ganti klien | Ganti mesin | Ubah impor | **Ganti impor dan `launch()`** |
 
-## Cara kerja
-
-```mermaid
-flowchart LR
-    Script["Skrip Anda<br/>Playwright · Puppeteer"]
-    SDK["Ombra SDK<br/>launch() + jembatan CDP"]
-    Relay["Relay proksi lokal<br/>saat autentikasi diperlukan"]
-    Engine["Ombra Chromium<br/>mesin dengan patch C++"]
-    Client["Klien native<br/>Playwright · Puppeteer"]
-    Profile[("Profil<br/>seed · cookie · penyimpanan")]
-
-    Script -->|"launch()"| SDK
-    SDK -->|"verifikasi + jalankan"| Engine
-    SDK -.->|"autentikasi proksi"| Relay
-    Relay -.-> Engine
-    SDK -->|"hubung lewat CDP"| Client
-    Script -->|"API halaman"| Client
-    Client -->|"loopback CDP"| Engine
-    Engine --> Profile
-```
-
-Saat `launch()` dipanggil, SDK memverifikasi mesin (Ed25519 + SHA-256), mengunci direktori profil, menjalankan relay loopback dalam memori jika proksi memakai kredensial, meluncurkan Ombra Chromium yang terikat ketat pada `127.0.0.1`, dan menghubungkan klien Playwright atau Puppeteer resmi tanpa init-script, tanpa `Runtime.enable`, serta tanpa override `Emulation.*`. Setelah peluncuran, skrip Anda berkomunikasi langsung dengan Chromium.
-
-Lihat [Arsitektur](../../docs/architecture.md) dan [Kontrak SDK (`v0.2`)](../../docs/sdk-contract.md) untuk detail invarian dan siklus hidup.
-
 ## SDK dan ekosistem
 
 | Komponen | Status | Dokumentasi & paket |

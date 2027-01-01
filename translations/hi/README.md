@@ -174,31 +174,6 @@ Ombra एक दोहराई जा सकने वाली सत्या
 | ऑफ़लाइन GUI प्रोफ़ाइल मैनेजर | नहीं | नहीं | नहीं | नहीं | नहीं | **Ombra Desktop (macOS, Linux, Windows)** |
 | Playwright से माइग्रेशन | — | इम्पोर्ट बदलें | क्लाइंट बदलें | इंजन बदलें | इम्पोर्ट बदलें | **इम्पोर्ट और `launch()` बदलें** |
 
-## यह कैसे काम करता है
-
-```mermaid
-flowchart LR
-    Script["आपकी स्क्रिप्ट<br/>Playwright · Puppeteer"]
-    SDK["Ombra SDK<br/>launch() + CDP ब्रिज"]
-    Relay["लोकल प्रॉक्सी रिले<br/>जब प्रमाणीकरण आवश्यक हो"]
-    Engine["Ombra Chromium<br/>C++-पैच किया गया इंजन"]
-    Client["नेटिव क्लाइंट<br/>Playwright · Puppeteer"]
-    Profile[("प्रोफ़ाइल<br/>seed · cookies · स्टोरेज")]
-
-    Script -->|"launch()"| SDK
-    SDK -->|"सत्यापन + लॉन्च"| Engine
-    SDK -.->|"प्रॉक्सी प्रमाणीकरण"| Relay
-    Relay -.-> Engine
-    SDK -->|"CDP पर कनेक्ट"| Client
-    Script -->|"page API"| Client
-    Client -->|"लूपबैक CDP"| Engine
-    Engine --> Profile
-```
-
-`launch()` कॉल करने पर, SDK इंजन को सत्यापित करता है (Ed25519 + SHA-256), प्रोफ़ाइल डायरेक्टरी को लॉक करता है, यदि प्रॉक्सी में क्रेडेंशियल्स हों तो मेमोरी में लोकल लूपबैक रिले शुरू करता है, Ombra Chromium को सख्ती से `127.0.0.1` पर लॉन्च करता है, और बिना किसी init-script, बिना `Runtime.enable` और बिना `Emulation.*` ओवरराइड के आधिकारिक Playwright या Puppeteer क्लाइंट को अटैच करता है। लॉन्च के बाद आपकी स्क्रिप्ट सीधे Chromium से संवाद करती है।
-
-इनवेरिएंट्स और जीवनचक्र विवरण के लिए [आर्किटेक्चर](../../docs/architecture.md) और [SDK अनुबंध (`v0.2`)](../../docs/sdk-contract.md) देखें।
-
 ## SDK और इकोसिस्टम
 
 | घटक | स्थिति | दस्तावेज़ और पैकेज |

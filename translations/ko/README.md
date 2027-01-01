@@ -174,31 +174,6 @@ Ombra는 전송(`L0`), 신원(`L1`), 핑거프린트 탐지기(`L2`: CreepJS, Fi
 | 오프라인 GUI 프로필 관리자 | 미지원 | 미지원 | 미지원 | 미지원 | 미지원 | **Ombra Desktop (macOS, Linux, Windows)** |
 | Playwright에서 마이그레이션 | — | 임포트 변경 | 클라이언트 교체 | 엔진 변경 | 임포트 변경 | **임포트와 `launch()` 교체** |
 
-## 동작 방식
-
-```mermaid
-flowchart LR
-    Script["사용자 스크립트<br/>Playwright · Puppeteer"]
-    SDK["Ombra SDK<br/>launch() + CDP 브리지"]
-    Relay["로컬 프록시 릴레이<br/>인증 필요 시 사용"]
-    Engine["Ombra Chromium<br/>C++ 패치 엔진"]
-    Client["네이티브 클라이언트<br/>Playwright · Puppeteer"]
-    Profile[("프로필<br/>seed · 쿠키 · 스토리지")]
-
-    Script -->|"launch()"| SDK
-    SDK -->|"검증 후 실행"| Engine
-    SDK -.->|"프록시 인증"| Relay
-    Relay -.-> Engine
-    SDK -->|"CDP 연결"| Client
-    Script -->|"페이지 API"| Client
-    Client -->|"루프백 CDP"| Engine
-    Engine --> Profile
-```
-
-`launch()`를 호출하면 SDK가 엔진을 검증(Ed25519 + SHA-256)하고 프로필 디렉터리를 잠근 뒤, 인증 프록시가 지정된 경우 인메모리 루프백 릴레이를 실행합니다. 이어서 `127.0.0.1`에만 바인딩된 Ombra Chromium을 시작하고 init 스크립트 없음, `Runtime.enable` 호출 없음, `Emulation.*` 오버라이드 없음 상태로 공식 Playwright 또는 Puppeteer 클라이언트를 연결합니다. 실행 이후에는 스크립트가 Chromium과 직접 통신합니다.
-
-불변 규칙과 수명 주기 상세 내용은 [아키텍처](../../docs/architecture.md)와 [SDK 계약 (`v0.2`)](../../docs/sdk-contract.md)을 참고하세요.
-
 ## SDK 및 생태계
 
 | 구성 요소 | 상태 | 문서 및 패키지 |

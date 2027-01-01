@@ -174,31 +174,6 @@ Lokaal uitvoeren: `node checks/benchmark/run.mjs --headless --runs 5` (voeg `--e
 | Offline profielbeheerder (GUI) | Nee | Nee | Nee | Nee | Nee | **Ombra Desktop (macOS, Linux, Windows)** |
 | Migratie vanaf Playwright | — | Importwijziging | Client wisselen | Engine wisselen | Importwijziging | **Import en `launch()` vervangen** |
 
-## Hoe het werkt
-
-```mermaid
-flowchart LR
-    Script["Jouw script<br/>Playwright · Puppeteer"]
-    SDK["Ombra SDK<br/>launch() + CDP-brug"]
-    Relay["Lokale proxy-relay<br/>indien authenticatie vereist is"]
-    Engine["Ombra Chromium<br/>in C++ gepatchte engine"]
-    Client["Native client<br/>Playwright · Puppeteer"]
-    Profile[("Profiel<br/>seed · cookies · opslag")]
-
-    Script -->|"launch()"| SDK
-    SDK -->|"verifiëren + starten"| Engine
-    SDK -.->|"proxy-authenticatie"| Relay
-    Relay -.-> Engine
-    SDK -->|"verbinden via CDP"| Client
-    Script -->|"pagina-API"| Client
-    Client -->|"loopback-CDP"| Engine
-    Engine --> Profile
-```
-
-Bij `launch()` verifieert de SDK de engine (Ed25519 + SHA-256), vergrendelt de profielmap, start een loopback-relay in het geheugen wanneer de proxy inloggegevens gebruikt, start Ombra Chromium strikt gebonden aan `127.0.0.1` en koppelt de officiële Playwright- of Puppeteer-client zonder init-scripts, zonder `Runtime.enable`-aanroepen en zonder `Emulation.*`-overschrijvingen. Na het starten communiceert jouw script rechtstreeks met Chromium.
-
-Zie [Architectuur](../../docs/architecture.md) en het [SDK-contract (`v0.2`)](../../docs/sdk-contract.md) voor invarianten en levenscyclusdetails.
-
 ## SDK's en ecosysteem
 
 | Onderdeel | Status | Documentatie en pakketten |

@@ -174,31 +174,6 @@ Ombra 隨附可重複執行的驗證套件，涵蓋傳輸層（`L0`）、身分�
 | 離線 GUI 設定檔管理器 | 否 | 否 | 否 | 否 | 否 | **Ombra Desktop（macOS、Linux、Windows）** |
 | 從 Playwright 遷移 | — | 變更匯入 | 更換用戶端 | 更換引擎 | 變更匯入 | **替換匯入與 `launch()`** |
 
-## 運作原理
-
-```mermaid
-flowchart LR
-    Script["您的腳本<br/>Playwright · Puppeteer"]
-    SDK["Ombra SDK<br/>launch() + CDP 橋接"]
-    Relay["本機代理中繼<br/>需要驗證時啟用"]
-    Engine["Ombra Chromium<br/>C++ 原始碼修補引擎"]
-    Client["原生用戶端<br/>Playwright · Puppeteer"]
-    Profile[("設定檔<br/>seed · cookies · 儲存空間")]
-
-    Script -->|"launch()"| SDK
-    SDK -->|"驗證並啟動"| Engine
-    SDK -.->|"代理驗證"| Relay
-    Relay -.-> Engine
-    SDK -->|"透過 CDP 連線"| Client
-    Script -->|"頁面 API"| Client
-    Client -->|"本機迴路 CDP"| Engine
-    Engine --> Profile
-```
-
-呼叫 `launch()` 時，SDK 會驗證引擎（Ed25519 + SHA-256）、鎖定設定檔目錄、於代理需要帳密時啟動記憶體內的本機迴路中繼、啟動嚴格繫結於 `127.0.0.1` 的 Ombra Chromium，並掛接官方 Playwright 或 Puppeteer 用戶端——全程零初始化腳本、零 `Runtime.enable` 呼叫、零 `Emulation.*` 覆寫。啟動完成後，您的腳本會直接與 Chromium 通訊。
-
-生命週期與不變量詳情請參閱[系統架構](../../docs/architecture.md)與 [SDK 契約（`v0.2`）](../../docs/sdk-contract.md)。
-
 ## SDK 與生態系
 
 | 元件 | 狀態 | 文件與套件 |

@@ -174,31 +174,6 @@ Patakbuhin nang lokal: `node checks/benchmark/run.mjs --headless --runs 5` (idag
 | Offline na tagapamahala ng profile (GUI) | Hindi | Hindi | Hindi | Hindi | Hindi | **Ombra Desktop (macOS, Linux, Windows)** |
 | Paglipat mula sa Playwright | — | Pagpalit ng import | Pagpalit ng client | Pagpalit ng engine | Pagpalit ng import | **Pagpalit ng import at `launch()`** |
 
-## Paano ito gumagana
-
-```mermaid
-flowchart LR
-    Script["Ang iyong script<br/>Playwright · Puppeteer"]
-    SDK["Ombra SDK<br/>launch() + CDP bridge"]
-    Relay["Lokal na proxy relay<br/>kapag kailangan ng auth"]
-    Engine["Ombra Chromium<br/>engine na may C++ patch"]
-    Client["Native na client<br/>Playwright · Puppeteer"]
-    Profile[("Profile<br/>seed · cookies · storage")]
-
-    Script -->|"launch()"| SDK
-    SDK -->|"i-verify + i-spawn"| Engine
-    SDK -.->|"auth ng proxy"| Relay
-    Relay -.-> Engine
-    SDK -->|"kumonekta sa CDP"| Client
-    Script -->|"page API"| Client
-    Client -->|"loopback CDP"| Engine
-    Engine --> Profile
-```
-
-Sa pagtawag ng `launch()`, vine-verify ng SDK ang engine (Ed25519 + SHA-256), nila-lock ang direktoryo ng profile, nagpapasimula ng in-memory na loopback relay kung gumagamit ng kredensyal ang proxy, nag-i-spawn ng Ombra Chromium na mahigpit na nakatali sa `127.0.0.1`, at ikinakabit ang opisyal na client ng Playwright o Puppeteer nang walang init script, walang tawag sa `Runtime.enable`, at walang mga `Emulation.*` override. Pagkatapos ng pag-launch, direktang nakikipag-usap ang iyong script sa Chromium.
-
-Tingnan ang [Arkitektura](../../docs/architecture.md) at ang [Kontrata ng SDK (`v0.2`)](../../docs/sdk-contract.md) para sa mga detalye ng invariant at lifecycle.
-
 ## Mga SDK at ecosystem
 
 | Bahagi | Status | Dokumentasyon at mga package |

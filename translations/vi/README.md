@@ -174,31 +174,6 @@ Chạy cục bộ: `node checks/benchmark/run.mjs --headless --runs 5` (thêm `-
 | Trình quản lý hồ sơ GUI ngoại tuyến | Không | Không | Không | Không | Không | **Ombra Desktop (macOS, Linux, Windows)** |
 | Chuyển đổi từ Playwright | — | Đổi import | Đổi client | Đổi engine | Đổi import | **Đổi import và `launch()`** |
 
-## Cách hoạt động
-
-```mermaid
-flowchart LR
-    Script["Kịch bản của bạn<br/>Playwright · Puppeteer"]
-    SDK["Ombra SDK<br/>launch() + cầu nối CDP"]
-    Relay["Bộ chuyển tiếp proxy cục bộ<br/>khi cần xác thực"]
-    Engine["Ombra Chromium<br/>engine vá ở cấp C++"]
-    Client["Client gốc<br/>Playwright · Puppeteer"]
-    Profile[("Hồ sơ<br/>seed · cookie · bộ nhớ")]
-
-    Script -->|"launch()"| SDK
-    SDK -->|"xác minh + khởi chạy"| Engine
-    SDK -.->|"xác thực proxy"| Relay
-    Relay -.-> Engine
-    SDK -->|"kết nối qua CDP"| Client
-    Script -->|"API trang"| Client
-    Client -->|"CDP loopback"| Engine
-    Engine --> Profile
-```
-
-Khi gọi `launch()`, SDK xác minh engine (Ed25519 + SHA-256), khóa thư mục hồ sơ, khởi chạy bộ chuyển tiếp loopback trong bộ nhớ nếu proxy có thông tin xác thực, khởi động Ombra Chromium ràng buộc nghiêm ngặt trên `127.0.0.1` và gắn client Playwright hoặc Puppeteer chính thức mà không chèn init-script, không gọi `Runtime.enable` và không dùng bất kỳ lệnh ghi đè `Emulation.*` nào. Sau khi khởi chạy, kịch bản của bạn giao tiếp trực tiếp với Chromium.
-
-Xem [Kiến trúc](../../docs/architecture.md) và [Hợp đồng SDK (`v0.2`)](../../docs/sdk-contract.md) để nắm chi tiết vòng đời và các bất biến.
-
 ## SDK và hệ sinh thái
 
 | Thành phần | Trạng thái | Tài liệu & gói phát hành |

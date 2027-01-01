@@ -174,31 +174,6 @@ Ombra には、トランスポート（`L0`）、アイデンティティ（`L1`
 | オフライン GUI プロファイルマネージャー | なし | なし | なし | なし | なし | **Ombra Desktop（macOS、Linux、Windows）** |
 | Playwright からの移行 | — | インポート変更 | クライアント置換 | エンジン変更 | インポート変更 | **インポートと `launch()` の差し替え** |
 
-## 動作の仕組み
-
-```mermaid
-flowchart LR
-    Script["ユーザーのスクリプト<br/>Playwright · Puppeteer"]
-    SDK["Ombra SDK<br/>launch() + CDP ブリッジ"]
-    Relay["ローカルプロキシリレー<br/>認証が必要な場合"]
-    Engine["Ombra Chromium<br/>C++ パッチ済みエンジン"]
-    Client["ネイティブクライアント<br/>Playwright · Puppeteer"]
-    Profile[("プロファイル<br/>seed · Cookie · ストレージ")]
-
-    Script -->|"launch()"| SDK
-    SDK -->|"検証 + 起動"| Engine
-    SDK -.->|"プロキシ認証"| Relay
-    Relay -.-> Engine
-    SDK -->|"CDP で接続"| Client
-    Script -->|"page API"| Client
-    Client -->|"ループバック CDP"| Engine
-    Engine --> Profile
-```
-
-`launch()` 呼び出し時、SDK はエンジンの検証（Ed25519 + SHA-256）、プロファイルディレクトリのロック、認証付きプロキシ用のインメモリループバックリレー起動、`127.0.0.1` のみにバインドした Ombra Chromium の起動を行い、init スクリプトなし・`Runtime.enable` なし・`Emulation.*` 上書きなしで公式の Playwright または Puppeteer クライアントを接続します。起動後は、スクリプトが Chromium と直接通信します。
-
-ライフサイクルと不変条件の詳細は[アーキテクチャ](../../docs/architecture.md)および [SDK コントラクト（`v0.2`）](../../docs/sdk-contract.md)を参照してください。
-
 ## SDK とエコシステム
 
 | コンポーネント | ステータス | ドキュメントとパッケージ |
