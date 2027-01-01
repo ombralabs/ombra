@@ -1,0 +1,14 @@
+{
+  "name": "ombra-example-crawlee",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node crawler.mjs"
+  },
+  "dependencies": {
+    "@ombralabs/sdk": "^0.3.0",
+    "crawlee": "^3.13.0",
+    "playwright-core": "^1.60.0"
+  }
+}

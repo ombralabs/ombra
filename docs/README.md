@@ -14,6 +14,7 @@ Start here if you are integrating Ombra from a script, adding a language SDK, or
 | [Stealth checkup (RU)](stealth-checkup.ru.md) | Same, in Russian |
 | [Versioning](versioning.md) | You are releasing a package or changing the launch contract |
 | [SDK index](../sdks/README.md) | You want the per-language layout and build commands |
+| [Runnable examples](../examples/README.md) | You want ready-to-run integrations (`browser-use`, `Crawl4AI`, `Crawlee`, stealth self-check) |
 | [Repository rules & conformance](../AGENTS.md#sdk-conformance-and-stealth-invariants) | You are checking stealth invariants or report format |
 
 ## Reading order
