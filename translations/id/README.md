@@ -153,6 +153,10 @@ Lihat [Konfigurasi & Humanize](../../docs/configuration.md) untuk opsi fingerpri
 
 Ombra menyertakan rangkaian verifikasi yang dapat diulang mencakup lapisan transport (`L0`), identitas (`L1`), detektor fingerprint (`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), kebocoran CDP/otomatisasi (`L3`: rebrowser, deviceandbrowserinfo), perilaku (`L4`), serta stabilitas lintas peluncuran dan lintas konteks (`L5`):
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | Mode | Cakupan | Skor | Nilai | `L0` | `L1` | `L2` | `L3` | `L5` | Liputan | Putusan | Laporan |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | penuh (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

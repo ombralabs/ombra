@@ -153,6 +153,10 @@ Consulta [Configuración y Humanize](../../docs/configuration.md) para opciones 
 
 Ombra incluye un conjunto de verificación reproducible que cubre transporte (`L0`), identidad (`L1`), detectores de huella digital (`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), fugas de CDP/automatización (`L3`: rebrowser, deviceandbrowserinfo), comportamiento (`L4`) y estabilidad entre lanzamientos y contextos (`L5`):
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | Modo | Alcance | Puntuación | Nota | `L0` | `L1` | `L2` | `L3` | `L5` | Cobertura | Veredicto | Informe |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | completo (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

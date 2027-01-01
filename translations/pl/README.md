@@ -153,6 +153,10 @@ Zobacz [Konfiguracja i Humanize](../../docs/configuration.md), aby poznać opcje
 
 Ombra zawiera powtarzalny pakiet weryfikacyjny obejmujący transport (`L0`), tożsamość (`L1`), detektory fingerprintu (`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), wycieki CDP/automatyzacji (`L3`: rebrowser, deviceandbrowserinfo), zachowanie (`L4`) oraz stabilność między uruchomieniami i kontekstami (`L5`):
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | Tryb | Zakres | Wynik | Ocena | `L0` | `L1` | `L2` | `L3` | `L5` | Pokrycie | Werdykt | Raport |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | pełny (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

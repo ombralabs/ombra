@@ -153,6 +153,10 @@ context.close()
 
 Ombra постачається з відтворюваним набором перевірок, що охоплює транспорт (`L0`), ідентичність (`L1`), детектори відбитка (`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), витоки CDP/автоматизації (`L3`: rebrowser, deviceandbrowserinfo), поведінку (`L4`) та стабільність між запусками й контекстами (`L5`):
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | Режим | Набір | Бал | Оцінка | `L0` | `L1` | `L2` | `L3` | `L5` | Покриття | Вердикт | Звіт |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | повний (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

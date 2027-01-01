@@ -153,6 +153,10 @@ Tingnan ang [Konpigurasyon at Humanize](../../docs/configuration.md) para sa mga
 
 May kasamang mauulit na verification suite ang Ombra na sumasaklaw sa transport (`L0`), identity (`L1`), mga fingerprint detector (`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), mga leak ng CDP/automation (`L3`: rebrowser, deviceandbrowserinfo), behavior (`L4`), at katatagan sa pagitan ng mga pag-launch at context (`L5`):
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | Mode | Saklaw | Marka | Grado | `L0` | `L1` | `L2` | `L3` | `L5` | Sakop | Hatol | Ulat |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | buo (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

@@ -153,6 +153,10 @@ context.close()
 
 Ombra एक दोहराई जा सकने वाली सत्यापन प्रणाली के साथ आता है जो ट्रांसपोर्ट (`L0`), पहचान (`L1`), फ़िंगरप्रिंट डिटेक्टर्स (`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), CDP/ऑटोमेशन लीक (`L3`: rebrowser, deviceandbrowserinfo), व्यवहार (`L4`), और क्रॉस-लॉन्च/क्रॉस-कॉन्टेक्स्ट स्थिरता (`L5`) को कवर करती है:
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | मोड | दायरा | स्कोर | ग्रेड | `L0` | `L1` | `L2` | `L3` | `L5` | कवरेज | निर्णय | रिपोर्ट |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | पूर्ण (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

@@ -153,6 +153,10 @@ context.close()
 
 Ombra поставляется с воспроизводимым набором проверок по слоям транспорта (`L0`), идентичности (`L1`), детекторов отпечатка (`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), утечек CDP/автоматизации (`L3`: rebrowser, deviceandbrowserinfo), поведения (`L4`) и стабильности между запусками и фреймами (`L5`):
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | Режим | Набор | Балл | Оценка | `L0` | `L1` | `L2` | `L3` | `L5` | Покрытие | Вердикт | Отчёт |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | полный (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

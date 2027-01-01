@@ -153,6 +153,10 @@ context.close()
 
 Ombra ភ្ជាប់មកជាមួយឈុតផ្ទៀងផ្ទាត់ដែលអាចធ្វើឡើងវិញបាន ដែលគ្របដណ្តប់លើការដឹកជញ្ជូន (`L0`), អត្តសញ្ញាណ (`L1`), ប្រព័ន្ធរកឃើញស្នាមម្រាមដៃ (`L2`៖ CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), ការលេចធ្លាយ CDP/ស្វ័យប្រវត្តិកម្ម (`L3`៖ rebrowser, deviceandbrowserinfo), ឥរិយាបថ (`L4`) និងស្ថិរភាពឆ្លងការបើកដំណើរការ/បរិបទ (`L5`)៖
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | របៀប | វិសាលភាព | ពិន្ទុ | ចំណាត់ថ្នាក់ | `L0` | `L1` | `L2` | `L3` | `L5` | ការគ្របដណ្តប់ | លទ្ធផល | របាយការណ៍ |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | ពេញលេញ (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

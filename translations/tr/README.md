@@ -153,6 +153,10 @@ Parmak izi seçenekleri, ön ayarlar, Docker ve yapay zeka ajanı entegrasyonlar
 
 Ombra; aktarım (`L0`), kimlik (`L1`), parmak izi dedektörleri (`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), CDP/otomasyon sızıntıları (`L3`: rebrowser, deviceandbrowserinfo), davranış (`L4`) ve başlatmalar/bağlamlar arası kararlılık (`L5`) katmanlarını kapsayan tekrarlanabilir bir doğrulama paketiyle gelir:
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | Mod | Kapsam | Puan | Not | `L0` | `L1` | `L2` | `L3` | `L5` | Kapsama | Sonuç | Rapor |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | tam (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

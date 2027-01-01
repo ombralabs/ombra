@@ -153,6 +153,10 @@ context.close()
 
 Ombra มาพร้อมชุดการตรวจสอบที่ทำซ้ำได้ซึ่งครอบคลุมระดับการรับส่งข้อมูล (`L0`), อัตลักษณ์ (`L1`), ตัวตรวจจับฟิงเกอร์พรินต์ (`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), การรั่วไหลของ CDP/ระบบอัตโนมัติ (`L3`: rebrowser, deviceandbrowserinfo), พฤติกรรม (`L4`) และความเสถียรข้ามการเปิดใช้งานและข้ามคอนเทกซ์ (`L5`):
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | โหมด | ขอบเขต | คะแนน | เกรด | `L0` | `L1` | `L2` | `L3` | `L5` | ความครอบคลุม | ผลสรุป | รายงาน |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | เต็มรูปแบบ (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |
