@@ -1,0 +1,12 @@
+{
+  "claVersion": "1",
+  "signedContributors": [
+    {
+      "login": "ivan-bokov",
+      "userId": 5457670,
+      "prNumber": 0,
+      "signedAt": "2027-01-01T00:00:00Z",
+      "note": "Repository maintainer"
+    }
+  ]
+}
