@@ -20,8 +20,7 @@
 <a href="#nodejs-and-typescript-api">Node.js API</a> ·
 <a href="#humanized-input">Humanize</a> ·
 <a href="#ombra-desktop">Ombra Desktop</a> ·
-<a href="https://github.com/ombralabs/ombra/discussions">Discussions</a> ·
-<a href="translations/ru/README.md">Русский</a>
+<a href="https://github.com/ombralabs/ombra/discussions">Discussions</a>
 </p>
 
 ---
@@ -275,7 +274,7 @@ Before releasing or deploying a configuration, run all six checkup layers agains
 | **L4 Behavior** | Input fidelity probe, humanize traces, live challenge smoke | `isTrusted: true` events, natural ordering and timing, realistic pointer curves and scrolling |
 | **L5 Stability** | Repeated launches, workers, same/cross-origin iframes, cross-SDK parity | The same `seed` reproduces an identical fingerprint across all contexts |
 
-Full procedure, statuses (`PASS` / `DEGRADED` / `FAIL` / `UNREACHABLE`), signal checklist, and report template: [English (`docs/stealth-checkup.md`)](docs/stealth-checkup.md) and [Russian (`docs/stealth-checkup.ru.md`)](docs/stealth-checkup.ru.md).
+Full procedure, statuses (`PASS` / `DEGRADED` / `FAIL` / `UNREACHABLE`), signal checklist, and report template: [`docs/stealth-checkup.md`](docs/stealth-checkup.md).
 
 ## Comparison
 
@@ -953,13 +952,11 @@ Report security issues privately according to [SECURITY.md](SECURITY.md).
 .
 ├── README.md                    # this file (English)
 ├── translations/
-│   ├── ru/README.md             # Russian translation
-│   └── <locale>/README.md       # 20 additional localizations
+│   └── <locale>/README.md       # 21 localized READMEs
 ├── docs/
 │   ├── architecture.md          # architecture, trust boundaries, lifecycle
 │   ├── sdk-contract.md          # v0.2 launch contract, options, errors, invariants
-│   ├── stealth-checkup.md       # checkup method (English)
-│   ├── stealth-checkup.ru.md    # checkup method (Russian)
+│   ├── stealth-checkup.md       # 6-layer checkup method
 │   └── versioning.md            # SDK, engine, and client versioning
 ├── sdks/
 │   ├── manifest.json            # machine-readable SDK registry

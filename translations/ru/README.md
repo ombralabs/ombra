@@ -20,8 +20,7 @@
 <a href="#nodejs-и-typescript-api">Node.js API</a> ·
 <a href="#имитация-пользовательского-ввода">Humanize</a> ·
 <a href="#ombra-desktop">Ombra Desktop</a> ·
-<a href="https://github.com/ombralabs/ombra/discussions">Discussions</a> ·
-<a href="../../README.md">English</a>
+<a href="https://github.com/ombralabs/ombra/discussions">Discussions</a>
 </p>
 
 ---
