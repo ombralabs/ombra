@@ -24,19 +24,37 @@
 <a href="../../README.md">English</a>
 </p>
 
-<details>
-<summary>Языки</summary>
+---
 
-[English](../../README.md) · [Русский](README.md) · [Deutsch](../de/README.md) · [Español](../es/README.md) ·
-[Français](../fr/README.md) · [Italiano](../it/README.md) · [Nederlands](../nl/README.md) · [Polski](../pl/README.md) ·
-[Português](../pt/README.md) · [Română](../ro/README.md) · [Türkçe](../tr/README.md) · [Українська](../uk/README.md) ·
-[Tiếng Việt](../vi/README.md) · [Bahasa Indonesia](../id/README.md) · [简体中文](../zh-Hans/README.md) · [繁體中文](../zh-Hant/README.md) ·
-[日本語](../ja/README.md) · [한국어](../ko/README.md) · [ไทย](../th/README.md) · [हिंदी](../hi/README.md) ·
-[Filipino](../fil/README.md) · [ខ្មែរ](../km/README.md)
+<p align="center">
+<sub>
+<strong>Языки:</strong>
+<a href="../../README.md">English</a> ·
+<a href="README.md"><strong>Русский</strong></a> ·
+<a href="../de/README.md">Deutsch</a> ·
+<a href="../es/README.md">Español</a> ·
+<a href="../fr/README.md">Français</a> ·
+<a href="../it/README.md">Italiano</a> ·
+<a href="../nl/README.md">Nederlands</a> ·
+<a href="../pl/README.md">Polski</a> ·
+<a href="../pt/README.md">Português</a> ·
+<a href="../ro/README.md">Română</a> ·
+<a href="../tr/README.md">Türkçe</a> ·
+<a href="../uk/README.md">Українська</a> ·
+<a href="../vi/README.md">Tiếng Việt</a> ·
+<a href="../id/README.md">Bahasa Indonesia</a> ·
+<a href="../zh-Hans/README.md">简体中文</a> ·
+<a href="../zh-Hant/README.md">繁體中文</a> ·
+<a href="../ja/README.md">日本語</a> ·
+<a href="../ko/README.md">한국어</a> ·
+<a href="../th/README.md">ไทย</a> ·
+<a href="../hi/README.md">हिंदी</a> ·
+<a href="../fil/README.md">Filipino</a> ·
+<a href="../km/README.md">ខ្មែរ</a>
+</sub>
+</p>
 
-</details>
-
-<br>
+---
 
 <h3 align="center">Полностью открытый stealth Chromium с управлением отпечатком на уровне C++ и нативной имитацией ввода.</h3>
 

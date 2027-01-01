@@ -24,19 +24,37 @@
 <a href="translations/ru/README.md">Русский</a>
 </p>
 
-<details>
-<summary>Languages</summary>
+---
 
-[English](README.md) · [Русский](translations/ru/README.md) · [Deutsch](translations/de/README.md) · [Español](translations/es/README.md) ·
-[Français](translations/fr/README.md) · [Italiano](translations/it/README.md) · [Nederlands](translations/nl/README.md) · [Polski](translations/pl/README.md) ·
-[Português](translations/pt/README.md) · [Română](translations/ro/README.md) · [Türkçe](translations/tr/README.md) · [Українська](translations/uk/README.md) ·
-[Tiếng Việt](translations/vi/README.md) · [Bahasa Indonesia](translations/id/README.md) · [简体中文](translations/zh-Hans/README.md) · [繁體中文](translations/zh-Hant/README.md) ·
-[日本語](translations/ja/README.md) · [한국어](translations/ko/README.md) · [ไทย](translations/th/README.md) · [हिंदी](translations/hi/README.md) ·
-[Filipino](translations/fil/README.md) · [ខ្មែរ](translations/km/README.md)
+<p align="center">
+<sub>
+<strong>Languages:</strong>
+<a href="README.md"><strong>English</strong></a> ·
+<a href="translations/ru/README.md">Русский</a> ·
+<a href="translations/de/README.md">Deutsch</a> ·
+<a href="translations/es/README.md">Español</a> ·
+<a href="translations/fr/README.md">Français</a> ·
+<a href="translations/it/README.md">Italiano</a> ·
+<a href="translations/nl/README.md">Nederlands</a> ·
+<a href="translations/pl/README.md">Polski</a> ·
+<a href="translations/pt/README.md">Português</a> ·
+<a href="translations/ro/README.md">Română</a> ·
+<a href="translations/tr/README.md">Türkçe</a> ·
+<a href="translations/uk/README.md">Українська</a> ·
+<a href="translations/vi/README.md">Tiếng Việt</a> ·
+<a href="translations/id/README.md">Bahasa Indonesia</a> ·
+<a href="translations/zh-Hans/README.md">简体中文</a> ·
+<a href="translations/zh-Hant/README.md">繁體中文</a> ·
+<a href="translations/ja/README.md">日本語</a> ·
+<a href="translations/ko/README.md">한국어</a> ·
+<a href="translations/th/README.md">ไทย</a> ·
+<a href="translations/hi/README.md">हिंदी</a> ·
+<a href="translations/fil/README.md">Filipino</a> ·
+<a href="translations/km/README.md">ខ្មែរ</a>
+</sub>
+</p>
 
-</details>
-
-<br>
+---
 
 <h3 align="center">Fully open-source stealth Chromium with C++ source-level fingerprint controls and native humanized input.</h3>
 
