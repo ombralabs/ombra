@@ -153,6 +153,10 @@ Siehe [Konfiguration & Humanize](../../docs/configuration.md) für Fingerprint-O
 
 Ombra enthält eine reproduzierbare Prüfsuite für Transport (`L0`), Identität (`L1`), Fingerprint-Detektoren (`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), CDP-/Automatisierungslecks (`L3`: rebrowser, deviceandbrowserinfo), Verhalten (`L4`) sowie Stabilität über Starts und Kontexte hinweg (`L5`):
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | Modus | Umfang | Punktzahl | Note | `L0` | `L1` | `L2` | `L3` | `L5` | Abdeckung | Urteil | Bericht |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | vollständig (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

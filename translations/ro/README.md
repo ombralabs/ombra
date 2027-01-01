@@ -153,6 +153,10 @@ Consultă [Configurare și Humanize](../../docs/configuration.md) pentru opțiun
 
 Ombra include o suită de verificare reproductibilă care acoperă transportul (`L0`), identitatea (`L1`), detectorii de amprentă (`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), scurgerile CDP/automatizare (`L3`: rebrowser, deviceandbrowserinfo), comportamentul (`L4`) și stabilitatea între lansări și contexte (`L5`):
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | Mod | Domeniu | Scor | Calificativ | `L0` | `L1` | `L2` | `L3` | `L5` | Acoperire | Verdict | Raport |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | complet (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

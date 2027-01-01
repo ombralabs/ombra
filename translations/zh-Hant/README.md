@@ -153,6 +153,10 @@ context.close()
 
 Ombra 隨附可重複執行的驗證套件，涵蓋傳輸層（`L0`）、身分層（`L1`）、指紋偵測器（`L2`：CreepJS、FingerprintJS、BrowserScan、Pixelscan、IPhey）、CDP 與自動化外洩（`L3`：rebrowser、deviceandbrowserinfo）、行為層（`L4`）以及跨啟動與跨上下文穩定性（`L5`）：
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | 模式 | 範圍 | 分數 | 等級 | `L0` | `L1` | `L2` | `L3` | `L5` | 涵蓋率 | 判定 | 報告 |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | 完整（`fast` 外部檢測） | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

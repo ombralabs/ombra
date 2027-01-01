@@ -153,6 +153,10 @@ Xem [Cấu hình & Humanize](../../docs/configuration.md) để biết các tùy
 
 Ombra đi kèm bộ kiểm chứng có thể tái lập, bao phủ lớp truyền tải (`L0`), danh tính (`L1`), các bộ phát hiện fingerprint (`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), rò rỉ CDP/tự động hóa (`L3`: rebrowser, deviceandbrowserinfo), hành vi (`L4`) và độ ổn định xuyên suốt các lần khởi chạy lẫn ngữ cảnh (`L5`):
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | Chế độ | Phạm vi | Điểm | Hạng | `L0` | `L1` | `L2` | `L3` | `L5` | Độ phủ | Kết luận | Báo cáo |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | đầy đủ (`fast` bên ngoài) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

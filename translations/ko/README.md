@@ -153,6 +153,10 @@ context.close()
 
 Ombra는 전송(`L0`), 신원(`L1`), 핑거프린트 탐지기(`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), CDP 및 자동화 유출(`L3`: rebrowser, deviceandbrowserinfo), 행동(`L4`), 재실행 및 컨텍스트 간 안정성(`L5`)을 다루는 재현 가능한 검증 스위트를 제공합니다:
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | 모드 | 범위 | 점수 | 등급 | `L0` | `L1` | `L2` | `L3` | `L5` | 커버리지 | 판정 | 보고서 |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | 전체 (`fast` 외부 검사) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |

@@ -153,6 +153,10 @@ context.close()
 
 Ombra には、トランスポート（`L0`）、アイデンティティ（`L1`）、フィンガープリント検出器（`L2`: CreepJS、FingerprintJS、BrowserScan、Pixelscan、IPhey）、CDP／自動化リーク（`L3`: rebrowser、deviceandbrowserinfo）、挙動（`L4`）、および再起動・コンテキスト間の安定性（`L5`）を網羅する再現可能な検証スイートが付属しています。
 
+<p align="center">
+<img src="../../assets/demo-turnstile.gif" width="820" alt="Ombra — live headed Chromium verification demo with humanize=True">
+</p>
+
 | モード | スコープ | スコア | グレード | `L0` | `L1` | `L2` | `L3` | `L5` | カバレッジ | 判定 | レポート |
 |---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
 | `headless` | フル（`fast` 外部チェック） | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](../../checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |
