@@ -8,20 +8,19 @@
 <a href="https://pypi.org/project/ombrabrowser/"><img src="https://img.shields.io/pypi/v/ombrabrowser?label=PyPI" alt="PyPI"></a>
 <a href="https://www.npmjs.com/package/@ombralabs/sdk"><img src="https://img.shields.io/npm/v/@ombralabs/sdk?label=npm" alt="npm"></a>
 <a href="LICENSE"><img src="https://img.shields.io/github/license/ombralabs/ombra?style=flat" alt="License"></a>
-<a href="https://github.com/ombralabs/ombra/commits/main"><img src="https://img.shields.io/github/last-commit/ombralabs/ombra" alt="Last Commit"></a>
-<br>
-<a href="https://github.com/ombralabs/ombra/stargazers"><img src="https://img.shields.io/github/stars/ombralabs/ombra?style=flat" alt="Stars"></a>
-<a href="https://pypi.org/project/ombrabrowser/"><img src="https://img.shields.io/pepy/dt/ombrabrowser?label=pypi&logo=pypi&logoColor=white" alt="PyPI Downloads"></a>
-<a href="https://www.npmjs.com/package/@ombralabs/sdk"><img src="https://img.shields.io/npm/dt/@ombralabs/sdk?label=npm&logo=npm&logoColor=white" alt="npm Downloads"></a>
 <a href="https://github.com/ombralabs/ombra/releases"><img src="https://img.shields.io/github/v/release/ombralabs/ombra?label=release" alt="Release"></a>
+<a href="https://github.com/ombralabs/ombra/stargazers"><img src="https://img.shields.io/github/stars/ombralabs/ombra?style=flat" alt="Stars"></a>
 </p>
 
 <p align="center">
 <a href="#install"><strong>Install</strong></a> ·
+<a href="#benchmarks">Benchmarks</a> ·
+<a href="#comparison">Comparison</a> ·
 <a href="#python-api">Python API</a> ·
 <a href="#nodejs-and-typescript-api">Node.js API</a> ·
 <a href="#humanized-input">Humanize</a> ·
 <a href="#ombra-desktop">Ombra Desktop</a> ·
+<a href="https://github.com/ombralabs/ombra/discussions">Discussions</a> ·
 <a href="translations/ru/README.md">Русский</a>
 </p>
 
@@ -39,23 +38,23 @@
 
 <br>
 
-<h3 align="center">Chromium with C++ source-level fingerprint controls and native humanized input.</h3>
+<h3 align="center">Fully open-source stealth Chromium with C++ source-level fingerprint controls and native humanized input.</h3>
 
 <table><tr><td>
-Not a bundle of launch flags and not JavaScript injection on top of the page. A real Chromium binary with fingerprint patches compiled into the C++ source and input simulation running inside the browser process. Connect official Playwright or Puppeteer over local CDP — no wrapper objects and no rewriting page code.
+Not a bundle of launch flags and not JavaScript injection on top of the page. A real, fully open-source Chromium browser (<code>AGPL-3.0-only</code>) with fingerprint patches compiled into the C++ source and humanized input running inside the browser process. Drop-in for official Playwright and Puppeteer over local CDP — no license keys, no accounts, no session limits.
 </td></tr></table>
 
 <br>
 
 <p align="center">
-Drop-in launch replacement for Playwright and Puppeteer in Python and Node.js.<br>
+Drop-in launch replacement for Playwright and Puppeteer in Python, Node.js, and .NET.<br>
 Same API, same selectors and types — just swap the import and the <code>launch()</code> call.
 </p>
 
+- **Fully open source (`AGPL-3.0-only`)** — engine source code, native input simulation, and SDKs are completely open, with no sign-up, license keys, hardware IDs, or session/profile limits (an optional [Commercial License](COMMERCIAL-LICENSE.md) is available for closed-source products).
 - **Source-level Chromium patches** — canvas, WebGL, WebGPU, audio, fonts, GPU, screen, CSS media queries, hardware reporting, WebRTC without STUN leaks, TLS ClientHello, timezone, locale, and automation signal removal (`navigator.webdriver`, `Runtime.enable`, headless markers).
-- **Native humanized input in the browser process (`humanize=True`)** — pointer trajectories (`cursory-rs`), aimed clicks with hold duration, typing cadence with typo self-correction, and scroll physics run inside Chromium. The SDK returns a plain native `Browser` with no proxy wrappers.
-- **Autonomous operation with no keys or accounts** — current engine builds and Ombra Desktop run locally without sign-up, license keys, hardware IDs, or a licensing server.
-- **Automatic install and cryptographic binary verification** — `pip install ombrabrowser` or `npm install @ombralabs/sdk`; on first launch, the SDK downloads a compatible build from [GitHub Releases](https://github.com/ombralabs/ombra/releases) and verifies its Ed25519 signature and SHA-256 checksum.
+- **Native humanized input in the browser process (`humanize=True`)** — pointer trajectories, aimed clicks with hold duration, typing cadence with typo self-correction, and scroll physics run inside Chromium. The SDK returns a plain native `Browser` with no proxy wrappers.
+- **Automatic install and cryptographic binary verification** — `pip install ombrabrowser`, `npm install @ombralabs/sdk`, or `dotnet add package Ombra`; on first launch, the SDK downloads a compatible build from [GitHub Releases](https://github.com/ombralabs/ombra/releases) and verifies its Ed25519 signature and SHA-256 checksum.
 - **Persistent profiles and safe proxy relay** — named profiles keep cookies, `localStorage`, IndexedDB, and `seed` across runs with cross-process locking; authenticated proxies (HTTP, HTTPS, SOCKS5) run through a local loopback relay so credentials never appear in process arguments.
 - **Offline Ombra Desktop profile manager** — a native desktop application in a separate repository ([`ombralabs/manager`](https://github.com/ombralabs/manager), `GPL-3.0-only`) with prebuilt installers for macOS, Linux, and Windows.
 
@@ -118,6 +117,17 @@ await context.close();
 ```
 
 See [Troubleshooting](#troubleshooting) for common issues on Linux, in containers, and on protected targets.
+
+## Benchmarks
+
+Ombra ships with a reproducible local and external benchmark suite ([`checks/`](checks/README.md)) covering transport (`L0`), identity (`L1`), fingerprint detectors (`L2`: CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey), CDP/automation leaks (`L3`: rebrowser, deviceandbrowserinfo), and cross-launch/cross-frame stability (`L5`):
+
+| Mode | Scope | Score | Grade | `L0` | `L1` | `L2` | `L3` | `L5` | Coverage | Verdict | Report |
+|---|---|---:|:---:|---:|---:|---:|---:|---:|---:|---|---|
+| `headless` | full (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](checks/results/2026-12-12T15-55-16Z-159.0.8154.58-2-headless-full.json) |
+| `headed` | full (`fast` external) | **100** | **A+** | 100 | 100 | 100 | 100 | 100 | 10/10 | **PASS** | [JSON](checks/results/2026-12-12T16-11-11Z-159.0.8154.58-2-headed-full.json) |
+
+Reproduce locally: `node checks/benchmark/run.mjs --headless --runs 5` (see [`checks/README.md`](checks/README.md) for external targets and scoring rules). Real-world results on protected sites always depend on exit IP reputation, region, profile history, and target configuration.
 
 ## Install
 
@@ -188,7 +198,7 @@ Each component in the ecosystem follows the shared launch contract and is versio
 | **C# / .NET SDK** | Alpha `0.3.0` | [`Ombra` on GitHub Packages (NuGet)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [`sdks/dotnet/`](sdks/dotnet/README.md) |
 | **Ombra Chromium engine** | SDK range `>=151.0.7922.108` | Auto-downloaded by the SDK from [GitHub Releases](https://github.com/ombralabs/ombra/releases) (macOS ARM64 / Linux x64 / Windows x64) |
 | **Ombra Desktop** | Offline profile manager | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [GitHub Releases](https://github.com/ombralabs/manager/releases) |
-| **Standalone browser** | Chromium `159.0.8154.58` | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
+| **Standalone browser** | Prebuilt installers (macOS / Linux / Windows) | [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Schemas and conformance** | Launch schemas + invariants | [`AGENTS.md`](AGENTS.md#sdk-launch-options-and-binary-info-schemas) · [`invariants`](AGENTS.md#sdk-conformance-and-stealth-invariants) |
 | **Stealth checkup method** | 6 layers (`L0`–`L5`) | [`docs/stealth-checkup.md`](docs/stealth-checkup.md) |
 
@@ -251,17 +261,19 @@ Full procedure, statuses (`PASS` / `DEGRADED` / `FAIL` / `UNREACHABLE`), signal 
 
 ## Comparison
 
-| Feature | Playwright | playwright-stealth | undetected-chromedriver | Ombra |
-|---|---|---|---|---|
-| Automation API | Playwright | Playwright | Selenium | **Playwright and Puppeteer** |
-| Patch level | None | In-page JS injection | Config flags | **C++ source (Chromium)** |
-| Coherent fingerprint `seed` | No | No | Partial | **Yes, per profile and eTLD+1** |
-| Input simulation (`humanize`) | No | No | No | **Built into browser process** |
-| `Runtime.enable` / CDP leak suppression | No | No | Partial | **Engine patch + SDK invariants** |
-| Authenticated proxies without CLI leaks | No | No | Limited | **Local loopback relay** |
-| Profile isolation | Browser context | Browser context | No | **Profile directory + file lock** |
-| Offline profile manager (GUI) | No | No | No | **Ombra Desktop (macOS, Linux, Windows)** |
-| Migration from Playwright | — | Import change | Code rewrite | **Import and `launch()` swap** |
+| Feature | Playwright | playwright-stealth | Patchright | Camoufox | CloakBrowser | **Ombra** |
+|---|---|---|---|---|---|---|
+| Browser engine | Chromium | Chromium | Chromium | Firefox | Chromium | **Chromium** |
+| Open source (engine + SDK) | Yes (`Apache-2.0`) | Yes (`MIT`) | Yes (`Apache-2.0`) | Yes (`MPL-2.0`) | MIT SDK, closed binary | **Yes (`AGPL-3.0-only` + Commercial)** |
+| Accounts / keys / session limits | None | None | None | None | License check / tier limits | **None** |
+| Modification level | None | In-page JS injection | CDP / client patch | C++ source (Firefox) | C++ source (Chromium) | **C++ source (Chromium)** |
+| Automation API | Playwright | Playwright | Patched Playwright | Playwright (Firefox) | Playwright / Puppeteer | **Official Playwright & Puppeteer** |
+| Coherent fingerprint `seed` | No | No | No | Yes | Yes | **Yes, per profile and eTLD+1** |
+| Native in-browser `humanize` | No | No | No | Cursor helper | Client wrapper | **Built into browser process** |
+| `Runtime.enable` / CDP leak suppression | No | No | Yes | N/A (Firefox) | Yes | **Engine patch + SDK invariants** |
+| Authenticated proxy without CLI leak | No | No | No | No | Partial | **Local loopback relay** |
+| Offline GUI profile manager | No | No | No | No | No | **Ombra Desktop (macOS, Linux, Windows)** |
+| Migration from Playwright | — | Import change | Client swap | Engine switch | Import change | **Import and `launch()` swap** |
 
 ## How it works
 
@@ -941,7 +953,7 @@ Report security issues privately according to [SECURITY.md](SECURITY.md).
 └── .github/workflows/ci.yml
 ```
 
-This repository hosts the SDK contract, schemas, conformance rules, and documentation. Ombra Desktop lives in [`ombralabs/manager`](https://github.com/ombralabs/manager) (`GPL-3.0-only`), and Chromium engine patches are maintained in a separate repository, with compiled builds published via [GitHub Releases](https://github.com/ombralabs/ombra/releases).
+This repository is fully open source (`AGPL-3.0-only`): it contains the engine source patches, native input simulation, SDKs, launch contract, schemas, conformance rules, benchmarks, and documentation, with prebuilt binaries published via [GitHub Releases](https://github.com/ombralabs/ombra/releases). Ombra Desktop lives in [`ombralabs/manager`](https://github.com/ombralabs/manager) (`GPL-3.0-only`).
 
 ## FAQ
 
@@ -998,8 +1010,10 @@ See [NOTICE](NOTICE) for trademark and upstream third-party attributions, and [C
 ## Links
 
 - 🌐 **Website** — [ombrabrowser.dev](https://ombrabrowser.dev)
+- 💬 **Community & Q&A** — [GitHub Discussions](https://github.com/ombralabs/ombra/discussions)
 - 📦 **PyPI** — [pypi.org/project/ombrabrowser](https://pypi.org/project/ombrabrowser/)
 - 📦 **npm** — [npmjs.com/package/@ombralabs/sdk](https://www.npmjs.com/package/@ombralabs/sdk)
+- 📦 **NuGet (.NET)** — [GitHub Packages](https://github.com/orgs/ombralabs/packages?repo_name=ombra)
 - 🖥️ **Ombra Desktop** — [github.com/ombralabs/manager](https://github.com/ombralabs/manager)
 - 🚀 **Releases (engine)** — [GitHub Releases](https://github.com/ombralabs/ombra/releases)
 - 📋 **Changelog** — [CHANGELOG.md](CHANGELOG.md)
