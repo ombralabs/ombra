@@ -1,12 +1,86 @@
-# Checks
+# Checks & Verification
 
-Release evidence for the Ombra fingerprint surface. This directory turns the
-manual procedure in [`docs/stealth-checkup.md`](../docs/stealth-checkup.md)
-into a repeatable local benchmark.
+[← Back to Ombra README](../README.md) · [Stealth checkup methodology](../docs/stealth-checkup.md) · [Full probe catalogue](fingerprint-stability.md)
+
+---
+
+<p align="center">
+<sub>
+<strong>Languages:</strong>
+<a href="README.md"><strong>English</strong></a> ·
+<a href="../translations/ru/CHECKS.md">Русский</a> ·
+<a href="../translations/de/CHECKS.md">Deutsch</a> ·
+<a href="../translations/es/CHECKS.md">Español</a> ·
+<a href="../translations/fr/CHECKS.md">Français</a> ·
+<a href="../translations/it/CHECKS.md">Italiano</a> ·
+<a href="../translations/nl/CHECKS.md">Nederlands</a> ·
+<a href="../translations/pl/CHECKS.md">Polski</a> ·
+<a href="../translations/pt/CHECKS.md">Português</a> ·
+<a href="../translations/ro/CHECKS.md">Română</a> ·
+<a href="../translations/tr/CHECKS.md">Türkçe</a> ·
+<a href="../translations/uk/CHECKS.md">Українська</a> ·
+<a href="../translations/vi/CHECKS.md">Tiếng Việt</a> ·
+<a href="../translations/id/CHECKS.md">Bahasa Indonesia</a> ·
+<a href="../translations/zh-Hans/CHECKS.md">简体中文</a> ·
+<a href="../translations/zh-Hant/CHECKS.md">繁體中文</a> ·
+<a href="../translations/ja/CHECKS.md">日本語</a> ·
+<a href="../translations/ko/CHECKS.md">한국어</a> ·
+<a href="../translations/th/CHECKS.md">ไทย</a> ·
+<a href="../translations/hi/CHECKS.md">हिंदी</a> ·
+<a href="../translations/fil/CHECKS.md">Filipino</a> ·
+<a href="../translations/km/CHECKS.md">ខ្មែរ</a>
+</sub>
+</p>
+
+---
+
+Instead of making blanket "100% undetectable" promises, Ombra relies on a
+repeatable verification procedure under recorded conditions. This directory
+turns the manual procedure in
+[`docs/stealth-checkup.md`](../docs/stealth-checkup.md) into an automated
+benchmark and release-gate evidence store.
+
+> Real-world results on any site always depend on exit IP reputation, region,
+> profile history, detector version, and launch configuration.
 
 The full catalogue of external fingerprint checks, the S0–S10 test plan, and
-the manual probe guide are in
+the manual probe guide live in
 [`fingerprint-stability.md`](fingerprint-stability.md).
+
+## Surfaces handled by the engine and SDK
+
+| Surface / signal | Stock Playwright | Ombra | Implementation |
+|---|---|---|---|
+| `navigator.webdriver` | `true` | `false` | C++ engine patch |
+| `window.chrome` | missing in headless | full object | Matches regular Chrome |
+| `navigator.plugins` | `0` in headless | coherent plugin set | Engine-level |
+| User-Agent and Client Hints | `HeadlessChrome`, brand mismatch | `Google Chrome` + aligned `Sec-CH-UA*` | C++ UA & UA-CH patch |
+| CDP artifacts (`Runtime.enable`, `UtilityScript`) | flagged by detectors | suppressed by engine; SDK never calls `Runtime.enable` | Engine patch + invariant `SI-01` |
+| WebRTC IP leak | exposes local/host IP | reports exit IP without sending real STUN | Engine WebRTC patch (`--webrtc-ip`) |
+| TLS and HTTP/2 | depends on setup | Chromium network stack + `chrome-<major>` ClientHello profile | Engine TLS persona patch |
+| WebGL and WebGPU | software renderer / GPU mismatch | unified WebGL/WebGPU limits and extension tables | Engine GPU patches |
+| Fonts, locale, and timezone | host values, `Intl` drift | coherent font tables, ICU locale, and timezone | Engine font & ICU patches |
+| Input simulation | cursor teleport, instant `fill()` | native curves, typing rhythm, scroll physics | Native browser-process humanize |
+| Fingerprint stability | changes or leaks host | deterministic per `seed` across restarts and frames | Seed engine + persistent profile |
+
+## Six layers of the checkup
+
+Before releasing or deploying a configuration, run all six checkup layers
+against the exact engine build, automation client, and proxy you intend to use:
+
+| Layer | Example targets | Pass criteria |
+|---|---|---|
+| **L0 Transport** | TrackMe, IP/WebRTC leak pages, header echo | Only the proxy exit IP is visible; JA4 and HTTP/2 match the Chromium build; no proxy credentials in argv |
+| **L1 Identity** | Local probe, Sannysoft, Intoli, UA-CH check | No contradictions between UA, Client Hints, platform, GPU, fonts, screen, and locale |
+| **L2 Fingerprint** | CreepJS, FingerprintJS, BrowserScan, Pixelscan, IPhey | No headless or `lie` markers; fingerprint stays stable across reloads |
+| **L3 Automation** | rebrowser, deviceandbrowserinfo, botd, CDP command audit | No `Runtime.enable`, init-script, binding, or `navigator.webdriver` leaks |
+| **L4 Behavior** | Input fidelity probe, humanize traces, live challenge smoke | `isTrusted: true` events, natural ordering and timing, realistic pointer curves and scrolling |
+| **L5 Stability** | Repeated launches, workers, same/cross-origin iframes, cross-SDK parity | The same `seed` reproduces an identical fingerprint across all contexts |
+
+Full procedure, statuses (`PASS` / `DEGRADED` / `FAIL` / `UNREACHABLE`), signal
+checklist, and report template: [`docs/stealth-checkup.md`](../docs/stealth-checkup.md).
+
+## Automated benchmark targets
 
 The benchmark implements local targets (`L1-01`, `L5-01`, `L5-02`) plus an
 optional external checker suite (`L0`, `L1`, `L2`, `L3`) and a deterministic
