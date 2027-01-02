@@ -97,7 +97,7 @@ dotnet add package Ombra --version 0.3.0
 **Docker (`linux/amd64`):**
 
 ```bash
-docker run --rm --ipc=host ghcr.io/ombralabs/ombra
+docker run --rm --ipc=host ombralabs/ombra
 ```
 
 `playwright install chromium`을 실행할 필요가 없습니다. Playwright에서의 마이그레이션은 단 두 줄로 끝납니다:
@@ -219,4 +219,4 @@ Ombra는 전송(`L0`), 신원(`L1`), 핑거프린트 탐지기(`L2`: CreepJS, Fi
 
 ## 링크
 
-[웹사이트](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [릴리스](https://github.com/ombralabs/ombra/releases) · [변경 이력](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[웹사이트](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [릴리스](https://github.com/ombralabs/ombra/releases) · [변경 이력](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

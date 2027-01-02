@@ -231,22 +231,22 @@ cdp_http = f"http://127.0.0.1:{info['cdp_port']}"
 
 ### Running in Docker and on Linux servers
 
-An official prebuilt `linux/amd64` container image is published to **GitHub Container Registry** (`ghcr.io/ombralabs/ombra`, built from the root [`Dockerfile`](../Dockerfile)) with Python 3.12, `ombrabrowser[geoip]`, `xvfb`, baseline Linux emoji/CJK fonts, Chromium system dependencies, and a pre-verified Ombra engine (`OMBRA_CACHE_DIR=/opt/ombra`, `OMBRA_AUTO_UPDATE=false`):
+An official prebuilt `linux/amd64` container image is published to **Docker Hub** ([`ombralabs/ombra`](https://hub.docker.com/r/ombralabs/ombra), also mirrored to `ghcr.io/ombralabs/ombra`, built from the root [`Dockerfile`](../Dockerfile)) with Python 3.12, `ombrabrowser[geoip]`, `xvfb`, baseline Linux emoji/CJK fonts, Chromium system dependencies, and a pre-verified Ombra engine (`OMBRA_CACHE_DIR=/opt/ombra`, `OMBRA_AUTO_UPDATE=false`):
 
 ```bash
 # Run the built-in stealth & WebRTC self-check (headless)
-docker run --rm --ipc=host ghcr.io/ombralabs/ombra
+docker run --rm --ipc=host ombralabs/ombra
 
 # Run in headed mode under automatic Xvfb (OMBRA_XVFB=1)
 docker run --rm --ipc=host -e OMBRA_XVFB=1 \
-  ghcr.io/ombralabs/ombra \
+  ombralabs/ombra \
   python /opt/ombra/stealth_check.py --headed --no-sandbox
 
 # Mount your own script and persist named profiles across runs
 docker run --rm --ipc=host \
   -v "$(pwd)/your_script.py:/app/your_script.py:ro" \
   -v "$(pwd)/profiles:/opt/ombra/profiles" \
-  ghcr.io/ombralabs/ombra \
+  ombralabs/ombra \
   python /app/your_script.py
 ```
 

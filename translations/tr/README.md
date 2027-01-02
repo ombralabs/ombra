@@ -97,7 +97,7 @@ dotnet add package Ombra --version 0.3.0
 **Docker (`linux/amd64`):**
 
 ```bash
-docker run --rm --ipc=host ghcr.io/ombralabs/ombra
+docker run --rm --ipc=host ombralabs/ombra
 ```
 
 `playwright install chromium` komutunu çalıştırmak gerekmez. Playwright'tan geçiş yalnızca iki satır sürer:
@@ -219,4 +219,4 @@ Yerel olarak çalıştırın: `node checks/benchmark/run.mjs --headless --runs 5
 
 ## Bağlantılar
 
-[Web sitesi](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Sürümler](https://github.com/ombralabs/ombra/releases) · [Değişiklik günlüğü](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Web sitesi](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Sürümler](https://github.com/ombralabs/ombra/releases) · [Değişiklik günlüğü](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

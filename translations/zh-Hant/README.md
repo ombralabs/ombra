@@ -97,7 +97,7 @@ dotnet add package Ombra --version 0.3.0
 **Docker (`linux/amd64`):**
 
 ```bash
-docker run --rm --ipc=host ghcr.io/ombralabs/ombra
+docker run --rm --ipc=host ombralabs/ombra
 ```
 
 無須執行 `playwright install chromium`。從 Playwright 遷移只需修改兩行：
@@ -219,4 +219,4 @@ Ombra 隨附可重複執行的驗證套件，涵蓋傳輸層（`L0`）、身分�
 
 ## 相關連結
 
-[官方網站](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [發行版本](https://github.com/ombralabs/ombra/releases) · [變更日誌](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[官方網站](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [發行版本](https://github.com/ombralabs/ombra/releases) · [變更日誌](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

@@ -97,7 +97,7 @@ dotnet add package Ombra --version 0.3.0
 **Docker (`linux/amd64`):**
 
 ```bash
-docker run --rm --ipc=host ghcr.io/ombralabs/ombra
+docker run --rm --ipc=host ombralabs/ombra
 ```
 
 Uruchamianie `playwright install chromium` nie jest wymagane. Migracja z Playwrighta wymaga dwóch wierszy:
@@ -219,4 +219,4 @@ Uruchom lokalnie: `node checks/benchmark/run.mjs --headless --runs 5` (dodaj `--
 
 ## Linki
 
-[Strona internetowa](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Wydania](https://github.com/ombralabs/ombra/releases) · [Lista zmian](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Strona internetowa](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Wydania](https://github.com/ombralabs/ombra/releases) · [Lista zmian](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

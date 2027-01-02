@@ -97,7 +97,7 @@ dotnet add package Ombra --version 0.3.0
 **Docker (`linux/amd64`):**
 
 ```bash
-docker run --rm --ipc=host ghcr.io/ombralabs/ombra
+docker run --rm --ipc=host ombralabs/ombra
 ```
 
 Rularea `playwright install chromium` nu este necesară. Migrarea de la Playwright necesită două linii:
@@ -219,4 +219,4 @@ Rulare locală: `node checks/benchmark/run.mjs --headless --runs 5` (adaugă `--
 
 ## Linkuri
 
-[Site web](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Versiuni](https://github.com/ombralabs/ombra/releases) · [Jurnal de modificări](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Site web](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Versiuni](https://github.com/ombralabs/ombra/releases) · [Jurnal de modificări](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

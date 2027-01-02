@@ -160,9 +160,9 @@ jobs:
 
           if [ "${{ steps.params.outputs.dockerhub_enabled }}" = "true" ]; then
             DH_USER="${DOCKERHUB_USER:-ombralabs}"
-            TAGS+=("${DH_USER}/ombra:latest" "${DH_USER}/ombra:sha-${SHORT_SHA}")
+            TAGS+=("docker.io/${DH_USER}/ombra:latest" "docker.io/${DH_USER}/ombra:sha-${SHORT_SHA}")
             if [ -n "${ENG_VER}" ]; then
-              TAGS+=("${DH_USER}/ombra:${ENG_VER}")
+              TAGS+=("docker.io/${DH_USER}/ombra:${ENG_VER}")
             fi
           fi
 

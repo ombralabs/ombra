@@ -97,7 +97,7 @@ dotnet add package Ombra --version 0.3.0
 **Docker (`linux/amd64`):**
 
 ```bash
-docker run --rm --ipc=host ghcr.io/ombralabs/ombra
+docker run --rm --ipc=host ombralabs/ombra
 ```
 
 `playwright install chromium` चलाने की आवश्यकता नहीं है। Playwright से माइग्रेशन में केवल दो पंक्तियाँ लगती हैं:
@@ -219,4 +219,4 @@ Ombra एक दोहराई जा सकने वाली सत्या
 
 ## लिंक
 
-[वेबसाइट](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [रिलीज़](https://github.com/ombralabs/ombra/releases) · [चेंजलॉग](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[वेबसाइट](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [रिलीज़](https://github.com/ombralabs/ombra/releases) · [चेंजलॉग](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
