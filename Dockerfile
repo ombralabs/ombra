@@ -29,6 +29,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       fonts-tlwg-loma-otf \
       fonts-unifont \
       fonts-wqy-zenhei \
+      libatomic1 \
       xauth \
       xvfb \
       xz-utils \
