@@ -118,12 +118,12 @@ jobs:
           echo "Detected engine version: ${DETECTED_VERSION}"
 
           echo "=== Headless self-check ==="
-          HEADLESS_JSON=$(docker run --rm --ipc=host ombra:smoke python /opt/ombra/stealth_check.py --no-sandbox --json)
+          HEADLESS_JSON=$(timeout 90 docker run --rm --ipc=host ombra:smoke python /opt/ombra/stealth_check.py --no-sandbox --json)
           echo "$HEADLESS_JSON"
           python3 -c 'import json, sys; d = json.loads(sys.argv[1]); assert d["verdict"] == "PASS", d' "$HEADLESS_JSON"
 
           echo "=== Headed (Xvfb) self-check ==="
-          HEADED_JSON=$(docker run --rm --ipc=host -e OMBRA_XVFB=1 ombra:smoke python /opt/ombra/stealth_check.py --headed --no-sandbox --json)
+          HEADED_JSON=$(timeout 90 docker run --rm --ipc=host -e OMBRA_XVFB=1 ombra:smoke python /opt/ombra/stealth_check.py --headed --no-sandbox --json)
           echo "$HEADED_JSON"
           python3 -c 'import json, sys; d = json.loads(sys.argv[1]); assert d["verdict"] == "PASS", d' "$HEADED_JSON"
 

@@ -43,9 +43,10 @@ RUN python -m pip install --upgrade pip \
     && playwright install-deps chromium \
     && rm -rf /tmp/ombra-python-sdk /var/lib/apt/lists/*
 
-# Create non-root runtime user and pre-create engine/profile cache directories.
+# Create non-root runtime user and pre-create engine/profile/X11 directories.
 RUN useradd --create-home --shell /bin/bash --uid 10001 ombra \
-    && mkdir -p /opt/ombra/profiles /app \
+    && mkdir -p /opt/ombra/profiles /app /tmp/.X11-unix \
+    && chmod 1777 /tmp/.X11-unix \
     && chown -R ombra:ombra /opt/ombra /app
 
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/ombra-entrypoint
