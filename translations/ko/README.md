@@ -7,6 +7,7 @@
 <p align="center">
 <a href="https://pypi.org/project/ombrabrowser/"><img src="https://img.shields.io/pypi/v/ombrabrowser?label=PyPI" alt="PyPI"></a>
 <a href="https://www.npmjs.com/package/@ombralabs/sdk"><img src="https://img.shields.io/npm/v/@ombralabs/sdk?label=npm" alt="npm"></a>
+<a href="https://www.npmjs.com/package/@ombralabs/mcp"><img src="https://img.shields.io/npm/v/@ombralabs/mcp?label=MCP" alt="MCP"></a>
 <a href="../../LICENSE"><img src="https://img.shields.io/github/license/ombralabs/ombra?style=flat" alt="라이선스"></a>
 <a href="https://github.com/ombralabs/ombra/releases"><img src="https://img.shields.io/github/v/release/ombralabs/ombra?label=release" alt="릴리스"></a>
 <a href="https://github.com/ombralabs/ombra/stargazers"><img src="https://img.shields.io/github/stars/ombralabs/ombra?style=flat" alt="GitHub 스타"></a>
@@ -18,6 +19,7 @@
 <a href="#검증-및-벤치마크">검증</a> ·
 <a href="#비교">비교</a> ·
 <a href="#sdk-및-생태계">SDK 및 문서</a> ·
+<a href="https://github.com/ombralabs/ombra-mcp">MCP</a> ·
 <a href="https://github.com/ombralabs/ombra/discussions">Discussions</a>
 </p>
 
