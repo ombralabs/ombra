@@ -195,6 +195,7 @@ Ombra には、トランスポート（`L0`）、アイデンティティ（`L1`
 | **C# / .NET SDK** | Alpha `0.3.0` | [`sdks/dotnet/README.md`](../../sdks/dotnet/README.md) · [NuGet（GitHub Packages）](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | **Ombra Chromium エンジン** | macOS ARM64 / Linux x64 / Windows x64 | SDK が自動ダウンロード · [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Ombra Desktop** | オフライン GUI プロファイルマネージャー（`GPL-3.0-only`） | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [インストーラー](https://github.com/ombralabs/manager/releases) |
+| **Ombra MCP** | AI エージェント向け MCP サーバー（`AGPL-3.0-only`） | [`ombralabs/ombra-mcp`](https://github.com/ombralabs/ombra-mcp) · [npm (`@ombralabs/mcp`)](https://www.npmjs.com/package/@ombralabs/mcp) |
 
 ### ドキュメント
 
@@ -219,4 +220,4 @@ Ombra には、トランスポート（`L0`）、アイデンティティ（`L1`
 
 ## リンク
 
-[Web サイト](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [リリース](https://github.com/ombralabs/ombra/releases) · [変更履歴](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Web サイト](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Ombra MCP](https://github.com/ombralabs/ombra-mcp) · [リリース](https://github.com/ombralabs/ombra/releases) · [変更履歴](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

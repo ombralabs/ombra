@@ -195,6 +195,7 @@ Lokaal uitvoeren: `node checks/benchmark/run.mjs --headless --runs 5` (voeg `--e
 | **C#- / .NET-SDK** | Alfa `0.3.0` | [`sdks/dotnet/README.md`](../../sdks/dotnet/README.md) · [NuGet (GitHub Packages)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | **Ombra Chromium-engine** | macOS ARM64 / Linux x64 / Windows x64 | Automatisch gedownload door de SDK · [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Ombra Desktop** | Offline GUI-profielbeheerder (`GPL-3.0-only`) | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [Installatieprogramma's](https://github.com/ombralabs/manager/releases) |
+| **Ombra MCP** | MCP-server voor AI-agenten (`AGPL-3.0-only`) | [`ombralabs/ombra-mcp`](https://github.com/ombralabs/ombra-mcp) · [npm (`@ombralabs/mcp`)](https://www.npmjs.com/package/@ombralabs/mcp) |
 
 ### Documentatie
 
@@ -219,4 +220,4 @@ Lokaal uitvoeren: `node checks/benchmark/run.mjs --headless --runs 5` (voeg `--e
 
 ## Links
 
-[Website](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Releases](https://github.com/ombralabs/ombra/releases) · [Changelog](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Website](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Ombra MCP](https://github.com/ombralabs/ombra-mcp) · [Releases](https://github.com/ombralabs/ombra/releases) · [Changelog](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

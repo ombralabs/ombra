@@ -195,6 +195,7 @@ Run locally: `node checks/benchmark/run.mjs --headless --runs 5` (add `--externa
 | **C# / .NET SDK** | Alpha `0.3.0` | [`sdks/dotnet/README.md`](sdks/dotnet/README.md) · [NuGet (GitHub Packages)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | **Ombra Chromium engine** | macOS ARM64 / Linux x64 / Windows x64 | Auto-downloaded by SDK · [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Ombra Desktop** | Offline GUI profile manager (`GPL-3.0-only`) | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [Installers](https://github.com/ombralabs/manager/releases) |
+| **Ombra MCP** | MCP server for AI agents (`AGPL-3.0-only`) | [`ombralabs/ombra-mcp`](https://github.com/ombralabs/ombra-mcp) · [npm (`@ombralabs/mcp`)](https://www.npmjs.com/package/@ombralabs/mcp) |
 
 ### Documentation
 
@@ -219,4 +220,4 @@ Run locally: `node checks/benchmark/run.mjs --headless --runs 5` (add `--externa
 
 ## Links
 
-[Website](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Releases](https://github.com/ombralabs/ombra/releases) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Website](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Ombra MCP](https://github.com/ombralabs/ombra-mcp) · [Releases](https://github.com/ombralabs/ombra/releases) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

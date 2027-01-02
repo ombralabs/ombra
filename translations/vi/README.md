@@ -195,6 +195,7 @@ Chạy cục bộ: `node checks/benchmark/run.mjs --headless --runs 5` (thêm `-
 | **SDK C# / .NET** | Alpha `0.3.0` | [`sdks/dotnet/README.md`](../../sdks/dotnet/README.md) · [NuGet (GitHub Packages)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | **Engine Ombra Chromium** | macOS ARM64 / Linux x64 / Windows x64 | SDK tự động tải · [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Ombra Desktop** | Trình quản lý hồ sơ GUI ngoại tuyến (`GPL-3.0-only`) | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [Bộ cài đặt](https://github.com/ombralabs/manager/releases) |
+| **Ombra MCP** | Máy chủ MCP cho tác nhân AI (`AGPL-3.0-only`) | [`ombralabs/ombra-mcp`](https://github.com/ombralabs/ombra-mcp) · [npm (`@ombralabs/mcp`)](https://www.npmjs.com/package/@ombralabs/mcp) |
 
 ### Tài liệu
 
@@ -219,4 +220,4 @@ Chạy cục bộ: `node checks/benchmark/run.mjs --headless --runs 5` (thêm `-
 
 ## Liên kết
 
-[Trang web](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Bản phát hành](https://github.com/ombralabs/ombra/releases) · [Nhật ký thay đổi](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Trang web](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Ombra MCP](https://github.com/ombralabs/ombra-mcp) · [Bản phát hành](https://github.com/ombralabs/ombra/releases) · [Nhật ký thay đổi](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

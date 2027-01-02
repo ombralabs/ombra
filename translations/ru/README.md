@@ -195,6 +195,7 @@ Ombra поставляется с воспроизводимым набором 
 | **C# / .NET SDK** | Альфа `0.3.0` | [`sdks/dotnet/README.md`](../../sdks/dotnet/README.md) · [NuGet (GitHub Packages)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | **Движок Ombra Chromium** | macOS ARM64 / Linux x64 / Windows x64 | Автозагрузка через SDK · [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Ombra Desktop** | Офлайн-менеджер профилей (`GPL-3.0-only`) | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [Установщики](https://github.com/ombralabs/manager/releases) |
+| **Ombra MCP** | MCP-сервер для AI-агентов (`AGPL-3.0-only`) | [`ombralabs/ombra-mcp`](https://github.com/ombralabs/ombra-mcp) · [npm (`@ombralabs/mcp`)](https://www.npmjs.com/package/@ombralabs/mcp) |
 
 ### Документация
 
@@ -219,4 +220,4 @@ Ombra поставляется с воспроизводимым набором 
 
 ## Ссылки
 
-[Сайт](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Релизы](https://github.com/ombralabs/ombra/releases) · [История изменений](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Сайт](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Ombra MCP](https://github.com/ombralabs/ombra-mcp) · [Релизы](https://github.com/ombralabs/ombra/releases) · [История изменений](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

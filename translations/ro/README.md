@@ -195,6 +195,7 @@ Rulare locală: `node checks/benchmark/run.mjs --headless --runs 5` (adaugă `--
 | **SDK C# / .NET** | Alpha `0.3.0` | [`sdks/dotnet/README.md`](../../sdks/dotnet/README.md) · [NuGet (GitHub Packages)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | **Motor Ombra Chromium** | macOS ARM64 / Linux x64 / Windows x64 | Descărcat automat de SDK · [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Ombra Desktop** | Manager de profiluri offline GUI (`GPL-3.0-only`) | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [Instalatoare](https://github.com/ombralabs/manager/releases) |
+| **Ombra MCP** | Server MCP pentru agenți AI (`AGPL-3.0-only`) | [`ombralabs/ombra-mcp`](https://github.com/ombralabs/ombra-mcp) · [npm (`@ombralabs/mcp`)](https://www.npmjs.com/package/@ombralabs/mcp) |
 
 ### Documentație
 
@@ -219,4 +220,4 @@ Rulare locală: `node checks/benchmark/run.mjs --headless --runs 5` (adaugă `--
 
 ## Linkuri
 
-[Site web](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Versiuni](https://github.com/ombralabs/ombra/releases) · [Jurnal de modificări](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Site web](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Ombra MCP](https://github.com/ombralabs/ombra-mcp) · [Versiuni](https://github.com/ombralabs/ombra/releases) · [Jurnal de modificări](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

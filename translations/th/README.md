@@ -195,6 +195,7 @@ Ombra มาพร้อมชุดการตรวจสอบที่ท�
 | **C# / .NET SDK** | Alpha `0.3.0` | [`sdks/dotnet/README.md`](../../sdks/dotnet/README.md) · [NuGet (GitHub Packages)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | **เอนจิน Ombra Chromium** | macOS ARM64 / Linux x64 / Windows x64 | ดาวน์โหลดอัตโนมัติโดย SDK · [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Ombra Desktop** | ตัวจัดการโปรไฟล์ GUI แบบออฟไลน์ (`GPL-3.0-only`) | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [ตัวติดตั้ง](https://github.com/ombralabs/manager/releases) |
+| **Ombra MCP** | เซิร์ฟเวอร์ MCP สำหรับ AI agent (`AGPL-3.0-only`) | [`ombralabs/ombra-mcp`](https://github.com/ombralabs/ombra-mcp) · [npm (`@ombralabs/mcp`)](https://www.npmjs.com/package/@ombralabs/mcp) |
 
 ### เอกสารประกอบ
 
@@ -219,4 +220,4 @@ Ombra มาพร้อมชุดการตรวจสอบที่ท�
 
 ## ลิงก์ที่เกี่ยวข้อง
 
-[เว็บไซต์](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [รุ่นที่เผยแพร่](https://github.com/ombralabs/ombra/releases) · [บันทึกการเปลี่ยนแปลง](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[เว็บไซต์](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Ombra MCP](https://github.com/ombralabs/ombra-mcp) · [รุ่นที่เผยแพร่](https://github.com/ombralabs/ombra/releases) · [บันทึกการเปลี่ยนแปลง](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
