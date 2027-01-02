@@ -250,6 +250,11 @@ def _validate_env(raw: Any) -> dict[str, str]:
     for key, val in raw.items():
         if not isinstance(key, str) or not isinstance(val, str):
             raise InvalidOptionError("env keys and values must all be strings.")
+        if not key or "=" in key or "\x00" in key or "\x00" in val:
+            raise InvalidOptionError(
+                "env names must be non-empty and contain no '=' or NUL byte, "
+                "and env values must contain no NUL byte."
+            )
         out[key] = val
     return out
 

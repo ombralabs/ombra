@@ -42,6 +42,28 @@ public sealed class OptionsTests
     }
 
     [Fact]
+    public void RejectsEnvEntriesThatCannotReachChildProcess()
+    {
+        foreach (var env in new[]
+        {
+            new Dictionary<string, string> { [""] = "x" },
+            new Dictionary<string, string> { ["A=B"] = "x" },
+            new Dictionary<string, string> { ["A\0B"] = "x" },
+            new Dictionary<string, string> { ["A"] = "x\0y" },
+        })
+        {
+            Assert.Throws<InvalidOptionException>(() =>
+                OptionsValidator.Validate(new LaunchOptions { Env = env }));
+        }
+
+        var ok = OptionsValidator.Validate(new LaunchOptions
+        {
+            Env = new Dictionary<string, string> { ["OMBRA_EXAMPLE"] = "", ["A_B"] = "1" },
+        });
+        Assert.Equal("", ok.Env["OMBRA_EXAMPLE"]);
+    }
+
+    [Fact]
     public async Task BuildsCoherentEngineCliSwitchesAndValidatesPins()
     {
         using var env = new IsolatedEnv();

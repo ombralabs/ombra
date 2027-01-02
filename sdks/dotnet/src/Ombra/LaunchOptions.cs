@@ -263,6 +263,13 @@ internal static class OptionsValidator
                     throw new InvalidOptionException("Env keys and values must all be non-null strings.");
                 }
 
+                if (key.Length == 0 || key.Contains('=') || key.Contains('\0') || value.Contains('\0'))
+                {
+                    throw new InvalidOptionException(
+                        "Env names must be non-empty and contain no '=' or NUL byte, " +
+                        "and env values must contain no NUL byte.");
+                }
+
                 env[key] = value;
             }
         }

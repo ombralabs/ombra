@@ -36,6 +36,15 @@ describe("launch options validation & CLI flag mapping", () => {
       assert.equal((await buildLaunchOptions({ binaryPath: bin, version: " latest " })).engineVersion, "151.0.7922.108-7");
     });
   });
+  it("rejects env entries that cannot reach a child process", () => {
+    for (const env of [{ "": "x" }, { "A=B": "x" }, { "A\0B": "x" }, { A: "x\0y" }]) {
+      assert.throws(() => validateLaunchOptions({ env }), InvalidOptionError);
+    }
+    assert.deepEqual(validateLaunchOptions({ env: { OMBRA_EXAMPLE: "", A_B: "1" } }).env, {
+      OMBRA_EXAMPLE: "",
+      A_B: "1",
+    });
+  });
   it("rejects unknown keys at every nesting level", () => {
     assert.throws(
       () => validateLaunchOptions({ bogusFlag: true } as any),

@@ -59,6 +59,20 @@ def test_rejects_unknown_nested_keys():
         validate_launch_options(humanize={"preset": "default", "speed": 99})
 
 
+@pytest.mark.parametrize(
+    "env",
+    [{"": "x"}, {"A=B": "x"}, {"A\x00B": "x"}, {"A": "x\x00y"}],
+)
+def test_rejects_env_entries_that_cannot_reach_child_process(env):
+    with pytest.raises(InvalidOptionError, match="env names must be non-empty"):
+        validate_launch_options(env=env)
+
+
+def test_accepts_valid_env_entries_including_empty_value():
+    opts = validate_launch_options(env={"OMBRA_EXAMPLE": "", "A_B": "1"})
+    assert opts.env == {"OMBRA_EXAMPLE": "", "A_B": "1"}
+
+
 def test_validates_fingerprint_ranges_and_enums():
     with pytest.raises(InvalidOptionError):
         validate_launch_options(fingerprint={"seed": -1})

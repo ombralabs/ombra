@@ -372,6 +372,12 @@ export function validateLaunchOptions(rawOptions: LaunchOptions = {}): Validated
       if (typeof v !== "string") {
         throw new InvalidOptionError(`env.${k} must be a string.`);
       }
+      if (!k || k.includes("=") || k.includes("\0") || v.includes("\0")) {
+        throw new InvalidOptionError(
+          "env names must be non-empty and contain no '=' or NUL byte, " +
+            "and env values must contain no NUL byte.",
+        );
+      }
       env[k] = v;
     }
   }
