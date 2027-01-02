@@ -188,3 +188,64 @@ jobs:
           secrets: |
             github_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha
+
+      - name: Sync Docker Hub description and overview
+        if: steps.params.outputs.should_push == 'true' && steps.params.outputs.dockerhub_enabled == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME || 'ombralabs' }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          DOCKERHUB_SHORT_DESCRIPTION: "Open-source (AGPL-3.0) stealth Chromium with Playwright SDK, native humanized input, and Xvfb."
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import sys
+          import urllib.error
+          import urllib.request
+
+          user = os.environ["DOCKERHUB_USERNAME"].strip()
+          token = os.environ["DOCKERHUB_TOKEN"].strip()
+          short_desc = os.environ["DOCKERHUB_SHORT_DESCRIPTION"].strip()
+          readme = pathlib.Path("docker/README.md").read_text(encoding="utf-8")
+
+          assert len(short_desc) <= 100, f"Short description exceeds 100 chars: {len(short_desc)}"
+          assert len(readme.encode("utf-8")) <= 25000, f"README exceeds 25000 bytes: {len(readme.encode('utf-8'))}"
+
+          def send_json(method, path, payload, bearer=None):
+              headers = {"Content-Type": "application/json", "Accept": "application/json"}
+              if bearer:
+                  headers["Authorization"] = f"Bearer {bearer}"
+              req = urllib.request.Request(
+                  f"https://hub.docker.com{path}",
+                  data=json.dumps(payload).encode("utf-8"),
+                  headers=headers,
+                  method=method,
+              )
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  return resp.read().decode("utf-8")
+
+          try:
+              auth = json.loads(send_json("POST", "/v2/auth/token", {"identifier": user, "secret": token}))
+              jwt = auth.get("access_token") or auth.get("token")
+              if not jwt:
+                  raise RuntimeError("Docker Hub auth response missing access_token")
+              print(f"::add-mask::{jwt}", flush=True)
+              send_json(
+                  "PATCH",
+                  f"/v2/repositories/{user}/ombra/",
+                  {"description": short_desc, "full_description": readme},
+                  bearer=jwt,
+              )
+          except urllib.error.HTTPError as exc:
+              body = exc.read().decode("utf-8", errors="replace")[:300]
+              print(f"::warning::Docker Hub metadata sync failed (HTTP {exc.code}): {body}")
+              sys.exit(1)
+          except Exception as exc:
+              print(f"::warning::Docker Hub metadata sync failed: {exc}")
+              sys.exit(1)
+
+          print(f"Updated Docker Hub description and overview for {user}/ombra ({len(short_desc)} chars, {len(readme.encode('utf-8'))} bytes)")
+          PY
