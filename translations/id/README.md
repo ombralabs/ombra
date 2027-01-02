@@ -94,6 +94,12 @@ npm install @ombralabs/sdk puppeteer-core
 dotnet add package Ombra --version 0.3.0
 ```
 
+**Docker (`linux/amd64`):**
+
+```bash
+docker run --rm --ipc=host ombralabs/ombra
+```
+
 Menjalankan `playwright install chromium` tidak diperlukan. Migrasi dari Playwright hanya memerlukan dua baris:
 
 ```diff
@@ -213,4 +219,4 @@ Jalankan secara lokal: `node checks/benchmark/run.mjs --headless --runs 5` (tamb
 
 ## Tautan
 
-[Situs web](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Rilis](https://github.com/ombralabs/ombra/releases) · [Catatan perubahan](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Situs web](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Rilis](https://github.com/ombralabs/ombra/releases) · [Catatan perubahan](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

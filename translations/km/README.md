@@ -94,6 +94,12 @@ npm install @ombralabs/sdk puppeteer-core
 dotnet add package Ombra --version 0.3.0
 ```
 
+**Docker (`linux/amd64`):**
+
+```bash
+docker run --rm --ipc=host ombralabs/ombra
+```
+
 មិនចាំបាច់ដំណើរការ `playwright install chromium` ឡើយ។ ការផ្លាស់ប្តូរពី Playwright ត្រូវការតែពីរបន្ទាត់ប៉ុណ្ណោះ៖
 
 ```diff
@@ -213,4 +219,4 @@ Ombra ភ្ជាប់មកជាមួយឈុតផ្ទៀងផ្ទ�
 
 ## តំណភ្ជាប់
 
-[គេហទំព័រ](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [កំណែចេញផ្សាយ](https://github.com/ombralabs/ombra/releases) · [កំណត់ត្រាការផ្លាស់ប្តូរ](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[គេហទំព័រ](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [កំណែចេញផ្សាយ](https://github.com/ombralabs/ombra/releases) · [កំណត់ត្រាការផ្លាស់ប្តូរ](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

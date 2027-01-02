@@ -94,6 +94,12 @@ npm install @ombralabs/sdk puppeteer-core
 dotnet add package Ombra --version 0.3.0
 ```
 
+**Docker (`linux/amd64`):**
+
+```bash
+docker run --rm --ipc=host ombralabs/ombra
+```
+
 Bạn không cần chạy `playwright install chromium`. Chuyển đổi từ Playwright chỉ mất hai dòng:
 
 ```diff
@@ -213,4 +219,4 @@ Chạy cục bộ: `node checks/benchmark/run.mjs --headless --runs 5` (thêm `-
 
 ## Liên kết
 
-[Trang web](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Bản phát hành](https://github.com/ombralabs/ombra/releases) · [Nhật ký thay đổi](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Trang web](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Bản phát hành](https://github.com/ombralabs/ombra/releases) · [Nhật ký thay đổi](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

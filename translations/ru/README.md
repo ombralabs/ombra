@@ -94,6 +94,12 @@ npm install @ombralabs/sdk puppeteer-core
 dotnet add package Ombra --version 0.3.0
 ```
 
+**Docker (`linux/amd64`):**
+
+```bash
+docker run --rm --ipc=host ombralabs/ombra
+```
+
 Выполнять `playwright install chromium` не нужно. Переход с Playwright занимает две строки:
 
 ```diff
@@ -213,4 +219,4 @@ Ombra поставляется с воспроизводимым набором 
 
 ## Ссылки
 
-[Сайт](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Релизы](https://github.com/ombralabs/ombra/releases) · [История изменений](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Сайт](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Релизы](https://github.com/ombralabs/ombra/releases) · [История изменений](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

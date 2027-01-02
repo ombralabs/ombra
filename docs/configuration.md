@@ -231,27 +231,35 @@ cdp_http = f"http://127.0.0.1:{info['cdp_port']}"
 
 ### Running in Docker and on Linux servers
 
-Example `Dockerfile` that pre-downloads and verifies the engine at image build time:
+An official prebuilt `linux/amd64` container image is published to **Docker Hub** ([`ombralabs/ombra`](https://hub.docker.com/r/ombralabs/ombra), also mirrored to `ghcr.io/ombralabs/ombra`, built from the root [`Dockerfile`](../Dockerfile)) with Python 3.12, `ombrabrowser[geoip]`, `xvfb`, baseline Linux emoji/CJK fonts, Chromium system dependencies, and a pre-verified Ombra engine (`OMBRA_CACHE_DIR=/opt/ombra`, `OMBRA_AUTO_UPDATE=false`):
 
-```dockerfile
-FROM python:3.12-slim
+```bash
+# Run the built-in stealth & WebRTC self-check (headless)
+docker run --rm --ipc=host ombralabs/ombra
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    xz-utils xvfb \
-    fonts-noto-color-emoji fonts-freefont-ttf fonts-unifont \
-    fonts-ipafont-gothic fonts-wqy-zenhei fonts-tlwg-loma-otf \
-    && rm -rf /var/lib/apt/lists/*
+# Run in headed mode under automatic Xvfb (OMBRA_XVFB=1)
+docker run --rm --ipc=host -e OMBRA_XVFB=1 \
+  ombralabs/ombra \
+  python /opt/ombra/stealth_check.py --headed --no-sandbox
 
-RUN pip install --no-cache-dir ombrabrowser "ombrabrowser[geoip]" \
-    && playwright install-deps chromium \
-    && ombrabrowser install
+# Mount your own script and persist named profiles across runs
+docker run --rm --ipc=host \
+  -v "$(pwd)/your_script.py:/app/your_script.py:ro" \
+  -v "$(pwd)/profiles:/opt/ombra/profiles" \
+  ombralabs/ombra \
+  python /app/your_script.py
+```
 
-WORKDIR /app
-COPY your_script.py /app/
-CMD ["python", "/app/your_script.py"]
+Build the image locally (optionally pinning a specific engine release):
+
+```bash
+docker build -t ombra:local .
+docker build --build-arg OMBRA_VERSION=<engine-version> -t ombra:pinned .
 ```
 
 > **Containers and web servers:**
+> - Pass `--ipc=host` (or `--shm-size=1g`) so Chromium shared memory does not exhaust Docker's default 64 MB `/dev/shm`.
 > - If your container cannot initialize the Chromium sandbox, pass `--no-sandbox` explicitly via `args=["--no-sandbox"]` (the SDK never adds it automatically).
-> - To run with `headless=False` on a headless server, use `Xvfb` (see [`docs/troubleshooting.md`](troubleshooting.md)).
+> - Set `-e OMBRA_XVFB=1` (optional `-e OMBRA_XVFB_SCREEN=1920x1080x24`) to run `headless=False` under `Xvfb` automatically.
+> - Mount persistent profiles to `/opt/ombra/profiles` (not `/opt/ombra`) so the pre-installed engine under `/opt/ombra/engines` remains visible.
 > - When running under `uvicorn` with `uvloop`, pass `--loop asyncio` to avoid subprocess pipe hangs.

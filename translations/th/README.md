@@ -94,6 +94,12 @@ npm install @ombralabs/sdk puppeteer-core
 dotnet add package Ombra --version 0.3.0
 ```
 
+**Docker (`linux/amd64`):**
+
+```bash
+docker run --rm --ipc=host ombralabs/ombra
+```
+
 ไม่จำเป็นต้องรัน `playwright install chromium` การย้ายจาก Playwright ใช้เวลาแก้เพียงสองบรรทัด:
 
 ```diff
@@ -213,4 +219,4 @@ Ombra มาพร้อมชุดการตรวจสอบที่ท�
 
 ## ลิงก์ที่เกี่ยวข้อง
 
-[เว็บไซต์](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [รุ่นที่เผยแพร่](https://github.com/ombralabs/ombra/releases) · [บันทึกการเปลี่ยนแปลง](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[เว็บไซต์](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [รุ่นที่เผยแพร่](https://github.com/ombralabs/ombra/releases) · [บันทึกการเปลี่ยนแปลง](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
