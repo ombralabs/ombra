@@ -1,0 +1,35 @@
+.git
+.github
+.gitignore
+.gitattributes
+.editorconfig
+
+# Large repository components not needed to build the runtime image
+assets/
+checks/
+cursory-rs/
+docs/
+patch/
+translations/
+sdks/dotnet/
+sdks/go/
+sdks/java/
+sdks/node/
+sdks/php/
+sdks/ruby/
+sdks/rust/
+sdks/_template/
+
+# Keep only the stealth-check example used as the default container self-test
+examples/*
+!examples/05-stealth-check/
+
+# Local caches and build artifacts
+**/__pycache__/
+**/*.pyc
+**/.venv/
+**/.pytest_cache/
+**/node_modules/
+**/dist/
+**/build/
+**/*.egg-info/

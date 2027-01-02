@@ -94,6 +94,12 @@ npm install @ombralabs/sdk puppeteer-core
 dotnet add package Ombra --version 0.3.0
 ```
 
+**Docker (`linux/amd64`):**
+
+```bash
+docker run --rm --ipc=host ghcr.io/ombralabs/ombra
+```
+
 Rularea `playwright install chromium` nu este necesară. Migrarea de la Playwright necesită două linii:
 
 ```diff

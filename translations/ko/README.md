@@ -94,6 +94,12 @@ npm install @ombralabs/sdk puppeteer-core
 dotnet add package Ombra --version 0.3.0
 ```
 
+**Docker (`linux/amd64`):**
+
+```bash
+docker run --rm --ipc=host ghcr.io/ombralabs/ombra
+```
+
 `playwright install chromium`을 실행할 필요가 없습니다. Playwright에서의 마이그레이션은 단 두 줄로 끝납니다:
 
 ```diff

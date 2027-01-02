@@ -1,0 +1,183 @@
+name: docker
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "docker/**"
+      - "examples/05-stealth-check/**"
+      - ".github/workflows/docker.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "docker/**"
+      - "examples/05-stealth-check/**"
+      - ".github/workflows/docker.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      engine_version:
+        description: "Optional Ombra engine version pin (empty = latest stable release)."
+        required: false
+        default: ""
+        type: string
+      push:
+        description: "Push image to GHCR (and Docker Hub if configured)."
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-publish:
+    name: Build, smoke-test, and publish Docker image
+    if: >-
+      github.repository_visibility == 'public' &&
+      (
+        github.event_name != 'release' ||
+        (
+          startsWith(github.event.release.tag_name, 'v') &&
+          !github.event.release.prerelease &&
+          !github.event.release.draft
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Determine build parameters
+        id: params
+        shell: bash
+        run: |
+          ENGINE_VERSION=""
+          if [ "${{ github.event_name }}" = "release" ]; then
+            TAG="${{ github.event.release.tag_name }}"
+            ENGINE_VERSION="${TAG#v}"
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            ENGINE_VERSION="${{ inputs.engine_version }}"
+          fi
+
+          SHOULD_PUSH="false"
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "release" ]; then
+            SHOULD_PUSH="true"
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.push }}" = "true" ]; then
+            SHOULD_PUSH="true"
+          fi
+
+          echo "engine_version=${ENGINE_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "should_push=${SHOULD_PUSH}" >> "$GITHUB_OUTPUT"
+          echo "image_name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build local image for smoke tests
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: ombra:smoke
+          build-args: |
+            OMBRA_VERSION=${{ steps.params.outputs.engine_version }}
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke-test container (headless + Xvfb headed)
+        id: smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "=== Installed engine metadata ==="
+          DETECTED_VERSION=$(docker run --rm ombra:smoke python -c 'import ombrabrowser; info = ombrabrowser.binary_info(); assert info["installed"], info; print(info.get("version") or "")')
+          echo "Detected engine version: ${DETECTED_VERSION}"
+
+          echo "=== Headless self-check ==="
+          HEADLESS_JSON=$(docker run --rm --ipc=host ombra:smoke python /opt/ombra/stealth_check.py --no-sandbox --json)
+          echo "$HEADLESS_JSON"
+          python3 -c 'import json, sys; d = json.loads(sys.argv[1]); assert d["verdict"] == "PASS", d' "$HEADLESS_JSON"
+
+          echo "=== Headed (Xvfb) self-check ==="
+          HEADED_JSON=$(docker run --rm --ipc=host -e OMBRA_XVFB=1 ombra:smoke python /opt/ombra/stealth_check.py --headed --no-sandbox --json)
+          echo "$HEADED_JSON"
+          python3 -c 'import json, sys; d = json.loads(sys.argv[1]); assert d["verdict"] == "PASS", d' "$HEADED_JSON"
+
+          echo "detected_engine_version=${DETECTED_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        if: steps.params.outputs.should_push == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub (optional)
+        if: steps.params.outputs.should_push == 'true' && secrets.DOCKERHUB_TOKEN != ''
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME || 'ombralabs' }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Compute publish tags
+        if: steps.params.outputs.should_push == 'true'
+        id: tags
+        shell: bash
+        run: |
+          GHCR="${{ steps.params.outputs.image_name }}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          ENG_VER="${{ steps.params.outputs.engine_version || steps.smoke.outputs.detected_engine_version }}"
+
+          TAGS=("${GHCR}:latest" "${GHCR}:sha-${SHORT_SHA}")
+          if [ -n "${ENG_VER}" ]; then
+            TAGS+=("${GHCR}:${ENG_VER}")
+          fi
+
+          if [ -n "${DOCKERHUB_ENABLED:-}" ]; then
+            DH_USER="${DOCKERHUB_USER:-ombralabs}"
+            TAGS+=("${DH_USER}/ombra:latest" "${DH_USER}/ombra:sha-${SHORT_SHA}")
+            if [ -n "${ENG_VER}" ]; then
+              TAGS+=("${DH_USER}/ombra:${ENG_VER}")
+            fi
+          fi
+
+          {
+            echo "list<<EOF"
+            printf '%s\n' "${TAGS[@]}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+        env:
+          DOCKERHUB_ENABLED: ${{ secrets.DOCKERHUB_TOKEN != '' && '1' || '' }}
+          DOCKERHUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
+
+      - name: Push verified image
+        if: steps.params.outputs.should_push == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.tags.outputs.list }}
+          build-args: |
+            OMBRA_VERSION=${{ steps.params.outputs.engine_version }}
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
+          cache-from: type=gha
