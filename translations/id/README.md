@@ -195,6 +195,7 @@ Jalankan secara lokal: `node checks/benchmark/run.mjs --headless --runs 5` (tamb
 | **SDK C# / .NET** | Alpha `0.3.0` | [`sdks/dotnet/README.md`](../../sdks/dotnet/README.md) · [NuGet (GitHub Packages)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | **Mesin Ombra Chromium** | macOS ARM64 / Linux x64 / Windows x64 | Diunduh otomatis oleh SDK · [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Ombra Desktop** | Manajer profil GUI offline (`GPL-3.0-only`) | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [Installer](https://github.com/ombralabs/manager/releases) |
+| **Ombra MCP** | Server MCP untuk agen AI (`AGPL-3.0-only`) | [`ombralabs/ombra-mcp`](https://github.com/ombralabs/ombra-mcp) · [npm (`@ombralabs/mcp`)](https://www.npmjs.com/package/@ombralabs/mcp) |
 
 ### Dokumentasi
 
@@ -219,4 +220,4 @@ Jalankan secara lokal: `node checks/benchmark/run.mjs --headless --runs 5` (tamb
 
 ## Tautan
 
-[Situs web](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Rilis](https://github.com/ombralabs/ombra/releases) · [Catatan perubahan](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Situs web](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Ombra MCP](https://github.com/ombralabs/ombra-mcp) · [Rilis](https://github.com/ombralabs/ombra/releases) · [Catatan perubahan](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

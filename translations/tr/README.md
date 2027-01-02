@@ -195,6 +195,7 @@ Yerel olarak çalıştırın: `node checks/benchmark/run.mjs --headless --runs 5
 | **C# / .NET SDK** | Alfa `0.3.0` | [`sdks/dotnet/README.md`](../../sdks/dotnet/README.md) · [NuGet (GitHub Packages)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | **Ombra Chromium motoru** | macOS ARM64 / Linux x64 / Windows x64 | SDK tarafından otomatik indirilir · [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Ombra Desktop** | Çevrimdışı GUI profil yöneticisi (`GPL-3.0-only`) | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [Kurulum dosyaları](https://github.com/ombralabs/manager/releases) |
+| **Ombra MCP** | Yapay zekâ ajanları için MCP sunucusu (`AGPL-3.0-only`) | [`ombralabs/ombra-mcp`](https://github.com/ombralabs/ombra-mcp) · [npm (`@ombralabs/mcp`)](https://www.npmjs.com/package/@ombralabs/mcp) |
 
 ### Belgeler
 
@@ -219,4 +220,4 @@ Yerel olarak çalıştırın: `node checks/benchmark/run.mjs --headless --runs 5
 
 ## Bağlantılar
 
-[Web sitesi](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Sürümler](https://github.com/ombralabs/ombra/releases) · [Değişiklik günlüğü](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[Web sitesi](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Ombra MCP](https://github.com/ombralabs/ombra-mcp) · [Sürümler](https://github.com/ombralabs/ombra/releases) · [Değişiklik günlüğü](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

@@ -195,6 +195,7 @@ Ombra는 전송(`L0`), 신원(`L1`), 핑거프린트 탐지기(`L2`: CreepJS, Fi
 | **C# / .NET SDK** | Alpha `0.3.0` | [`sdks/dotnet/README.md`](../../sdks/dotnet/README.md) · [NuGet (GitHub Packages)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | **Ombra Chromium 엔진** | macOS ARM64 / Linux x64 / Windows x64 | SDK 자동 다운로드 · [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Ombra Desktop** | 오프라인 GUI 프로필 관리자 (`GPL-3.0-only`) | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [설치 프로그램](https://github.com/ombralabs/manager/releases) |
+| **Ombra MCP** | AI 에이전트용 MCP 서버 (`AGPL-3.0-only`) | [`ombralabs/ombra-mcp`](https://github.com/ombralabs/ombra-mcp) · [npm (`@ombralabs/mcp`)](https://www.npmjs.com/package/@ombralabs/mcp) |
 
 ### 문서
 
@@ -219,4 +220,4 @@ Ombra는 전송(`L0`), 신원(`L1`), 핑거프린트 탐지기(`L2`: CreepJS, Fi
 
 ## 링크
 
-[웹사이트](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [릴리스](https://github.com/ombralabs/ombra/releases) · [변경 이력](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[웹사이트](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Ombra MCP](https://github.com/ombralabs/ombra-mcp) · [릴리스](https://github.com/ombralabs/ombra/releases) · [변경 이력](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

@@ -206,7 +206,9 @@ Full error taxonomy and retry rules are in [`docs/sdk-contract.md`](sdk-contract
 
 ### Framework and AI agent integrations
 
-Ombra works with any automation tool or AI agent framework that accepts a custom Chromium binary or connects over CDP (`browser-use`, `Crawl4AI`, `Crawlee`, `Scrapling`, `Stagehand`, `LangChain`, and others). Ready-to-run scripts live in [`examples/`](../examples/README.md) (`02-browser-use`, `03-crawl4ai`, `04-crawlee`, `05-stealth-check`):
+For MCP-compatible AI agents (Claude Code, Claude Desktop, Cursor, Windsurf, VS Code, Codex), use the official standalone MCP server [`ombralabs/ombra-mcp`](https://github.com/ombralabs/ombra-mcp) ([`@ombralabs/mcp`](https://www.npmjs.com/package/@ombralabs/mcp)): `claude mcp add ombra -- npx -y @ombralabs/mcp`.
+
+Ombra also works with any automation tool or AI agent framework that accepts a custom Chromium binary or connects over CDP (`browser-use`, `Crawl4AI`, `Crawlee`, `Scrapling`, `Stagehand`, `LangChain`, and others). Ready-to-run scripts live in [`examples/`](../examples/README.md) (`02-browser-use`, `03-crawl4ai`, `04-crawlee`, `05-stealth-check`):
 
 ```python
 # Option 1: resolve the verified binary path and runnable engine args

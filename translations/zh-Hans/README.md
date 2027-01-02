@@ -195,6 +195,7 @@ Ombra 内置可复现的验证套件，覆盖传输层（`L0`）、身份层（`
 | **C# / .NET SDK** | Alpha `0.3.0` | [`sdks/dotnet/README.md`](../../sdks/dotnet/README.md) · [NuGet（GitHub Packages）](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | **Ombra Chromium 引擎** | macOS ARM64 / Linux x64 / Windows x64 | 由 SDK 自动下载 · [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Ombra Desktop** | 离线 GUI 配置文件管理器（`GPL-3.0-only`） | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [安装包下载](https://github.com/ombralabs/manager/releases) |
+| **Ombra MCP** | 面向 AI 智能体的 MCP 服务器（`AGPL-3.0-only`） | [`ombralabs/ombra-mcp`](https://github.com/ombralabs/ombra-mcp) · [npm (`@ombralabs/mcp`)](https://www.npmjs.com/package/@ombralabs/mcp) |
 
 ### 文档
 
@@ -219,4 +220,4 @@ Ombra 内置可复现的验证套件，覆盖传输层（`L0`）、身份层（`
 
 ## 相关链接
 
-[官网](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [发行版](https://github.com/ombralabs/ombra/releases) · [更新日志](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[官网](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Ombra MCP](https://github.com/ombralabs/ombra-mcp) · [发行版](https://github.com/ombralabs/ombra/releases) · [更新日志](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)

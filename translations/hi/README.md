@@ -195,6 +195,7 @@ Ombra एक दोहराई जा सकने वाली सत्या
 | **C# / .NET SDK** | अल्फ़ा `0.3.0` | [`sdks/dotnet/README.md`](../../sdks/dotnet/README.md) · [NuGet (GitHub Packages)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) |
 | **Ombra Chromium इंजन** | macOS ARM64 / Linux x64 / Windows x64 | SDK द्वारा स्वतः डाउनलोड · [GitHub Releases](https://github.com/ombralabs/ombra/releases) |
 | **Ombra Desktop** | ऑफ़लाइन GUI प्रोफ़ाइल मैनेजर (`GPL-3.0-only`) | [`ombralabs/manager`](https://github.com/ombralabs/manager) · [इंस्टॉलर](https://github.com/ombralabs/manager/releases) |
+| **Ombra MCP** | AI एजेंट्स के लिए MCP सर्वर (`AGPL-3.0-only`) | [`ombralabs/ombra-mcp`](https://github.com/ombralabs/ombra-mcp) · [npm (`@ombralabs/mcp`)](https://www.npmjs.com/package/@ombralabs/mcp) |
 
 ### दस्तावेज़
 
@@ -219,4 +220,4 @@ Ombra एक दोहराई जा सकने वाली सत्या
 
 ## लिंक
 
-[वेबसाइट](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [रिलीज़](https://github.com/ombralabs/ombra/releases) · [चेंजलॉग](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
+[वेबसाइट](https://ombrabrowser.dev) · [GitHub Discussions](https://github.com/ombralabs/ombra/discussions) · [PyPI](https://pypi.org/project/ombrabrowser/) · [npm](https://www.npmjs.com/package/@ombralabs/sdk) · [NuGet (.NET)](https://github.com/orgs/ombralabs/packages?repo_name=ombra) · [Docker Hub](https://hub.docker.com/r/ombralabs/ombra) · [Ombra Desktop](https://github.com/ombralabs/manager) · [Ombra MCP](https://github.com/ombralabs/ombra-mcp) · [रिलीज़](https://github.com/ombralabs/ombra/releases) · [चेंजलॉग](../../CHANGELOG.md) · [Issues](https://github.com/ombralabs/ombra/issues)
